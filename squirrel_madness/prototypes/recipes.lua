@@ -30,8 +30,8 @@ data:extend({
     enabled = false,
     energy_required = 2,
     ingredients = {
-      {type = "item", name = "steel-chest", amount = 1},
-      {type = "item", name = "iron-stick", amount = 6}
+      {type = "item", name = "squirrel-feeder", amount = 1},
+      {type = "item", name = "steel-plate", amount = 4}
     },
     results = {
       {type = "item", name = "steel-squirrel-feeder", amount = 1}

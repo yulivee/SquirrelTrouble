@@ -53,6 +53,8 @@ Preconditions:
 
 Checklist:
 - [ ] Confirm the steel feeder recipe becomes available on `Wildlife Diversion` rather than `Ecological Stabilization`.
+- [ ] Confirm the steel feeder is crafted from one wooden feeder plus 4 steel plates, and that the upgrade feels affordable at that point in a real playthrough.
+- [ ] Confirm neither feeder tier is tempting as general storage: check both open with only 1 and 2 slots.
 - [ ] Confirm the steel feeder sprite and icon read as the sturdier mid-game tier rather than a duplicate wooden feeder.
 - [ ] Select a feeder and confirm its peace or suppression range overlay is visible and readable.
 - [ ] Place a stocked feeder near a belt at the forest edge and confirm nearby squirrels stop passive belt sitting or theft inside that feeder area.

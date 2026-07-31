@@ -211,6 +211,40 @@ describe("milestone 0 scaffold", function()
     assert.is_false(force.technologies[constants.technologies.wildlife_diversion].researched)
   end)
 
+  it("prices the steel feeder as an upgrade of the wooden feeder", function()
+    local recipe = prototypes.recipe[constants.names.steel_feeder]
+    local amounts = {}
+
+    assert.is_not_nil(recipe)
+
+    for _, ingredient in ipairs(recipe.ingredients) do
+      amounts[ingredient.name] = ingredient.amount
+    end
+
+    assert.equal(1, amounts[constants.names.feeder])
+    assert.equal(4, amounts["steel-plate"])
+    assert.is_nil(amounts["steel-chest"])
+    assert.is_nil(amounts["iron-stick"])
+  end)
+
+  it("keeps feeders useless as general purpose storage", function()
+    local wooden = prototypes.entity[constants.names.feeder]
+    local steel = prototypes.entity[constants.names.steel_feeder]
+    local steel_chest = prototypes.entity["steel-chest"]
+
+    assert.is_not_nil(wooden)
+    assert.is_not_nil(steel)
+    assert.is_not_nil(steel_chest)
+
+    local wooden_slots = wooden.get_inventory_size(defines.inventory.chest)
+    local steel_slots = steel.get_inventory_size(defines.inventory.chest)
+    local chest_slots = steel_chest.get_inventory_size(defines.inventory.chest)
+
+    assert.is_true(steel_slots > wooden_slots)
+    assert.is_true(steel_slots <= 4)
+    assert.is_true(chest_slots >= steel_slots * 8)
+  end)
+
   it("keeps the wooden feeder cheap enough for early wood scarcity", function()
     local recipe = prototypes.recipe[constants.names.feeder]
     local amounts = {}

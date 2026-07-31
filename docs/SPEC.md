@@ -611,6 +611,11 @@ The progression reads as diversion first, cohabitation later: `Arboriculture` gi
 feeder for buying peace while resources are scarce, `Wildlife Diversion` scales that into a durable
 steel feeder network, and `Ecological Stabilization` tunes the long-term ecology.
 
+The steel feeder is crafted from a wooden feeder plus steel plates rather than from a steel chest, so
+upgrading salvages the existing feeder instead of discarding it. Feeders are deliberately poor
+containers — 1 and 2 slots against a steel chest's 48 — so they cannot be misused as cheap storage no
+matter how affordable the upgrade becomes.
+
 ### Forest Surveying
 
 Unlocks:

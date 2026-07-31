@@ -63,7 +63,7 @@ data:extend({
     name = "wildlife-diversion",
     icon = "__base__/graphics/technology/logistics-1.png",
     icon_size = 256,
-    prerequisites = {"arboriculture"},
+    prerequisites = {"arboriculture", "steel-processing"},
     effects = {
       {
         type = "unlock-recipe",
