@@ -1,3 +1,23 @@
+-- constants.lua is pure data with no runtime references, so the data stage can share it rather than
+-- duplicating tuning numbers. Keep it that way.
+local constants = require("scripts.constants")
+
+-- Shows the feeder's peace radius while the item is in the cursor and while a placed feeder is
+-- selected, so belt coverage can be planned before committing to a position.
+local function feeder_radius_visualisation()
+  return {
+    sprite = {
+      filename = "__base__/graphics/entity/electric-mining-drill/electric-mining-drill-radius-visualization.png",
+      width = 10,
+      height = 10
+    },
+    distance = constants.squirrel_feeder_peace_radius,
+    offset = {0, 0},
+    draw_in_cursor = true,
+    draw_on_selection = true
+  }
+end
+
 local function clone_container(source_name, name)
   local source = data.raw.container[source_name]
   if not source then
@@ -313,6 +333,7 @@ local function clone_unit(source_name, new_name)
 end
 
 local feeder = clone_container("wooden-chest", "squirrel-feeder")
+feeder.radius_visualisation_specification = feeder_radius_visualisation()
 make_feeder_repairable(feeder, 150)
 feeder.icon = "__squirrel_madness__/graphics/icons/wooden-feeder-icon.png"
 feeder.icon_size = 64
@@ -332,6 +353,7 @@ feeder.picture = feeder_picture(
 )
 
 local empty_feeder = clone_container("wooden-chest", "squirrel-feeder-empty")
+empty_feeder.radius_visualisation_specification = feeder_radius_visualisation()
 make_feeder_repairable(empty_feeder, 150)
 empty_feeder.icon = "__squirrel_madness__/graphics/icons/wooden-feeder-icon.png"
 empty_feeder.icon_size = 64
@@ -353,6 +375,7 @@ empty_feeder.picture = feeder_picture(
 )
 
 local steel_feeder = clone_container("steel-chest", "steel-squirrel-feeder")
+steel_feeder.radius_visualisation_specification = feeder_radius_visualisation()
 make_feeder_repairable(steel_feeder, 400)
 steel_feeder.icon = "__squirrel_madness__/graphics/icons/steel-feeder-icon.png"
 steel_feeder.icon_size = 64
@@ -372,6 +395,7 @@ steel_feeder.picture = feeder_picture(
 )
 
 local empty_steel_feeder = clone_container("steel-chest", "steel-squirrel-feeder-empty")
+empty_steel_feeder.radius_visualisation_specification = feeder_radius_visualisation()
 make_feeder_repairable(empty_steel_feeder, 400)
 empty_steel_feeder.icon = "__squirrel_madness__/graphics/icons/steel-feeder-icon.png"
 empty_steel_feeder.icon_size = 64

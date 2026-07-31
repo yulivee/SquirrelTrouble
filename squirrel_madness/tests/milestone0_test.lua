@@ -227,6 +227,22 @@ describe("milestone 0 scaffold", function()
     assert.is_nil(amounts["iron-stick"])
   end)
 
+  it("advertises the feeder peace radius on every feeder variant", function()
+    for _, feeder_name in ipairs(constants.feeder_entity_names) do
+      local prototype = prototypes.entity[feeder_name]
+
+      assert.is_not_nil(prototype)
+
+      local spec = prototype.radius_visualisation_specification
+
+      -- proves the engine stored the specification rather than silently dropping it
+      assert.is_not_nil(spec)
+      assert.equal(constants.squirrel_feeder_peace_radius, spec.distance)
+      assert.is_true(spec.draw_in_cursor)
+      assert.is_true(spec.draw_on_selection)
+    end
+  end)
+
   it("keeps feeders useless as general purpose storage", function()
     local wooden = prototypes.entity[constants.names.feeder]
     local steel = prototypes.entity[constants.names.steel_feeder]
