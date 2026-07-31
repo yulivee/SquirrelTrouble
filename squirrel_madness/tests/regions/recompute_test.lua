@@ -218,6 +218,51 @@ describe("regions.recompute submodule", function()
     feeder.destroy()
   end)
 
+  it("ties squirrel trust to standing canopy rather than only to felling events", function()
+    local planted = {}
+
+    for index = 1, 16 do
+      local tree = surface().create_entity({
+        name = "tree-05",
+        position = {x = ORIGIN.x + (index * 2), y = ORIGIN.y + 6},
+        force = "neutral"
+      })
+
+      if tree then
+        planted[#planted + 1] = tree
+      end
+    end
+
+    assert.is_true(#planted > 0)
+
+    storage.regions = {}
+    local forested = recompute.recompute_region(surface(), REGION_X, REGION_Y, 7000)
+    local forested_trust = forested.squirrel_trust
+    local forested_canopy = forested.canopy_score
+
+    assert.is_true(forested_canopy > 0)
+
+    -- remove the trees without raising a mined event, so no tree-loss penalty is recorded, and
+    -- recompute far enough ahead that any event would have decayed anyway
+    for _, tree in ipairs(planted) do
+      tree.destroy()
+    end
+
+    storage.regions = {}
+    local bare = recompute.recompute_region(
+      surface(),
+      REGION_X,
+      REGION_Y,
+      7000 + constants.recent_tree_loss_window + 1
+    )
+
+    assert.equal(0, bare.recent_tree_loss)
+    assert.equal(0, bare.recent_tree_loss_penalty)
+    assert.is_true(bare.canopy_score < forested_canopy)
+    -- no tree, no home: trust stays lower because the habitat is gone, not because of a recent event
+    assert.is_true(bare.squirrel_trust < forested_trust)
+  end)
+
   it("caps the rolling pollution sample buffer at the configured limit", function()
     local region = store.get_or_create(SURFACE_INDEX, REGION_X, REGION_Y)
     local limit = constants.pollution_sample_limit

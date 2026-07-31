@@ -275,8 +275,14 @@ function M.recompute_region(surface, region_x, region_y, tick)
     0,
     100
   ))
+  -- canopy_score, not forest_health: standing trees are the habitat signal, and using the composite
+  -- health score would make nut trees, saplings, pollution, and tree loss each reach trust twice.
+  -- No tree, no home for the squirrel, so trust in a bare region settles low and only climbs as real
+  -- canopy returns. The tree-loss weight is reduced accordingly, since felling now also shows up here
+  -- as lost canopy rather than only as a decaying event.
   region.squirrel_trust = round(clamp(
     45
+      + (canopy_score * 0.2)
       + stocked_feeder_bonus
       + nut_tree_bonus
       + relocation_bonus
@@ -284,7 +290,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
       - empty_feeder_penalty
       - squirrel_death_penalty
       - (rough_handling_penalty * 0.75)
-      - (recent_tree_loss_penalty * 0.65)
+      - (recent_tree_loss_penalty * 0.4)
       - (rolling_pollution_penalty * 0.35),
     0,
     100

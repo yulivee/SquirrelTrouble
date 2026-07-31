@@ -121,6 +121,19 @@ Decreases from:
 - repeated rough handling
 - prolonged local scarcity
 
+Trust reads **standing canopy**, not only recent events. A region stripped of trees keeps low trust
+after the felling events have decayed, because the habitat itself is gone — no tree, no home for the
+squirrel. Trust therefore recovers only as slowly as the forest does.
+
+Two deliberate consequences:
+
+- Saplings buy no habitat trust. A sapling is not somewhere a squirrel can live, so it is excluded from
+  canopy and registers only as reforestation intent until it matures.
+- Trust uses the raw canopy score rather than `forest_health`. Health is a composite that already
+  contains nut trees, saplings, pollution, and tree loss, all of which trust scores directly; feeding
+  the composite in would count each of them twice. The tree-loss event weight is reduced to compensate
+  for felling now also appearing as lost canopy.
+
 ### Habitat Pressure
 
 Derived regional value controlling how disruptive squirrels become right now.
