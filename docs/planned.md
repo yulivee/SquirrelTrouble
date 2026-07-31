@@ -260,6 +260,47 @@ Exit criteria:
 - one accidental squirrel death is painful but survivable
 - the reason for every escalation is readable in-world or through the survey station
 
+### 6.5. Automated Nut Harvesting
+
+Status:
+
+- designed, not implemented
+- design settled in [docs/nut-harvesting-automation-proposal.md](nut-harvesting-automation-proposal.md)
+
+Hard stop before Milestone 7: mandatory in-game playtest.
+
+Nut collection is currently a fully manual engineer task. In true Factorio fashion it should become
+automatable, in the spirit of Gleba's agricultural towers, without turning nut trees into an infinite
+extraction source.
+
+Playtest focus:
+
+- confirm harvester throughput feels worth its cost against harvesting by hand
+- confirm a radius of 8 covers a plausible planted grove without looking oversized
+- confirm belts of nuts attract squirrel theft strongly enough to make output routing a real decision
+- confirm automation never fells trees and never bypasses the regrowth timer
+- confirm `Ecological Stabilization` now reads as a technology worth researching
+
+Deliverables:
+
+- add an electric `assembling-machine`-chassis harvester with a radius of 8 that harvests mature nut
+  trees only, unlocked by `Ecological Stabilization`
+- reuse `habitat.harvest_nut_tree` so automated and manual harvesting cannot diverge in yield or in
+  ecological cost
+- keep nut trees on `type = "tree"`; do not convert them to `type = "plant"`, which would break canopy
+  counting in `regions/recompute.lua` and seeding in `habitat/seeding.lua`
+- leave the machine itself unraidable and let existing belt theft supply the pressure
+- create and use `manual testing/milestone-6.5-nut-harvesting-automation.md`
+
+Exit criteria:
+
+- nut collection can be automated without the engineer standing in the grove
+- the throughput ceiling stays biological: `trees_in_radius × 10 nuts` per
+  `nut_tree_harvest_regrowth_time`, never more
+- automation harvests but never fells, so felling remains the only act that costs ecological standing
+- a belted nut line is visibly a squirrel magnet
+- `Ecological Stabilization` unlocks something real for players without `robot_tree_farm_update`
+
 ### 7. Food Chain And Scenario Feedback
 
 Hard stop before Milestone 8: mandatory in-game playtest.
@@ -393,9 +434,10 @@ Hold until v1 is readable and stable:
 6. Introduce visible squirrel nuisance only after the spawn, state, and targeting systems are trustworthy, then stop for the first mandatory in-game playtest before Milestone 5.
 7. Land retaliation and relocation foundations before tuning feedback, tree care readability, iron-feeder scaling, and forestry automation.
 8. Finalize mitigation, feedback, nonlethal control, the steel feeder upgrade path, and Robot Tree Farm-gated forestry automation, then stop for the second mandatory in-game playtest before Milestone 7.
-9. Land food-chain visibility and squirrel facts before destructive military escalation so players first understand the ecosystem they are about to destabilize.
-10. Land global squirrel evolution, misplanting scaling, machine infestation, and any needed sabotage before the rocket-launch ending so militarized late-game play has enough weight.
-11. Ship the rocket-launch ending and ecological summary only after late-game escalation and the final endgame presentation pass a dedicated playtest before ship.
+9. Automate nut collection once the feeder tiers and `Ecological Stabilization` are settled, so the nut economy is stable before food-chain work depends on it, then stop for its playtest before Milestone 7.
+10. Land food-chain visibility and squirrel facts before destructive military escalation so players first understand the ecosystem they are about to destabilize.
+11. Land global squirrel evolution, misplanting scaling, machine infestation, and any needed sabotage before the rocket-launch ending so militarized late-game play has enough weight.
+12. Ship the rocket-launch ending and ecological summary only after late-game escalation and the final endgame presentation pass a dedicated playtest before ship.
 
 ## Main Risks
 

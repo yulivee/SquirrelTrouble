@@ -64,18 +64,35 @@ but leaves every invariant intact, and it keeps base-game support without Space 
 Path A stays worth revisiting if nut trees ever need to interact with real agricultural towers for
 cross-mod reasons. It should not be attempted as part of this feature.
 
-## Open questions to settle before implementation
+## Settled decisions
 
-Grouped by how much they change the build.
+All open questions are resolved. Summary, with the reasoning that decided each:
+
+| Question | Decision |
+| --- | --- |
+| Architecture | **Path B** — custom harvester, no `plant` conversion |
+| Harvest radius | **8 tiles** |
+| Nut yield per harvest | **10**, manual and automated alike (implemented) |
+| Power | **Electric**, consistent with the survey station |
+| Technology | **Ecological Stabilization** |
+| Also plants saplings? | **No** — harvest only |
+| Is the machine raidable? | **No** — the output belt carries the risk |
+| Chassis | **`assembling-machine`** |
 
 ### Shape of the machine
 
-1. **Power source.** Electric is the Factorio default and simplest. A burner variant consuming wood
-   would be thematically pointed — you feed the forest's own wood to the machine that picks its
-   nuts — but burner logic plus fuel logistics is more work.
-2. **Base prototype.** `assembling-machine` gives energy handling, a working animation, and an output
-   inventory inserters already understand, at the cost of a fake recipe. A plain container plus an
-   energy interface is lighter but has no natural "working" state.
+1. **Power source — SETTLED: electric.** Consistent with the `Forest Survey Station`, no fuel
+   logistics. A wood-burning variant was considered and rejected as more work for a thematic flourish,
+   with the added problem that wood is already the scarce early resource.
+2. **Base prototype — SETTLED: `assembling-machine`.** This choice was blocked on whether the machine
+   needed to be raidable, and stopped being contested once raiding moved to the belts (see below).
+   With no theft plumbing required, the chassis is chosen purely on mechanics: native electric energy,
+   a working animation, and an output inventory inserters already understand.
+
+   One thing to verify during a spike: whether a recipe-less assembling machine exposes a writable
+   output inventory, or whether a fixed dummy recipe is needed to create the output slots. If neither
+   works, the fallback is a `container` chassis with a paired hidden `electric-energy-interface`, at the
+   cost of keeping the pair in sync across build, mine, blueprint, undo, and death.
 3. **Radius and rate — SETTLED: radius 8, yield 10.**
 
    Density was measured rather than assumed. The nut tree's collision box is `tree-05`'s
@@ -100,30 +117,64 @@ Grouped by how much they change the build.
 
 ### Behaviour
 
-4. **Must it refuse to fell?** Assumed yes: automation harvests only, never takes wood, so the
-   "harvest is free, felling costs standing" rule holds. Confirm.
-5. **Should automated harvesting stay ecologically free?** Assumed yes, identical to manual. If
-   automation were cheaper or dearer than doing it by hand, the two would diverge and the scoring would
-   stop being explicable.
-6. **Do squirrels raid it?** A machine sitting on a pile of nuts is an obvious theft target, and the mod
-   already scores chests by desirability. Making the harvester raidable would create a genuinely funny
-   pressure loop — automate collection, then defend it — and reinforces that squirrels are participants
-   rather than scenery. This is the most interesting open question and the one most likely to be worth
-   the feature on its own.
-7. **Does it also plant?** Vanilla towers plant as well as harvest. Planting saplings from stored nuts
-   would close the circular-economy loop, but it overlaps the planned Robot Tree Farm integration and
-   should probably stay out of scope.
+4. **Must it refuse to fell — SETTLED: yes.** Automation harvests only and never takes wood, so the
+   "harvesting is free, felling costs standing" rule in `docs/SPEC.md` holds for machines exactly as it
+   does for the engineer.
+5. **Is automated harvesting ecologically free — SETTLED: yes, identical to manual.** Both go through
+   `habitat.harvest_nut_tree`, so they cannot diverge. If automation were cheaper or dearer than doing
+   it by hand, players would farm whichever scored better and the ecology numbers would stop being
+   explicable.
+6. **Do squirrels raid it — SETTLED: no, and nothing needs building.**
+
+   The machine stays honest infrastructure. The vulnerability lives on the **output belt** instead, and
+   that mechanic already exists: `targeting.lua:95-118` scans transport line contents and scores every
+   item, and `item_desirability` gives nuts **+75** (`targeting.lua:48`) — tied with raw fish for the
+   highest bonus in the mod, ahead of science packs at +60 and circuits at +45. Belt targets are found
+   within `squirrel_belt_target_radius` (128 tiles).
+
+   So a belt of nuts is already the single most enticing thing a squirrel can find. Automating collection
+   turns the output line into a squirrel magnet with no new code, and the player's problem becomes belt
+   routing and feeder placement along it rather than defending a building.
+
+   This is better than making the machine a target: a raidable harvester reads as automation being
+   penalised, whereas a raidable belt is an ordinary Factorio logistics problem. It also means the
+   pressure already exists for anyone belting nuts by hand — the harvester just makes it matter at scale.
+7. **Does it also plant — SETTLED: no.** Harvest only. Planting saplings from stored nuts would close
+   the circular-economy loop in one building, but it overlaps the planned Robot Tree Farm integration in
+   milestone 6 and would duplicate that scope.
 
 ### Progression
 
-8. **Which technology?** A new one, or fold into an existing ecology tech? Given `wildlife-diversion`
-   now carries the steel feeder and `ecological-stabilization` is currently empty for players without
-   Robot Tree Farm, the empty tech is a candidate home.
-9. **Cost and tier.** Should follow whatever the answer to 8 is.
+8. **Technology — SETTLED: `Ecological Stabilization`.** That technology currently unlocks nothing for
+   players without `robot_tree_farm_update`, having handed the steel feeder to `Wildlife Diversion`. A
+   150-science research that visibly does nothing is a defect on its own, and late-game harvesting
+   automation fits its cohabitation theme.
+9. **Cost and tier.** Follows from 8: no new technology, no new prerequisites. The recipe cost is open
+   and should be set during implementation against the survey station as a reference point.
 
 ## Milestone framing
 
-This is an L-sized feature: new entity, new runtime subsystem, new technology, plus tests. Per
-`AGENTS.md` it needs a milestone entry in `docs/planned.md` and a manual playtest document, and the
-playtest should be treated as a hard stop before further work on it — throughput and the raiding
-question can only be judged in play.
+This is an L-sized feature: new entity, new runtime subsystem, recipe, plus tests. No new technology is
+needed. Tracked as milestone 6.5 in [docs/planned.md](planned.md), with
+`manual testing/milestone-6.5-nut-harvesting-automation.md` as the playtest gate.
+
+It sits after milestone 6 because it depends on `Ecological Stabilization` existing and on the feeder
+tiers being settled, and before milestone 7 because food-chain work assumes the nut economy is stable.
+
+## Implementation sketch
+
+For whoever picks this up. Not prescriptive, but these are the seams the existing code already offers.
+
+- **Prototype**: `assembling-machine` chassis, electric, ~100kW to match the vanilla tower's order of
+  magnitude. `radius_visualisation_picture` so placement shows the harvest area, following the pattern
+  the survey station already uses for its footprint overlay.
+- **Runtime**: a new package `scripts/harvester/` with `module.lua` as the hub, per the package
+  convention in `AGENTS.md`. Register its tick handler in `scripts/runtime.lua` only — no
+  `script.on_event` inside the module.
+- **Harvest call**: reuse `habitat.harvest_nut_tree(entity, tick)` verbatim. It already converts the tree
+  to `nut-tree-harvested`, schedules regrowth, and marks the region dirty. Do not reimplement.
+- **Scan cost**: the throughput ceiling is biological, so the scan can be slow. Poll on a long interval
+  rather than every tick, and stagger harvesters the way `active_regions` staggers region refreshes.
+- **Tests**: `tests/harvester/module_test.lua`. Build a harvester and real nut trees on a real surface,
+  advance ticks, and assert nuts appear in its output while the trees become `nut-tree-harvested`. Assert
+  it never produces wood and never removes a tree. Assert an unpowered harvester does nothing.
