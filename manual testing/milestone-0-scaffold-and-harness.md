@@ -69,5 +69,27 @@ Checklist:
 - [X] Confirm a readable relocation message appears instead of a script error.
   Expected result: if no squirrel is selected, the game should tell you to select a squirrel before using `ALT+R`.
 
+## Custom entity art
+
+The sprite details of the nut tree and the squirrel corpse cannot be asserted from the Factorio
+runtime API — `LuaEntityPrototype` exposes neither `animation` nor `corpse`, so the automated tests
+only verify that a squirrel death produces a `squirrel-corpse` entity. The visuals themselves need
+in-game eyes.
+
+Setup:
+
+```
+/c game.player.insert{name="nut-sapling", count=5}
+```
+
+Checklist:
+- [ ] Locate a mature `Nut Tree` and confirm it uses the custom trunk, leaf, and shadow art rather than the vanilla `tree-05` sprites.
+- [ ] Confirm the nut tree reads as visibly larger than the surrounding vanilla trees, with its selection and collision boxes matching the drawn canopy.
+- [ ] Mine the nut tree and confirm the remaining stump uses the custom stump art.
+- [ ] Kill a squirrel and confirm the corpse uses the custom dead-squirrel sprite with a grounded shadow, not a recoloured biter corpse.
+- [ ] Confirm the squirrel corpse sits at the correct scale relative to a live squirrel and does not drift off its death position.
+- [ ] Confirm the corpse does not play a decay animation or shuffle direction as it fades.
+
 Pass condition:
 - The milestone-0 placeables and basic inputs behave like stable scaffolding in a live save.
+- The custom nut tree and squirrel corpse art render correctly in a live save.
