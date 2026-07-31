@@ -400,6 +400,53 @@ describe("milestone 2 habitat recovery", function()
     assert.is_true(storage.force_tutorials[player().force.index].harvest_hint)
   end)
 
+  it("yields vanilla tree wood when a picked nut tree is felled", function()
+    local function wood_yield(prototype_name)
+      local products = prototypes.entity[prototype_name].mineable_properties.products
+
+      for _, product in ipairs(products or {}) do
+        if product.name == "wood" then
+          return product.amount or product.amount_max
+        end
+      end
+
+      return 0
+    end
+
+    local vanilla_wood = wood_yield("tree-05")
+    local picked_wood = wood_yield(constants.names.nut_tree_harvested)
+
+    assert.is_true(vanilla_wood > 0)
+    assert.equal(vanilla_wood, picked_wood)
+
+    local position = {x = SAPLING_ORIGIN.x + 28, y = SAPLING_ORIGIN.y + 12}
+    local picked = track_entity(surface().create_entity({
+      name = constants.names.nut_tree_harvested,
+      position = position,
+      force = "neutral"
+    }))
+
+    assert.is_not_nil(picked)
+
+    player().teleport({x = position.x + 1, y = position.y}, surface())
+    player().get_main_inventory().clear()
+
+    assert.is_true(player().mine_entity(picked, true))
+
+    local after = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      position.x,
+      position.y
+    )
+
+    assert.equal(vanilla_wood, player().get_main_inventory().get_item_count("wood"))
+    -- felling is the permanent choice, so unlike harvesting it does cost standing
+    assert.is_true(after.recent_tree_loss > 0)
+    assert.equal(0, after.harvested_nut_tree_count)
+  end)
+
   it("lets picked nut trees recover into mature nut trees", function()
     local position = {x = SAPLING_ORIGIN.x + 20, y = SAPLING_ORIGIN.y}
     local nut_tree = track_entity(surface().create_entity({

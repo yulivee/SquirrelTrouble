@@ -170,15 +170,15 @@ Do not start this without a written plan and an explicit playtest gate.
 Two items cannot be sized without knowing what was actually observed. Both were left un-sized rather
 than guessed at.
 
-### Nut tree wood yield (item 11)
+### Nut tree wood yield (item 11) — RESOLVED
 
-"Der Nussbaum sollte 5 Holz beim fällen geben statt 4." Nothing in the code produces 4 wood from a
-nut tree: mining `nut-tree` yields `nut ×5` and no wood at all
-(`prototypes/entities.lua:521-526`), and `nut-tree-harvested` yields `wood ×1` (`:531-537`).
+"Der Nussbaum sollte 5 Holz beim fällen geben statt 4." Nothing in the code produced 4 wood from a nut
+tree: mining `nut-tree` yields `nut ×5` and no wood, and `nut-tree-harvested` yielded `wood ×1`.
 
-Ask: which entity was felled, and was the 4 wood or nuts? Most likely a vanilla tree (which does give
-4 wood) or the harvested variant was mistaken for the nut tree. The requested change depends entirely
-on which.
+Settled by decision rather than clarification: a nut tree now yields the **same wood as any vanilla
+tree** (4), taken by felling the picked tree. The tester's "5 instead of 4" was most likely a vanilla
+tree misread as a nut tree; parity with ordinary trees is the rule that makes the request moot either
+way. Harvesting stays wood-free and renewable — see the Nut Tree section in `docs/SPEC.md`.
 
 ### "3x hauen" (item 13)
 

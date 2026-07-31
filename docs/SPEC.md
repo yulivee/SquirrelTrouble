@@ -205,6 +205,16 @@ Rules:
 - can also spread slowly through squirrel nut-burying
 - absorbs more pollution than ordinary trees
 
+Harvesting and felling are separate acts with separate costs:
+
+- **Harvesting** a mature nut tree yields nuts, leaves a picked tree standing, and regrows after
+  `nut_tree_harvest_regrowth_time`. It costs nothing — no wood, no deforestation penalty, and the tree
+  keeps its nut-tree credit toward region health and squirrel trust while picked. Harvesting is the
+  only nut source and nuts stock the feeders that calm squirrels, so charging for it would make the
+  mitigation loop undermine itself.
+- **Felling** a picked nut tree yields the same wood as any vanilla tree, removes it permanently, and
+  carries the normal deforestation penalty. Taking the wood is the choice that costs standing.
+
 ### Nut
 
 Squirrel food and restoration resource.

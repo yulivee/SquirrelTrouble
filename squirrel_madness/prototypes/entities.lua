@@ -529,11 +529,13 @@ local harvested_nut_tree = clone_tree("dry-tree", "nut-tree-harvested")
 harvested_nut_tree.icon = "__base__/graphics/icons/dry-tree.png"
 harvested_nut_tree.icon_size = 64
 harvested_nut_tree.emissions_per_second = {pollution = -0.0015}
+-- Felling a picked nut tree yields the same wood as any vanilla tree. Harvesting is renewable and
+-- free; taking the wood is the permanent choice and carries the deforestation penalty.
 harvested_nut_tree.minable = {
   mining_particle = "wooden-particle",
   mining_time = 0.35,
   result = "wood",
-  count = 1
+  count = 4
 }
 harvested_nut_tree.localised_description = {"entity-description.nut-tree-harvested"}
 
