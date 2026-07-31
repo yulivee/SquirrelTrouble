@@ -37,7 +37,7 @@ Item 9. Currently `wood ×8 + iron-stick ×4` (`prototypes/recipes.lua:16-26`). 
 iron plates instead of iron sticks, and only 1 wood. Pure data edit; pairs naturally with #1 as one
 "early-game affordability" commit.
 
-### 3. Survey station radius does not match its numbers — S/M
+### 3. Survey station radius does not match its numbers — S/M — RESOLVED
 
 Item 17, and the cleanest *confirmed* bug in the list — a real geometry mismatch, not a perception
 problem.
@@ -57,6 +57,16 @@ Two ways out, and this is a design choice, not a bug with one right answer:
 Recommendation: draw the region footprint. The region grid is the mod's actual unit of ecology, and
 `selection/survey.lua` already resolves a cluster; bending the numbers to a circle would duplicate
 the scoring logic.
+
+**Resolved** by drawing the region footprint. `survey.render_overlay` now draws one fill and one outline
+per surveyed region from `cluster.member_regions`, using the existing `regions.region_area` helper, and
+both `survey_station_exact_radius` circles are gone. That constant was never the surveyed area at all —
+it is the range within which a player can trigger a survey (`survey.lua:405`), which is why drawing it
+as coverage was misleading rather than merely imprecise. It still serves that purpose, unchanged.
+
+The regression guard is in `tests/milestone1_test.lua`: it walks the overlay's render objects, asserts
+every rectangle matches a surveyed region's exact bounds, and asserts no remaining circle is as large as
+`survey_station_exact_radius`.
 
 ### 4. Felling dead wood should not incur a penalty — M
 

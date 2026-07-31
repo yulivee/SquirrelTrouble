@@ -300,11 +300,47 @@ describe("milestone 1 survey flow", function()
     assert.is_table(panel)
     assert.equal(shown.region_count, overlay.region_count)
     assert.equal(constants.survey_station_exact_radius, overlay.exact_radius)
-    assert.equal(3, overlay.render_count)
     assert.equal(1, overlay.region_count)
+    -- one fill plus one outline per surveyed region, plus the station marker
+    assert.equal((overlay.region_count * 2) + 1, overlay.render_count)
     assert.is_true(panel.powered)
     assert.equal(1, panel.region_count)
     assert.equal(constants.survey_cluster_min_tree_count, panel.tree_count)
+
+    -- the overlay must trace the regions the numbers describe, not a station-centred circle
+    local rectangles = 0
+
+    for _, render_id in ipairs(overlay.render_ids) do
+      local object = rendering.get_object_by_id(render_id)
+
+      assert.is_not_nil(object)
+
+      if object.type == "rectangle" then
+        rectangles = rectangles + 1
+
+        local matched_region = false
+
+        for _, member in ipairs(overlay.member_regions) do
+          local area = regions.region_area(member.region_x, member.region_y)
+
+          if object.left_top.position.x == area.left_top.x
+            and object.left_top.position.y == area.left_top.y
+            and object.right_bottom.position.x == area.right_bottom.x
+            and object.right_bottom.position.y == area.right_bottom.y
+          then
+            matched_region = true
+          end
+        end
+
+        assert.is_true(matched_region)
+      else
+        -- the only non-rectangle left is the small station marker, never a survey-radius circle
+        assert.equal("circle", object.type)
+        assert.is_true(object.radius < constants.survey_station_exact_radius)
+      end
+    end
+
+    assert.equal(overlay.region_count * 2, rectangles)
 
     assert.is_true(remote.call(constants.mod_name, "debug_clear_survey_overlay", game.players[1].index))
     assert.is_nil(remote.call(constants.mod_name, "debug_get_survey_overlay_state", game.players[1].index))

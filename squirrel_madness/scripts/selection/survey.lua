@@ -308,16 +308,36 @@ function survey.render_overlay(player, station, tick)
   local cluster = regions.get_forest_cluster_report_at_position(station.surface, station.position, tick)
   local render_ids = {}
 
-  local footprint = rendering.draw_circle({
-    color = {r = 0.18, g = 0.42, b = 0.22, a = 0.14},
-    radius = constants.survey_station_exact_radius,
-    filled = true,
-    target = station,
-    surface = station.surface,
-    players = {player.index},
-    draw_on_ground = true
-  })
-  render_ids[#render_ids + 1] = footprint.id
+  -- Draw the regions the report actually aggregates. This used to be a circle of
+  -- survey_station_exact_radius (24 tiles), which is the range within which a player can trigger a
+  -- survey, not the area being surveyed: a region is region_tile_span (64) tiles square and the report
+  -- sums a whole cluster of them. Players could not tell which area the numbers described.
+  for _, member in ipairs(cluster.member_regions or {}) do
+    local area = regions.region_area(member.region_x, member.region_y)
+
+    local region_fill = rendering.draw_rectangle({
+      color = {r = 0.18, g = 0.42, b = 0.22, a = 0.10},
+      filled = true,
+      left_top = area.left_top,
+      right_bottom = area.right_bottom,
+      surface = station.surface,
+      players = {player.index},
+      draw_on_ground = true
+    })
+    render_ids[#render_ids + 1] = region_fill.id
+
+    local region_outline = rendering.draw_rectangle({
+      color = {r = 0.52, g = 0.86, b = 0.68, a = 0.55},
+      width = 2,
+      filled = false,
+      left_top = area.left_top,
+      right_bottom = area.right_bottom,
+      surface = station.surface,
+      players = {player.index},
+      draw_on_ground = true
+    })
+    render_ids[#render_ids + 1] = region_outline.id
+  end
 
   local station_marker = rendering.draw_circle({
     color = {r = 0.82, g = 0.94, b = 0.28, a = 0.95},
@@ -330,18 +350,6 @@ function survey.render_overlay(player, station, tick)
     draw_on_ground = true
   })
   render_ids[#render_ids + 1] = station_marker.id
-
-  local station_range = rendering.draw_circle({
-    color = {r = 0.52, g = 0.86, b = 0.68, a = 0.9},
-    radius = constants.survey_station_exact_radius,
-    width = 2,
-    filled = false,
-    target = station,
-    surface = station.surface,
-    players = {player.index},
-    draw_on_ground = true
-  })
-  render_ids[#render_ids + 1] = station_range.id
 
   get_overlays()[player.index] = {
     station_unit_number = station.unit_number,
@@ -478,6 +486,7 @@ function survey.overlay_state(player_index)
     station_unit_number = overlay.station_unit_number,
     surface_index = overlay.surface_index,
     render_count = #overlay.render_ids,
+    render_ids = overlay.render_ids,
     region_count = overlay.region_count,
     member_regions = overlay.member_regions,
     exact_radius = overlay.exact_radius
