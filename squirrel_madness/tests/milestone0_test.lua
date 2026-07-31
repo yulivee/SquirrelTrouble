@@ -8,6 +8,14 @@ local function player_force()
   return game.forces.player
 end
 
+local function box_width(box)
+  return box.right_bottom.x - box.left_top.x
+end
+
+local function box_height(box)
+  return box.right_bottom.y - box.left_top.y
+end
+
 local function reset_progression()
   local force = player_force()
 
@@ -90,6 +98,18 @@ describe("milestone 0 scaffold", function()
     assert.equal(moving.selection_box.left_top.x, -moving.selection_box.right_bottom.x)
   end)
 
+  it("makes mature nut trees visibly larger than their vanilla source footprint", function()
+    local nut_tree = prototypes.entity[constants.names.nut_tree]
+    local source_tree = prototypes.entity["tree-05"]
+
+    assert.is_not_nil(nut_tree)
+    assert.is_not_nil(source_tree)
+    assert.is_true(box_width(nut_tree.selection_box) > box_width(source_tree.selection_box))
+    assert.is_true(box_height(nut_tree.selection_box) > box_height(source_tree.selection_box))
+    assert.is_true(box_width(nut_tree.collision_box) > box_width(source_tree.collision_box))
+    assert.is_true(box_height(nut_tree.collision_box) > box_height(source_tree.collision_box))
+  end)
+
   it("keeps both squirrel variants registered for movement and belt sitting", function()
     local moving = prototypes.entity[constants.names.squirrel]
     local sitting = prototypes.entity[constants.names.squirrel_sitting]
@@ -101,6 +121,39 @@ describe("milestone 0 scaffold", function()
     assert.equal(moving.collision_box.right_bottom.x, sitting.collision_box.right_bottom.x)
     assert.equal(moving.selection_box.left_top.y, sitting.selection_box.left_top.y)
     assert.equal(moving.selection_box.right_bottom.y, sitting.selection_box.right_bottom.y)
+  end)
+
+  it("leaves a dedicated squirrel corpse behind when a squirrel dies", function()
+    local position = {x = 28, y = 28}
+
+    assert.is_not_nil(prototypes.entity[constants.names.squirrel_corpse])
+
+    for _, entity in ipairs(surface().find_entities_filtered({
+      name = constants.names.squirrel_corpse,
+      position = position,
+      radius = 2
+    })) do
+      entity.destroy()
+    end
+
+    local squirrel = surface().create_entity({
+      name = constants.names.squirrel,
+      position = position,
+      force = player_force()
+    })
+
+    assert.is_not_nil(squirrel)
+    assert.is_true(squirrel.die(player_force()))
+
+    local corpses = surface().find_entities_filtered({
+      name = constants.names.squirrel_corpse,
+      position = position,
+      radius = 2
+    })
+
+    assert.equal(1, #corpses)
+
+    corpses[1].destroy()
   end)
 
   it("unlocks restoration recipes in the intended order", function()

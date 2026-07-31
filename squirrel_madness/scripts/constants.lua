@@ -156,6 +156,7 @@ constants.names = {
   nut_tree_harvested = "nut-tree-harvested",
   squirrel = "squirrel",
   squirrel_panicked = "squirrel-panicked",
+  squirrel_corpse = "squirrel-corpse",
   squirrel_sitting = "squirrel-sitting",
   feeder = "squirrel-feeder",
   feeder_empty = "squirrel-feeder-empty",

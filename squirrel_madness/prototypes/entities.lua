@@ -496,6 +496,7 @@ local function nut_tree_variation()
 end
 
 local nut_tree_stump = clone_corpse("tree-01-stump", "nut-tree-stump")
+nut_tree_stump.order = "d[remnants]-a[tree]-z[nut-tree-stump]"
 nut_tree_stump.animation = {
   {
     filename = nut_tree_asset_path .. "nut-tree-stump.png",
