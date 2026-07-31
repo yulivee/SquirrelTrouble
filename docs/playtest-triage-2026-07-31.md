@@ -4,7 +4,31 @@ Source: `Todos.txt` (playtester feedback, German). 17 items, split into bug/bala
 features, each ordered from smallest to most extensive. Effort labels are grounded in the current
 code, with file references so the estimate can be re-checked rather than trusted.
 
-Nothing here is implemented. Two items need tester clarification before they can be sized.
+## Status
+
+Updated as work landed. Item numbers below are this document's, not `Todos.txt` line numbers; each
+section names its source item.
+
+| # | Item | Status |
+| --- | --- | --- |
+| 1 | Wooden feeder behind green science | **done** `b9c7429` |
+| 2 | Wooden feeder recipe too expensive | **done** `b9c7429` |
+| 3 | Survey radius does not match its numbers | **done** `9f42a82` |
+| 4 | Felling dead wood should be free | **done** `01c2446` |
+| 5 | Harvesting carries a hidden penalty | **done** `b07fad5` |
+| 6 | Stashes spawn behind trees | **done** `dee34e1` |
+| 7 | Squirrels walk underneath the engineer | open — needs prototyping |
+| 8 | Research tree icons for four technologies | open — art work |
+| 9 | Gate nut harvesting behind a technology | superseded — became milestone 6.5 |
+| 10 | Harvesting should take one interaction | partly addressed — needs tester confirmation |
+| 11 | Feeder coverage preview while placing | open |
+| 12 | Stash Locator equipment | open — needs a plan |
+| — | Nut tree wood yield | **done** `956743b` |
+| — | Automated nut harvesting | designed, not built — milestone 6.5 |
+
+Work not from this list that came out of it: the nut yield raise (`8af758e`), the feeder scoring
+rework (`be00e16`, `119c73a`, `d44c0a6`), canopy-based trust (`0458f8f`), and a carried-loot leak found
+while answering a question about missing items (`1dd01a6`).
 
 ## Effort scale
 
@@ -19,7 +43,7 @@ Nothing here is implemented. Two items need tester clarification before they can
 
 ## Bug and balance fixes
 
-### 1. Wooden feeder is gated behind green science — XS
+### 1. Wooden feeder is gated behind green science — XS — DONE (`b9c7429`)
 
 Item 8. The strongest playability complaint: the player accrues squirrel karma from early wood
 harvesting with no available mitigation.
@@ -31,7 +55,7 @@ count 12 (`:41-59`).
 Fix: move the `squirrel-feeder` unlock effect to `arboriculture`. Test: assert the recipe is enabled
 after researching `arboriculture` alone.
 
-### 2. Wooden feeder recipe is too expensive — XS
+### 2. Wooden feeder recipe is too expensive — XS — DONE (`b9c7429`)
 
 Item 9. Currently `wood ×8 + iron-stick ×4` (`prototypes/recipes.lua:16-26`). Requested:
 iron plates instead of iron sticks, and only 1 wood. Pure data edit; pairs naturally with #1 as one
@@ -93,7 +117,7 @@ no penalty, with a living tree mined in the same region as the contrast case, so
 come from an already-clean region. A second test asserts dead props do not move `tree_count`,
 `canopy_score`, or `forest_health`.
 
-### 5. Harvesting nuts carries a hidden penalty — M
+### 5. Harvesting nuts carries a hidden penalty — M — DONE (`b07fad5`)
 
 Item 12. **The tester is right, and the cause is not where you would look.**
 
@@ -166,14 +190,14 @@ Zero logic risk — the effort is entirely asset production, and per `AGENTS.md`
 statically testable. Follow `docs/factorio-art-style-reference.md`; the existing
 `docs/reference/pixellab/` material is the obvious starting point.
 
-### 9. Gate nut harvesting behind a technology — M
+### 9. Gate nut harvesting behind a technology — M — SUPERSEDED
 
 Item 14. New technology plus a gate on harvesting. Currently any player can mine a `nut-tree` for
 `nut ×5` from tick zero (`prototypes/entities.lua:521-526`). Factorio has no native "mining requires
 research" hook for trees, so this needs a runtime approach — intercept the harvest in
 `runtime.lua:139` and refuse (or yield nothing) until researched, with player feedback.
 
-### 10. Harvesting should take one interaction, not three — M
+### 10. Harvesting should take one interaction, not three — M — PARTLY ADDRESSED
 
 Item 13. Read together with #5 and #9 — the tester is describing the whole teardown sequence:
 mine `nut-tree` → nuts, it becomes `nut-tree-harvested`; mine *that* → `wood ×1`
