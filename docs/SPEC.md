@@ -593,12 +593,17 @@ Unlocks:
 - nut harvesting
 - nut planting
 - early nut tree management
+- `Wooden Squirrel Feeder`
+
+The feeder sits here, on automation science alone, so the player can answer early squirrel karma
+before it becomes unrecoverable. Playtesting showed that gating it behind logistic science made the
+mod effectively unplayable: early wood demand for poles and fuel generates karma with no available
+mitigation.
 
 ### Wildlife Diversion
 
 Unlocks:
 
-- `Wooden Squirrel Feeder`
 - early squirrel Tips and Tricks entries
 
 ### Forest Surveying

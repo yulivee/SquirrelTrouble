@@ -45,6 +45,10 @@ data:extend({
       {
         type = "unlock-recipe",
         recipe = "nut-sapling"
+      },
+      {
+        type = "unlock-recipe",
+        recipe = "squirrel-feeder"
       }
     },
     unit = {
@@ -62,12 +66,7 @@ data:extend({
     icon = "__base__/graphics/technology/logistics-1.png",
     icon_size = 256,
     prerequisites = {"arboriculture"},
-    effects = {
-      {
-        type = "unlock-recipe",
-        recipe = "squirrel-feeder"
-      }
-    },
+    effects = {},
     unit = {
       count = 40,
       time = 20,

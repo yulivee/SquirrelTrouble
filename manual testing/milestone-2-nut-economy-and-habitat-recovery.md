@@ -101,13 +101,15 @@ Pass condition:
 ## Wildlife Diversion Guidance And Feeder Loop
 
 Preconditions:
-- Unlock `Wildlife Diversion` and `Forest Surveying` through play or via setup shortcuts.
+- Unlock `Arboriculture` (which now unlocks the feeder), `Wildlife Diversion`, and `Forest Surveying`
+  through play or via setup shortcuts.
 - Have one `Squirrel Feeder`, one `Forest Survey Station`, and at least 20 nuts.
 - Use a forest edge you can survey before and after stocking the feeder.
 
 Setup shortcuts:
 
 ```lua
+/c game.player.force.technologies["arboriculture"].researched = true
 /c game.player.force.technologies["wildlife-diversion"].researched = true
 /c game.player.force.technologies["forest-surveying"].researched = true
 /c game.player.insert{name="squirrel-feeder", count=1}
@@ -118,8 +120,10 @@ Setup shortcuts:
 ```
 
 Checklist:
-- [X] Complete `Wildlife Diversion` or apply the setup shortcuts.
-- [X] Confirm the Wildlife Diversion guidance message appears once.
+- [ ] Complete `Arboriculture` and confirm the `Squirrel Feeder` recipe is available with automation science alone.
+- [ ] Confirm the feeder costs 1 wood and 1 iron plate, cheap enough to build during early wood scarcity.
+- [ ] Complete `Wildlife Diversion` or apply the setup shortcuts.
+- [ ] Confirm the Wildlife Diversion guidance message appears once, even though it no longer unlocks a recipe.
 - [X] Place a `Squirrel Feeder` on the forest edge.
 - [X] Confirm the newly placed feeder shows the empty wooden feeder art, not a vanilla chest or the stocked art.
 - [X] Confirm the feeder art and footprint make sense at that location.

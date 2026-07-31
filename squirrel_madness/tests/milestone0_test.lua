@@ -178,12 +178,6 @@ describe("milestone 0 scaffold", function()
     force.reset_technology_effects()
 
     assert.is_true(force.recipes[constants.names.nut_sapling_item].enabled)
-    assert.is_false(force.recipes[constants.names.feeder].enabled)
-    assert.is_false(force.recipes[constants.names.survey_station].enabled)
-
-    force.technologies[constants.technologies.wildlife_diversion].researched = true
-    force.reset_technology_effects()
-
     assert.is_true(force.recipes[constants.names.feeder].enabled)
     assert.is_false(force.recipes[constants.names.survey_station].enabled)
 
@@ -197,6 +191,38 @@ describe("milestone 0 scaffold", function()
     force.reset_technology_effects()
 
     assert.is_true(force.recipes[constants.names.steel_feeder].enabled)
+  end)
+
+  it("makes the wooden feeder reachable with automation science alone", function()
+    local technology = prototypes.technology[constants.technologies.arboriculture]
+    local force = player_force()
+
+    assert.is_not_nil(technology)
+
+    for _, ingredient in ipairs(technology.research_unit_ingredients) do
+      assert.equal("automation-science-pack", ingredient.name)
+    end
+
+    force.technologies[constants.technologies.arboriculture].researched = true
+    force.reset_technology_effects()
+
+    assert.is_true(force.recipes[constants.names.feeder].enabled)
+    assert.is_false(force.technologies[constants.technologies.wildlife_diversion].researched)
+  end)
+
+  it("keeps the wooden feeder cheap enough for early wood scarcity", function()
+    local recipe = prototypes.recipe[constants.names.feeder]
+    local amounts = {}
+
+    assert.is_not_nil(recipe)
+
+    for _, ingredient in ipairs(recipe.ingredients) do
+      amounts[ingredient.name] = ingredient.amount
+    end
+
+    assert.equal(1, amounts["wood"])
+    assert.equal(1, amounts["iron-plate"])
+    assert.is_nil(amounts["iron-stick"])
   end)
 
   it("gives steel feeders double the nut capacity of the wooden feeder", function()
