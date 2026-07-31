@@ -28,6 +28,7 @@ function regions.serialize(region)
     tree_count = region.tree_count,
     sapling_count = region.sapling_count,
     nut_tree_count = region.nut_tree_count,
+    harvested_nut_tree_count = region.harvested_nut_tree_count,
     feeder_count = region.feeder_count,
     stocked_feeders = region.stocked_feeders,
     empty_feeders = region.empty_feeders,

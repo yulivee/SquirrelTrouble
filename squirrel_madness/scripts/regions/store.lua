@@ -62,6 +62,7 @@ function M.ensure_region_shape(region, surface_index, region_x, region_y)
   region.tree_count = region.tree_count or 0
   region.sapling_count = region.sapling_count or 0
   region.nut_tree_count = region.nut_tree_count or 0
+  region.harvested_nut_tree_count = region.harvested_nut_tree_count or 0
   region.feeder_count = region.feeder_count or 0
   region.stocked_feeders = region.stocked_feeders or 0
   region.empty_feeders = region.empty_feeders or 0

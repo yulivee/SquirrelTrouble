@@ -392,6 +392,11 @@ describe("milestone 2 habitat recovery", function()
     assert.equal(0, after.recent_tree_loss_penalty)
     assert.equal(before.tree_count, after.tree_count)
     assert.equal(0, after.nut_tree_count)
+    assert.equal(1, after.harvested_nut_tree_count)
+    -- harvesting is the primary way to stock feeders, so it must not cost standing
+    assert.equal(before.nut_tree_bonus, after.nut_tree_bonus)
+    assert.equal(before.forest_health, after.forest_health)
+    assert.equal(before.squirrel_trust, after.squirrel_trust)
     assert.is_true(storage.force_tutorials[player().force.index].harvest_hint)
   end)
 

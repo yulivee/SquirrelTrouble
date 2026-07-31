@@ -147,6 +147,17 @@ function M.recompute_region(surface, region_x, region_y, tick)
     })
   end
 
+  -- A harvested nut tree is a picked tree, not a lost one: it keeps its nut-tree credit until it
+  -- regrows. Harvesting is the primary way to stock feeders, so charging health and trust for it
+  -- would make the mitigation loop undermine itself.
+  local harvested_nut_tree_count = 0
+  if prototypes.entity[constants.names.nut_tree_harvested] then
+    harvested_nut_tree_count = surface.count_entities_filtered({
+      area = area,
+      name = constants.names.nut_tree_harvested
+    })
+  end
+
   local feeders = surface.find_entities_filtered({
     area = area,
     name = constants.feeder_entity_names
@@ -177,7 +188,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
   local recent_relocations = prune_recent_events(region.relocation_events, current_tick, constants.squirrel_conflict_window)
   local canopy_score = clamp((tree_count / constants.full_canopy_tree_count) * 100, 0, 100)
   local nut_tree_bonus = clamp(
-    nut_tree_count * constants.nut_tree_bonus_per_tree,
+    (nut_tree_count + harvested_nut_tree_count) * constants.nut_tree_bonus_per_tree,
     0,
     constants.max_nut_tree_bonus
   )
@@ -225,6 +236,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
   region.tree_count = tree_count
   region.sapling_count = sapling_count
   region.nut_tree_count = nut_tree_count
+  region.harvested_nut_tree_count = harvested_nut_tree_count
   region.feeder_count = feeder_count
   region.stocked_feeders = stocked_feeders
   region.empty_feeders = empty_feeders
