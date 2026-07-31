@@ -2,25 +2,21 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "type": "factoriomod",
+            "type": "factorio",
             "request": "launch",
-            "name": "Factorio Mod Debug",
-            "manageMod": true
+            "name": "Factorio Mod Debug"
         },
         {
-            "type": "factoriomod",
+            "type": "factorio",
             "request": "launch",
-            "name": "Factorio Mod Debug (Settings & Data)",
-            "manageMod": true,
-            "hookSettings": true,
-            "hookData": true
+            "name": "Factorio Mod Debug (hook Debug Console)",
+            "hookDebugConsole": true
         },
         {
-            "type": "factoriomod",
+            "type": "factorio",
             "request": "launch",
-            "name": "Factorio Mod Debug (Profile)",
-            "manageMod": true,
-            "hookMode": "profile"
+            "name": "Factorio Mod Debug (trace DAP)",
+            "trace": true
         }
     ]
 }
