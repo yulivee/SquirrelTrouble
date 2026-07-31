@@ -1325,6 +1325,61 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_nil(storage.squirrels[squirrel_id])
   end)
 
+  it("spills carried loot when a squirrel vanishes without a removal event", function()
+    spawn_forest(12, FOREST_ORIGIN)
+    player().teleport(FOREST_ORIGIN, surface())
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
+    local record = storage.squirrels[squirrel_id]
+
+    assert.is_not_nil(record)
+
+    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+    local entity = surface().find_entities_filtered({
+      position = report.squirrels[1].position,
+      name = constants.names.squirrel,
+      limit = 1
+    })[1]
+
+    assert.is_not_nil(entity)
+
+    -- hard-won cargo: the case that hurts most if it disappears
+    record.carrying = {name = "automation-science-pack", count = 4}
+
+    local home = {x = record.home_position.x, y = record.home_position.y}
+
+    for _, item in ipairs(surface().find_entities_filtered({
+      name = "item-on-ground",
+      position = home,
+      radius = 12
+    })) do
+      item.destroy()
+    end
+
+    -- destroy() raises no event, so nothing has spilled the cargo yet
+    local baseline_tick = game.tick
+    entity.destroy()
+    storage.squirrel_last_cleanup_tick = baseline_tick
+
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_cleanup_interval)
+
+    assert.is_nil(storage.squirrels[squirrel_id])
+
+    local recovered = 0
+    for _, item in ipairs(surface().find_entities_filtered({
+      name = "item-on-ground",
+      position = home,
+      radius = 12
+    })) do
+      if item.stack and item.stack.valid_for_read and item.stack.name == "automation-science-pack" then
+        recovered = recovered + item.stack.count
+      end
+      item.destroy()
+    end
+
+    assert.equal(4, recovered)
+  end)
+
   it("keeps the relocation custom input registered for squirrel control", function()
     assert.is_not_nil(prototypes.custom_input[constants.names.relocation_input])
   end)

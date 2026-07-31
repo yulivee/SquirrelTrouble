@@ -861,6 +861,22 @@ local function cleanup_invalid_squirrels(tick)
   for squirrel_id, record in pairs(get_squirrel_store()) do
     local entity = resolve_entity_reference(record.entity)
     if not (entity and entity.valid) then
+      -- The entity vanished without a removal event. LuaEntity.destroy() does not raise one unless the
+      -- caller passes raise_destroy, so a console command, another mod, or a deleted chunk can strand a
+      -- record here with cargo still on it. Stolen goods must be recoverable, never silently deleted.
+      if record.carrying then
+        local surface = game.surfaces[record.surface_index]
+        if surface and surface.valid then
+          surface.spill_item_stack({
+            position = record.home_position,
+            stack = record.carrying,
+            enable_looted = true,
+            force = nil,
+            allow_belts = false
+          })
+        end
+      end
+
       remove_record(squirrel_id)
     end
   end
