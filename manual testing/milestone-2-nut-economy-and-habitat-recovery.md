@@ -120,6 +120,9 @@ Setup shortcuts:
 ```
 
 Checklist:
+- [ ] Clear a patch of dead wood (`dry-tree`, `dead-tree-desert`, `dead-grey-trunk`, `dead-dry-hairy-tree`) and confirm no deforestation message or squirrel reaction follows.
+- [ ] Survey that region before and after clearing the dead wood and confirm forest health does not drop.
+- [ ] Fell one living tree nearby and confirm that this does still read as deforestation, so the distinction is legible in play.
 - [ ] Complete `Arboriculture` and confirm the `Squirrel Feeder` recipe is available with automation science alone.
 - [ ] Confirm the feeder costs 1 wood and 1 iron plate, cheap enough to build during early wood scarcity.
 - [ ] Complete `Wildlife Diversion` or apply the setup shortcuts.

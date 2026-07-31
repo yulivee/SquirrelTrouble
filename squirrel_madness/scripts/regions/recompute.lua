@@ -137,7 +137,15 @@ function M.recompute_region(surface, region_x, region_y, tick)
     })
   end
 
-  tree_count = math.max(tree_count - sapling_count, 0)
+  -- Dead trunks are prototype type "tree" but they are not canopy. Excluding them here is the other
+  -- half of not penalising their removal: if they counted as cover, clearing dead wood would still
+  -- lower measured canopy even though it costs no standing.
+  local dead_tree_count = surface.count_entities_filtered({
+    area = area,
+    name = constants.dead_tree_entity_names
+  })
+
+  tree_count = math.max(tree_count - sapling_count - dead_tree_count, 0)
 
   local nut_tree_count = 0
   if prototypes.entity[constants.names.nut_tree] then

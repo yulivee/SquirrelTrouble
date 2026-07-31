@@ -68,7 +68,7 @@ The regression guard is in `tests/milestone1_test.lua`: it walks the overlay's r
 every rectangle matches a surveyed region's exact bounds, and asserts no remaining circle is as large as
 `survey_station_exact_radius`.
 
-### 4. Felling dead wood should not incur a penalty — M
+### 4. Felling dead wood should not incur a penalty — M — RESOLVED
 
 Item 10. `scripts/runtime.lua:165` applies `regions.note_tree_loss` to **any** `entity.type == "tree"`.
 Vanilla dead props (`dead-dry-hairy-tree`, `dead-grey-trunk`, `dry-tree`, `dead-tree-desert`) are all
@@ -79,6 +79,19 @@ Not a one-liner because the same blind `type == "tree"` filter also drives
 `regions/recompute.lua:127-130`'s `tree_count`. Decide whether dead props should be excluded from the
 canopy score too, or only from the loss penalty — otherwise felling dead wood stops costing karma but
 still lowers measured canopy, which is the same complaint in a different place.
+
+**Resolved**, both halves. `constants.dead_tree_entity_names` lists the four vanilla dead props and
+`constants.is_dead_tree_name` indexes them; `runtime.lua` skips `note_tree_loss` and the deforestation
+hint for those names, and `recompute.lua` subtracts them from `tree_count` alongside saplings.
+
+Listed by name deliberately rather than inferred from the base prototype: `nut-tree-harvested` and
+`nut-sapling` are both `dry-tree` clones, and a structural rule would have swept up picked nut trees —
+silently deleting the canopy credit that the harvest-is-free work depends on.
+
+Tests in `tests/milestone2_test.lua` mine each dead prop through the real mined-entity event and assert
+no penalty, with a living tree mined in the same region as the contrast case, so a passing result cannot
+come from an already-clean region. A second test asserts dead props do not move `tree_count`,
+`canopy_score`, or `forest_health`.
 
 ### 5. Harvesting nuts carries a hidden penalty — M
 

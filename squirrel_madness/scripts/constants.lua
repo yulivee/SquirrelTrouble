@@ -192,6 +192,21 @@ constants.feeder_item_names = {
   constants.names.steel_feeder
 }
 
+-- Vanilla dead tree props. They are prototype type "tree" but they are not habitat: nothing lives in a
+-- dead trunk, so felling them costs no standing and they contribute no canopy. Listed by name rather
+-- than inferred, because nut-tree-harvested and nut-sapling are also dry-tree clones and must not match.
+constants.dead_tree_entity_names = {
+  "dry-tree",
+  "dead-tree-desert",
+  "dead-grey-trunk",
+  "dead-dry-hairy-tree"
+}
+
+constants.is_dead_tree_name = {}
+for _, dead_tree_name in ipairs(constants.dead_tree_entity_names) do
+  constants.is_dead_tree_name[dead_tree_name] = true
+end
+
 -- Region health credit granted per stocked feeder, by feeder tier. Steel feeders earn more than the
 -- wooden tier so the upgrade buys ecological effect rather than only nut buffer. Falls back to
 -- constants.stocked_feeder_bonus_per_feeder for any feeder not listed here.

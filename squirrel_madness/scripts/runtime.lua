@@ -163,6 +163,11 @@ local function on_entity_removed(event)
   end
 
   if entity.type == "tree" then
+    -- Dead trunks are not habitat, so clearing them is not deforestation.
+    if constants.is_dead_tree_name[entity.name] then
+      return
+    end
+
     regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
     active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
     habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)

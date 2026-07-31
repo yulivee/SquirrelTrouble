@@ -75,6 +75,11 @@ Feeders deliberately do **not** raise forest health. A feeder is a diversion too
 nothing about whether the forest around it is intact. Feeders act on squirrel unrest, trust, and
 habitat pressure instead, so reforestation stays the only way to raise the headline health number.
 
+Dead wood is not habitat either. Vanilla dead props — `dry-tree`, `dead-tree-desert`,
+`dead-grey-trunk`, `dead-dry-hairy-tree` — are prototype type `tree` but nothing lives in a dead trunk,
+so they contribute no canopy and clearing them costs no standing. Both halves are required: if dead
+trunks counted as cover, removing them would still lower measured canopy even with the penalty waived.
+
 Decreases from:
 
 - deforestation

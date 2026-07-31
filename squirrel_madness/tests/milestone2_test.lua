@@ -457,6 +457,77 @@ describe("milestone 2 habitat recovery", function()
     assert.equal(0, after.harvested_nut_tree_count)
   end)
 
+  it("treats clearing dead wood as free while felling a living tree still costs standing", function()
+    local dead_origin = {x = HINT_FOREST_ORIGIN.x + 40, y = HINT_FOREST_ORIGIN.y}
+
+    local function mine_at(entity_name, position)
+      local entity = track_entity(surface().create_entity({
+        name = entity_name,
+        position = position,
+        force = "neutral"
+      }))
+
+      assert.is_not_nil(entity)
+
+      player().teleport({x = position.x + 1, y = position.y}, surface())
+      assert.is_true(player().mine_entity(entity, true))
+
+      return remote.call(
+        constants.mod_name,
+        "force_recompute_at_position",
+        surface().index,
+        position.x,
+        position.y
+      )
+    end
+
+    for _, dead_name in ipairs(constants.dead_tree_entity_names) do
+      local after = mine_at(dead_name, dead_origin)
+
+      assert.equal(0, after.recent_tree_loss)
+      assert.equal(0, after.recent_tree_loss_penalty)
+    end
+
+    -- contrast: the same action on a living tree is deforestation
+    local living = mine_at(TREE_NAME, {x = dead_origin.x + 8, y = dead_origin.y})
+
+    assert.is_true(living.recent_tree_loss > 0)
+    assert.is_true(living.recent_tree_loss_penalty > 0)
+  end)
+
+  it("keeps dead wood out of the canopy score", function()
+    local dead_origin = {x = HINT_FOREST_ORIGIN.x + 56, y = HINT_FOREST_ORIGIN.y + 24}
+
+    local before = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      dead_origin.x,
+      dead_origin.y
+    )
+
+    for index, dead_name in ipairs(constants.dead_tree_entity_names) do
+      track_entity(surface().create_entity({
+        name = dead_name,
+        position = {x = dead_origin.x + (index * 3), y = dead_origin.y},
+        force = "neutral"
+      }))
+    end
+
+    local after = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      dead_origin.x,
+      dead_origin.y
+    )
+
+    -- a dead trunk is not somewhere a squirrel can live, so it is not cover
+    assert.equal(before.tree_count, after.tree_count)
+    assert.equal(before.canopy_score, after.canopy_score)
+    assert.equal(before.forest_health, after.forest_health)
+  end)
+
   it("lets picked nut trees recover into mature nut trees", function()
     local position = {x = SAPLING_ORIGIN.x + 20, y = SAPLING_ORIGIN.y}
     local nut_tree = track_entity(surface().create_entity({
