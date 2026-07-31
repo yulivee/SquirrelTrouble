@@ -1,0 +1,40 @@
+{
+    "//": "Copy this file to .vscode/settings.json and correct the paths for your machine. The real",
+    "//_2": "settings.json is gitignored because every value below is an absolute install path. Keep only",
+    "//_3": "the version entries you actually have; the picker in the status bar chooses between them.",
+
+    "factorio.versions": [
+        {
+            "name": "Factorio (standalone, Windows)",
+            "factorioPath": "C:/Program Files/Factorio/bin/x64/factorio.exe",
+            "configPath": "C:/path/to/SquirrelTrouble/.factorio-test/config.ini"
+        },
+        {
+            "name": "Factorio (WSL wrapper)",
+            "factorioPath": "/mnt/c/path/to/SquirrelTrouble/scripts/factorio-debug-wrapper.sh",
+            "configPath": "/mnt/c/path/to/SquirrelTrouble/.factorio-test/config.ini",
+            "docsPath": "../../../../Program Files/Factorio/doc-html/runtime-api.json",
+            "protosPath": "../../../../Program Files/Factorio/doc-html/prototype-api.json"
+        },
+        {
+            "name": "Factorio (Steam, Windows)",
+            "factorioPath": "C:/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe",
+            "configPath": "C:/path/to/SquirrelTrouble/.factorio-test/config.ini"
+        }
+    ],
+
+    "Lua.workspace.checkThirdParty": "ApplyInMemory",
+
+    "//_library": "Point this at your own Factorio data directory, or the Lua server silently loses every",
+    "//_library_2": "Factorio API type with no visible error.",
+    "Lua.workspace.library": [
+        "C:/Program Files/Factorio/data"
+    ]
+
+    /*
+      Do NOT add Lua.workspace.userThirdParty here by hand, and never commit it.
+      The Factorio Mod Debug extension generates that path per machine under
+      %APPDATA%/Code/User/workspaceStorage/<workspace hash>/justarandomgeek.factoriomod-debug/sumneko-3rd
+      and writes it for you. A hardcoded one from another machine costs the whole workspace its types.
+    */
+}

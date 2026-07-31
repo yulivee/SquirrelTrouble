@@ -37,6 +37,9 @@ The mod theme is scarcity, salvage, and ruined infrastructure. Prefer changes th
   `workspaceStorage` hashes, or an install location the repo does not otherwise assume. `Lua.workspace.userThirdParty`
   in particular is generated per machine by the Factorio Mod Debug extension and belongs in personal user settings, not
   in `.vscode/settings.json`. A stale entry silently costs the whole workspace its Factorio API types.
+- `.vscode/settings.json` is gitignored for that reason: every value in it is an absolute install path.
+  `.vscode/launch.json` and `.vscode/extensions.json` stay tracked because they are portable. When the debug setup
+  changes in a way others need, update [.vscode/settings.json.example](.vscode/settings.json.example) instead.
 - If an assistant response would exceed roughly 30 lines, do not send it as chat prose. Write it to a markdown file in the repo and point the user to that file instead.
 
 ## Module and Test Structure

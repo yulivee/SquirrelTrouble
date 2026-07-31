@@ -25,3 +25,8 @@ debug/
 Thumbs.db
 __pycache__/
 .pytest_cache/
+
+# VS Code workspace settings hold absolute Factorio install paths and per-machine
+# language-server paths, so they are personal. launch.json and extensions.json stay
+# tracked because they are portable. Copy .vscode/settings.json.example to get started.
+.vscode/settings.json
