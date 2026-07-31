@@ -68,9 +68,12 @@ Increases from:
 - high ordinary tree density
 - high nut tree density
 - low pollution
-- active feeders
 - recent reforestation
 - tree healing or stump recovery
+
+Feeders deliberately do **not** raise forest health. A feeder is a diversion tool; a placed feeder says
+nothing about whether the forest around it is intact. Feeders act on squirrel unrest, trust, and
+habitat pressure instead, so reforestation stays the only way to raise the headline health number.
 
 Decreases from:
 
@@ -619,9 +622,10 @@ upgrading salvages the existing feeder instead of discarding it. Feeders are del
 containers — 1 and 2 slots against a steel chest's 48 — so they cannot be misused as cheap storage no
 matter how affordable the upgrade becomes.
 
-A stocked steel feeder credits more region health than a stocked wooden one (18 against 12, capped in
-total by `max_stocked_feeder_bonus = 36`), so the upgrade buys ecological effect rather than only a
-larger nut buffer. Three stocked wooden feeders or two steel ones reach the cap.
+A stocked steel feeder counts for more than a stocked wooden one (18 against 12, capped in total by
+`max_stocked_feeder_bonus = 36`), so the upgrade buys stronger diversion rather than only a larger nut
+buffer. Three stocked wooden feeders or two steel ones reach the cap. That credit applies to squirrel
+unrest, trust, and habitat pressure — not to forest health.
 
 ### Forest Surveying
 

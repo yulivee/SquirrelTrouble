@@ -241,8 +241,11 @@ function M.recompute_region(surface, region_x, region_y, tick)
   region.squirrel_death_penalty = round(squirrel_death_penalty)
   region.rough_handling_penalty = round(rough_handling_penalty)
   region.rolling_pollution_penalty = round(rolling_pollution_penalty)
+  -- Feeders are deliberately absent here. A placed feeder is a diversion tool and says nothing about
+  -- the health of a forest; only canopy, nut trees, and saplings raise it. Feeders still act on
+  -- squirrel unrest, trust, and habitat pressure below.
   region.forest_health = round(clamp(
-    canopy_score + nut_tree_bonus + stocked_feeder_bonus + reforestation_bonus - rolling_pollution_penalty - recent_tree_loss_penalty,
+    canopy_score + nut_tree_bonus + reforestation_bonus - rolling_pollution_penalty - recent_tree_loss_penalty,
     0,
     100
   ))

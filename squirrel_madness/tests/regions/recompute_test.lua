@@ -146,6 +146,49 @@ describe("regions.recompute submodule", function()
     assert.is_true(steel_bonus > wooden_bonus)
   end)
 
+  it("keeps a stocked feeder out of forest health while still calming squirrels", function()
+    for _, existing in ipairs(surface().find_entities_filtered({
+      name = constants.feeder_entity_names,
+      position = ORIGIN,
+      radius = 16
+    })) do
+      existing.destroy()
+    end
+
+    local without_feeder = recompute.recompute_region(surface(), REGION_X, REGION_Y, 6000)
+    local baseline_health = without_feeder.forest_health
+    local baseline_unrest = without_feeder.squirrel_unrest
+    local baseline_trust = without_feeder.squirrel_trust
+    local baseline_pressure = without_feeder.habitat_pressure
+
+    local feeder = surface().create_entity({
+      name = constants.names.steel_feeder,
+      position = ORIGIN,
+      force = game.forces.player
+    })
+
+    assert.is_not_nil(feeder)
+
+    feeder.get_inventory(defines.inventory.chest).insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold
+    })
+
+    storage.regions = {}
+    local with_feeder = recompute.recompute_region(surface(), REGION_X, REGION_Y, 6000)
+
+    assert.equal(1, with_feeder.stocked_feeders)
+    assert.is_true(with_feeder.stocked_feeder_bonus > 0)
+    -- a feeder is a diversion tool, not forest cover
+    assert.equal(baseline_health, with_feeder.forest_health)
+    -- but it still changes how the squirrels read the region
+    assert.is_true(with_feeder.squirrel_unrest < baseline_unrest)
+    assert.is_true(with_feeder.squirrel_trust > baseline_trust)
+    assert.is_true(with_feeder.habitat_pressure < baseline_pressure)
+
+    feeder.destroy()
+  end)
+
   it("leaves an understocked steel feeder without any tier credit", function()
     for _, existing in ipairs(surface().find_entities_filtered({
       name = constants.feeder_entity_names,
