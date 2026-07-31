@@ -518,11 +518,13 @@ nut_tree.variation_weights = {1}
 nut_tree.collision_box = scale_box(nut_tree.collision_box, nut_tree_visual_scale)
 nut_tree.selection_box = scale_box(nut_tree.selection_box, nut_tree_visual_scale)
 nut_tree.emissions_per_second = {pollution = -0.003}
+-- 10 nuts per harvest: two harvests stock a feeder past stocked_feeder_threshold. The old yield of 5
+-- made the mod's core mitigation cost four harvests per feeder and forty to fill a steel one.
 nut_tree.minable = {
   mining_particle = "wooden-particle",
   mining_time = 0.55,
   result = "nut",
-  count = 5
+  count = 10
 }
 
 local harvested_nut_tree = clone_tree("dry-tree", "nut-tree-harvested")

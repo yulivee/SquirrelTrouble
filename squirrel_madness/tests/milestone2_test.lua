@@ -386,8 +386,18 @@ describe("milestone 2 habitat recovery", function()
       limit = 1
     })[1]
 
+    local expected_nuts = 0
+    for _, product in ipairs(prototypes.entity[constants.names.nut_tree].mineable_properties.products or {}) do
+      if product.name == constants.names.nut then
+        expected_nuts = product.amount or product.amount_max
+      end
+    end
+
     assert.is_not_nil(harvested)
-    assert.equal(5, player().get_main_inventory().get_item_count(constants.names.nut))
+    assert.is_true(expected_nuts > 0)
+    assert.equal(expected_nuts, player().get_main_inventory().get_item_count(constants.names.nut))
+    -- two harvests must stock a feeder past the threshold, or the mitigation loop stays tedious
+    assert.is_true((expected_nuts * 2) >= constants.stocked_feeder_threshold)
     assert.equal(0, after.recent_tree_loss)
     assert.equal(0, after.recent_tree_loss_penalty)
     assert.equal(before.tree_count, after.tree_count)

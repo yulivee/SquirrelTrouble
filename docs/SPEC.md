@@ -220,6 +220,10 @@ Rules:
 
 Harvesting and felling are separate acts with separate costs:
 
+A harvest yields 10 nuts, so two harvests stock a feeder past `stocked_feeder_threshold`. The figure is
+deliberate: at 5 nuts a feeder cost four harvests and a steel feeder forty, which made the mod's core
+mitigation tedious by hand.
+
 - **Harvesting** a mature nut tree yields nuts, leaves a picked tree standing, and regrows after
   `nut_tree_harvest_regrowth_time`. It costs nothing — no wood, no deforestation penalty, and the tree
   keeps its nut-tree credit toward region health and squirrel trust while picked. Harvesting is the
