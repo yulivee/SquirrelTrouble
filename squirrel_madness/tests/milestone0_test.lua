@@ -110,6 +110,16 @@ describe("milestone 0 scaffold", function()
     assert.is_true(box_height(nut_tree.collision_box) > box_height(source_tree.collision_box))
   end)
 
+  it("sorts the nut tree stump with tree remnants without reordering the squirrel corpse", function()
+    local stump = prototypes.entity["nut-tree-stump"]
+    local corpse = prototypes.entity[constants.names.squirrel_corpse]
+
+    assert.is_not_nil(stump)
+    assert.is_not_nil(corpse)
+    assert.equal("d[remnants]-a[tree]-z[nut-tree-stump]", stump.order)
+    assert.not_equal(stump.order, corpse.order)
+  end)
+
   it("keeps both squirrel variants registered for movement and belt sitting", function()
     local moving = prototypes.entity[constants.names.squirrel]
     local sitting = prototypes.entity[constants.names.squirrel_sitting]
