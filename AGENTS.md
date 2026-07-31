@@ -33,6 +33,10 @@ The mod theme is scarcity, salvage, and ruined infrastructure. Prefer changes th
 - When planning milestones, explicitly note whether a playtest is a hard stop before further milestone work and summarize what that playtest must validate.
 - If the user asks to implement a roadmap milestone, first check that milestone in [docs/planned.md](docs/planned.md) for any `Open questions to settle during implementation` note. If unresolved design questions are listed, do not guess silently. Stop, surface those questions to the user, and resolve them before implementing the affected part of the milestone.
 - In markdown and repo documentation, keep paths and links repo-relative unless an absolute path is genuinely necessary.
+- Never commit paths that only exist on one contributor's machine — user profiles, VS Code
+  `workspaceStorage` hashes, or an install location the repo does not otherwise assume. `Lua.workspace.userThirdParty`
+  in particular is generated per machine by the Factorio Mod Debug extension and belongs in personal user settings, not
+  in `.vscode/settings.json`. A stale entry silently costs the whole workspace its Factorio API types.
 - If an assistant response would exceed roughly 30 lines, do not send it as chat prose. Write it to a markdown file in the repo and point the user to that file instead.
 
 ## Module and Test Structure
