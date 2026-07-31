@@ -179,18 +179,19 @@ describe("milestone 0 scaffold", function()
 
     assert.is_true(force.recipes[constants.names.nut_sapling_item].enabled)
     assert.is_true(force.recipes[constants.names.feeder].enabled)
+    assert.is_false(force.recipes[constants.names.steel_feeder].enabled)
+    assert.is_false(force.recipes[constants.names.survey_station].enabled)
+
+    force.technologies[constants.technologies.wildlife_diversion].researched = true
+    force.reset_technology_effects()
+
+    assert.is_true(force.recipes[constants.names.steel_feeder].enabled)
     assert.is_false(force.recipes[constants.names.survey_station].enabled)
 
     force.technologies[constants.technologies.forest_surveying].researched = true
     force.reset_technology_effects()
 
     assert.is_true(force.recipes[constants.names.survey_station].enabled)
-    assert.is_false(force.recipes[constants.names.steel_feeder].enabled)
-
-    force.technologies[constants.technologies.ecological_stabilization].researched = true
-    force.reset_technology_effects()
-
-    assert.is_true(force.recipes[constants.names.steel_feeder].enabled)
   end)
 
   it("makes the wooden feeder reachable with automation science alone", function()

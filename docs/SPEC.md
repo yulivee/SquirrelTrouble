@@ -604,7 +604,12 @@ mitigation.
 
 Unlocks:
 
+- `Steel Squirrel Feeder`
 - early squirrel Tips and Tricks entries
+
+The progression reads as diversion first, cohabitation later: `Arboriculture` gives the cheap wooden
+feeder for buying peace while resources are scarce, `Wildlife Diversion` scales that into a durable
+steel feeder network, and `Ecological Stabilization` tunes the long-term ecology.
 
 ### Forest Surveying
 
@@ -624,7 +629,6 @@ Unlocks:
 
 Unlocks or improves:
 
-- `Steel Squirrel Feeder`
 - stronger nut-tree pollution absorption
 - stronger peace-zone effects
 - better feeder preference

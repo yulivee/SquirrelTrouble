@@ -1,6 +1,6 @@
 # Milestone 6 Manual Playtest
 
-- Default start: use a clean checkpoint with a forest-edge hotspot, `Wildlife Relocation` and `Ecological Stabilization` researched, one powered `Forest Survey Station`, and both feeder tiers available.
+- Default start: use a clean checkpoint with a forest-edge hotspot, `Wildlife Diversion`, `Wildlife Relocation`, and `Ecological Stabilization` researched, one powered `Forest Survey Station`, and both feeder tiers available.
 - Recommended checkpoint save: `m6-mitigation-feedback` after damaging one forest edge, stocking one wooden feeder, and leaving one nearby healthier forest patch intact for relocation targets.
 - Scope: survey-station readability, selected-squirrel relocation affordances, steel-feeder upgrade readability, accidental-kill escalation clarity, and hotspot stabilization without lethal control.
 - Automated coverage already exists for: relocation destination selection, relocation destination preview on the selected squirrel panel, relocation incident destination metrics, retaliation attribution, revenge-wave launch bounds, feeder stocking effects, and steel-feeder capacity.
@@ -48,11 +48,12 @@ Pass condition:
 ## Steel Feeder Upgrade
 
 Preconditions:
-- Research `Ecological Stabilization`.
+- Research `Wildlife Diversion`, which now unlocks the steel feeder.
 - Place one wooden feeder and one steel feeder at comparable factory-edge pressure points.
 
 Checklist:
-- [ ] Confirm the steel feeder sprite and icon read as the sturdier late-game tier rather than a duplicate wooden feeder.
+- [ ] Confirm the steel feeder recipe becomes available on `Wildlife Diversion` rather than `Ecological Stabilization`.
+- [ ] Confirm the steel feeder sprite and icon read as the sturdier mid-game tier rather than a duplicate wooden feeder.
 - [ ] Select a feeder and confirm its peace or suppression range overlay is visible and readable.
 - [ ] Place a stocked feeder near a belt at the forest edge and confirm nearby squirrels stop passive belt sitting or theft inside that feeder area.
 - [ ] Stock both feeders and let squirrels interact with them.

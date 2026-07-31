@@ -8,8 +8,6 @@ end
 local function ecological_stabilization_effects()
   local effects = {}
 
-  add_recipe_unlock(effects, "steel-squirrel-feeder")
-
   if not mods["robot_tree_farm_update"] then
     return effects
   end
@@ -66,7 +64,12 @@ data:extend({
     icon = "__base__/graphics/technology/logistics-1.png",
     icon_size = 256,
     prerequisites = {"arboriculture"},
-    effects = {},
+    effects = {
+      {
+        type = "unlock-recipe",
+        recipe = "steel-squirrel-feeder"
+      }
+    },
     unit = {
       count = 40,
       time = 20,
