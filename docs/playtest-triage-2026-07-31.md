@@ -111,7 +111,7 @@ Design decision required: should `nut-tree-harvested` retain partial nut-tree cr
 living nut tree, just picked), or should the bonus track only fruiting trees? Recommend partial
 credit; a picked tree is not deforestation.
 
-### 6. Stashes spawn behind trees — M
+### 6. Stashes spawn behind trees — M — RESOLVED
 
 Item 7. `find_stash_position` (`scripts/squirrels/stash.lua:122-158`) only ever asks
 `can_place_entity`, which tests **collision boxes**. Tree sprites extend far above their collision
@@ -122,6 +122,22 @@ Fix is a placement bias, not a collision fix: reject candidates that have a tree
 radius at lower `y` (i.e. in front of the stash in draw order), or prefer clearings outright. The
 radial scan at `:131-149` is already the natural hook. Needs a behavioral test that a stash placed
 next to a tree ends up visible rather than occluded.
+
+**Resolved** as a placement bias. `is_canopy_occluded` rejects any spot with a trunk to its **south**
+within `squirrel_stash_occlusion_reach` (3.5 tiles) and `squirrel_stash_occlusion_width` (1.5 tiles).
+South is the direction that matters: Factorio draws entities in `y` order, so a trunk with a greater `y`
+is drawn *after* the stash, and its canopy — 2.2 tiles above centre on a vanilla tree, 1.5× that on a nut
+tree — covers anything north of it.
+
+The radial scan now prefers unoccluded spots and keeps the first merely-placeable one as a fallback, so
+deep forest yields a hidden stash rather than no stash at all. Losing a squirrel's hoard would be worse
+than hiding it.
+
+Tests in `tests/squirrels/stash_test.lua` place a trunk two tiles south of the origin and assert the
+chosen position has no trunk in its own shadow while remaining a legal placement.
+
+Known limitation, pre-existing and unchanged: in forest too dense for any placement,
+`find_stash_position` returns nil and `ensure_stash` declines to create a stash.
 
 ### 7. Squirrels walk underneath the engineer — M/L
 

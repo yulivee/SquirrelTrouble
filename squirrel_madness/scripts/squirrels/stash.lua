@@ -119,13 +119,53 @@ function M.install(deps)
     return total
   end
 
+  -- True when a tree trunk sits south of this spot close enough that its canopy would draw over a
+  -- stash placed here. can_place_entity only tests collision boxes, which tree sprites overhang by
+  -- several tiles, so a colliding-free spot can still be completely hidden.
+  local function is_canopy_occluded(surface, position)
+    return surface.count_entities_filtered({
+      type = "tree",
+      area = {
+        left_top = {
+          x = position.x - constants.squirrel_stash_occlusion_width,
+          y = position.y
+        },
+        right_bottom = {
+          x = position.x + constants.squirrel_stash_occlusion_width,
+          y = position.y + constants.squirrel_stash_occlusion_reach
+        }
+      },
+      limit = 1
+    }) > 0
+  end
+
   local function find_stash_position(surface, origin)
-    if surface.can_place_entity({
-      name = constants.names.stash,
-      position = origin,
-      force = "neutral"
-    }) then
-      return clone_position(origin)
+    local function placeable(position)
+      return surface.can_place_entity({
+        name = constants.names.stash,
+        position = position,
+        force = "neutral"
+      })
+    end
+
+    local fallback = nil
+
+    local function consider(position)
+      if not placeable(position) then
+        return nil
+      end
+
+      if not is_canopy_occluded(surface, position) then
+        return position
+      end
+
+      fallback = fallback or position
+      return nil
+    end
+
+    local visible_origin = consider(clone_position(origin))
+    if visible_origin then
+      return visible_origin
     end
 
     for current_radius = 0.5, constants.squirrel_stash_search_radius, 0.5 do
@@ -133,22 +173,20 @@ function M.install(deps)
 
       for sample = 1, samples do
         local angle = (sample / samples) * math.pi * 2
-        local candidate = {
+        local candidate = consider({
           x = origin.x + (math.cos(angle) * current_radius),
           y = origin.y + (math.sin(angle) * current_radius)
-        }
+        })
 
-        if surface.can_place_entity({
-          name = constants.names.stash,
-          position = candidate,
-          force = "neutral"
-        }) then
+        if candidate then
           return candidate
         end
       end
     end
 
-    return surface.find_non_colliding_position(
+    -- Deep forest can leave no unoccluded spot at all. A hidden stash still beats no stash, so fall
+    -- back to the nearest merely-placeable position rather than losing the squirrel's hoard.
+    return fallback or surface.find_non_colliding_position(
       constants.names.stash,
       origin,
       constants.squirrel_stash_search_radius,

@@ -137,6 +137,96 @@ describe("squirrels.stash submodule", function()
     assert.equal(12, stash.inventory_total_count(inventory))
   end)
 
+  local function trees_south_of(position)
+    return surface().count_entities_filtered({
+      type = "tree",
+      area = {
+        left_top = {
+          x = position.x - constants.squirrel_stash_occlusion_width,
+          y = position.y
+        },
+        right_bottom = {
+          x = position.x + constants.squirrel_stash_occlusion_width,
+          y = position.y + constants.squirrel_stash_occlusion_reach
+        }
+      }
+    })
+  end
+
+  local function clear_test_trees()
+    for _, tree in ipairs(surface().find_entities_filtered({
+      type = "tree",
+      position = ORIGIN,
+      radius = 24
+    })) do
+      tree.destroy()
+    end
+  end
+
+  it("moves a stash out from behind a tree canopy", function()
+    clear_test_trees()
+
+    -- a trunk just south of the origin: nothing collides, but its canopy draws over the origin
+    local tree = surface().create_entity({
+      name = "tree-01",
+      position = {x = ORIGIN.x, y = ORIGIN.y + 2},
+      force = "neutral"
+    })
+
+    assert.is_not_nil(tree)
+    assert.is_true(trees_south_of(ORIGIN) > 0)
+
+    local chosen = stash.find_stash_position(surface(), ORIGIN)
+
+    assert.is_not_nil(chosen)
+    -- the chosen spot must not itself be in a canopy shadow
+    assert.equal(0, trees_south_of(chosen))
+    -- and it must still be a legal placement near the origin
+    assert.is_true(surface().can_place_entity({
+      name = constants.names.stash,
+      position = chosen,
+      force = "neutral"
+    }))
+
+    clear_test_trees()
+  end)
+
+  it("still returns a position when every nearby spot is under canopy", function()
+    clear_test_trees()
+
+    -- Grid the area with trunks spaced widely enough that gaps remain placeable, but close enough
+    -- that every gap sits in some trunk's canopy shadow. Packing them tighter would instead test the
+    -- unrelated "no room at all" case, where there is genuinely nowhere to put a stash.
+    local planted = 0
+    for offset_x = -12, 12, 3 do
+      for offset_y = -12, 12, 3 do
+        local tree = surface().create_entity({
+          name = "tree-01",
+          position = {x = ORIGIN.x + offset_x, y = ORIGIN.y + offset_y},
+          force = "neutral"
+        })
+
+        if tree then
+          planted = planted + 1
+        end
+      end
+    end
+
+    assert.is_true(planted > 0)
+
+    -- a hidden stash still beats losing the squirrel's hoard
+    local chosen = stash.find_stash_position(surface(), ORIGIN)
+
+    assert.is_not_nil(chosen)
+    assert.is_true(surface().can_place_entity({
+      name = constants.names.stash,
+      position = chosen,
+      force = "neutral"
+    }))
+
+    clear_test_trees()
+  end)
+
   it("destroys empty untargeted stashes and prunes stale references", function()
     local empty = new_stash_entity({x = ORIGIN.x, y = ORIGIN.y})
     local empty_id = stash.register_stash(empty, REGION_X, REGION_Y)

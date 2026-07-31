@@ -121,6 +121,13 @@ constants.squirrel_target_cooldown = 60 * 15
 constants.squirrel_repeat_item_bonus = 12
 constants.squirrel_grief_duration = 60 * 60 * 3
 constants.squirrel_stash_search_radius = 10
+-- Tree sprites are drawn from their base upward, and entities with a greater y are drawn on top. A
+-- stash placed north of a trunk therefore disappears behind its canopy even though nothing collides,
+-- leaving it invisible and unlootable without felling the tree. These reaches describe that occlusion
+-- shadow: how far south a trunk can sit and still cover a stash, and how far to either side.
+-- A vanilla tree's selection box extends 2.2 tiles above its centre; the nut tree scales that by 1.5.
+constants.squirrel_stash_occlusion_reach = 3.5
+constants.squirrel_stash_occlusion_width = 1.5
 constants.squirrel_conflict_window = 60 * 60 * 10
 constants.squirrel_damage_attribution_cooldown = 60 * 3
 constants.relocation_search_radius = 6
