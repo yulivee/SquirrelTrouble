@@ -105,6 +105,76 @@ describe("regions.recompute submodule", function()
     assert.equal(2, region.recent_tree_loss)
   end)
 
+  it("credits a stocked steel feeder more region health than a stocked wooden feeder", function()
+    local function bonus_for(feeder_name)
+      storage.regions = {}
+
+      for _, existing in ipairs(surface().find_entities_filtered({
+        name = constants.feeder_entity_names,
+        position = ORIGIN,
+        radius = 16
+      })) do
+        existing.destroy()
+      end
+
+      local feeder = surface().create_entity({
+        name = feeder_name,
+        position = ORIGIN,
+        force = game.forces.player
+      })
+
+      assert.is_not_nil(feeder)
+
+      feeder.get_inventory(defines.inventory.chest).insert({
+        name = constants.names.nut,
+        count = constants.stocked_feeder_threshold
+      })
+
+      local region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 6000)
+      local bonus = region.stocked_feeder_bonus
+
+      feeder.destroy()
+
+      return bonus
+    end
+
+    local wooden_bonus = bonus_for(constants.names.feeder)
+    local steel_bonus = bonus_for(constants.names.steel_feeder)
+
+    assert.equal(constants.stocked_feeder_bonus_by_name[constants.names.feeder], wooden_bonus)
+    assert.equal(constants.stocked_feeder_bonus_by_name[constants.names.steel_feeder], steel_bonus)
+    assert.is_true(steel_bonus > wooden_bonus)
+  end)
+
+  it("leaves an understocked steel feeder without any tier credit", function()
+    for _, existing in ipairs(surface().find_entities_filtered({
+      name = constants.feeder_entity_names,
+      position = ORIGIN,
+      radius = 16
+    })) do
+      existing.destroy()
+    end
+
+    local feeder = surface().create_entity({
+      name = constants.names.steel_feeder,
+      position = ORIGIN,
+      force = game.forces.player
+    })
+
+    assert.is_not_nil(feeder)
+
+    feeder.get_inventory(defines.inventory.chest).insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold - 1
+    })
+
+    local region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 6000)
+
+    assert.equal(0, region.stocked_feeder_bonus)
+
+    feeder.destroy()
+  end)
+
   it("caps the rolling pollution sample buffer at the configured limit", function()
     local region = store.get_or_create(SURFACE_INDEX, REGION_X, REGION_Y)
     local limit = constants.pollution_sample_limit

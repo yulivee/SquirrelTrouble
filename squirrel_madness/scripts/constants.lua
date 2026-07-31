@@ -192,6 +192,16 @@ constants.feeder_item_names = {
   constants.names.steel_feeder
 }
 
+-- Region health credit granted per stocked feeder, by feeder tier. Steel feeders earn more than the
+-- wooden tier so the upgrade buys ecological effect rather than only nut buffer. Falls back to
+-- constants.stocked_feeder_bonus_per_feeder for any feeder not listed here.
+constants.stocked_feeder_bonus_by_name = {
+  [constants.names.feeder] = 12,
+  [constants.names.feeder_empty] = 12,
+  [constants.names.steel_feeder] = 18,
+  [constants.names.steel_feeder_empty] = 18
+}
+
 constants.feeder_variant_by_name = {
   [constants.names.feeder] = {
     item = constants.names.feeder,

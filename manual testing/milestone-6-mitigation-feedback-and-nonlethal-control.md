@@ -60,6 +60,8 @@ Checklist:
 - [ ] Place a stocked feeder near a belt at the forest edge and confirm nearby squirrels stop passive belt sitting or theft inside that feeder area.
 - [ ] Stock both feeders and let squirrels interact with them.
 - [ ] Confirm the steel feeder keeps a hotspot calmer for longer because of its larger capacity, not because of a separate hidden squirrel ruleset.
+- [ ] Survey a region holding one stocked steel feeder and one holding one stocked wooden feeder, and confirm the steel region reports the higher stocked feeder bonus.
+- [ ] Confirm squirrels approach and use both tiers the same way, so the tier difference reads as a better installation rather than different rules for the animals.
 - [ ] Let biters damage a feeder and confirm the feeder can be repaired normally afterward.
 - [ ] Confirm feeders feel sturdier than before and are not instantly lost to minor biter contact.
 - [ ] Confirm feeder range remains readable enough to improve placement decisions around belts.

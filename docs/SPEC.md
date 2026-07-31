@@ -225,7 +225,10 @@ Rules:
 - squirrels prefer stocked feeders over theft
 - feeders visibly attract squirrels
 - empty feeders increase disappointment and unrest
-- feeder tiers differ by capacity, durability, and uptime, not by separate squirrel rulesets
+- feeder tiers differ by capacity, durability, uptime, and how much region health a stocked feeder
+  credits, not by separate squirrel rulesets
+- squirrels read every tier the same way; a steel feeder is a better installation, not a different
+  promise to the animals
 
 ### Tree Treatment Kit
 
@@ -615,6 +618,10 @@ The steel feeder is crafted from a wooden feeder plus steel plates rather than f
 upgrading salvages the existing feeder instead of discarding it. Feeders are deliberately poor
 containers — 1 and 2 slots against a steel chest's 48 — so they cannot be misused as cheap storage no
 matter how affordable the upgrade becomes.
+
+A stocked steel feeder credits more region health than a stocked wooden one (18 against 12, still
+capped by `max_stocked_feeder_bonus`), so the upgrade buys ecological effect rather than only a larger
+nut buffer. Two stocked steel feeders reach the cap where three wooden ones were needed.
 
 ### Forest Surveying
 

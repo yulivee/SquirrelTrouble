@@ -154,11 +154,14 @@ function M.recompute_region(surface, region_x, region_y, tick)
 
   local feeder_count = #feeders
   local stocked_feeders = 0
+  local stocked_feeder_credit = 0
 
   for _, feeder in ipairs(feeders) do
     local inventory = feeder.get_inventory(defines.inventory.chest)
     if inventory and inventory.valid and inventory.get_item_count(constants.names.nut) >= constants.stocked_feeder_threshold then
       stocked_feeders = stocked_feeders + 1
+      stocked_feeder_credit = stocked_feeder_credit
+        + (constants.stocked_feeder_bonus_by_name[feeder.name] or constants.stocked_feeder_bonus_per_feeder)
     end
   end
 
@@ -179,7 +182,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
     constants.max_nut_tree_bonus
   )
   local stocked_feeder_bonus = clamp(
-    stocked_feeders * constants.stocked_feeder_bonus_per_feeder,
+    stocked_feeder_credit,
     0,
     constants.max_stocked_feeder_bonus
   )
