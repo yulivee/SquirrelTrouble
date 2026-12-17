@@ -435,7 +435,6 @@ function module.notify_relocation(player, squirrel_id, incident)
       expires_tick = game.tick + constants.retaliation_feedback_duration,
       surface_index = incident.surface_index,
       tag = tag,
-      tag_number = tag.tag_number,
       position = {
         x = incident.destination_position.x,
         y = incident.destination_position.y
