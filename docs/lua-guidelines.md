@@ -4,7 +4,7 @@ path: squirrel_madness/**/*.lua
 
 # Factorio Lua Rules — squirrel_madness
 
-These rules capture hard-won lessons from working with the Factorio 2.0 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
+These rules capture hard-won lessons from working with the Factorio 2.1 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
 
 ## Runtime vs Data stage
 
@@ -52,6 +52,13 @@ These rules capture hard-won lessons from working with the Factorio 2.0 Lua API.
 - `energy_source = {type = "void"}` — entity consumes no power and needs no electric network.
 - `entity.destructible = false` prevents the entity from taking damage, but `entity.destroy()` in script still works.
 - `data.raw["some-type"]` can be `nil` if no prototype of that type has been registered yet. Always guard with `data.raw["some-type"] and data.raw["some-type"]["name"]` before indexing.
+
+## Factorio 2.1 API changes
+
+The full list is in the `Scripting` and `Modding` sections of `data/changelog.txt` in the Factorio install. These are the ones this mod has hit:
+
+- `LuaEntity::active` is read-only. To freeze an entity, write `entity.disabled_by_script = true`; write `false` to release it.
+- `LuaPlayer::add_pin()` returns a `LuaPin`, not a chart tag. A `LuaPin` has `index` and `destroy()`, but no `tag_number`. Chart tags from `LuaForce::add_chart_tag()` still have `tag_number`.
 
 ## Localised strings
 

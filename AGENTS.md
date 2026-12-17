@@ -4,7 +4,7 @@ This file is the shared agent instruction source for this checkout. Keep any par
 
 ## Repo Purpose
 
-This repository contains the `squirrel_madness` Factorio 2.0 mod plus supporting tooling for worldgen authoring, blueprint conversion, and automated testing.
+This repository contains the `squirrel_madness` Factorio 2.1 mod plus supporting tooling for worldgen authoring, blueprint conversion, and automated testing.
 
 The mod theme is scarcity, salvage, and ruined infrastructure. Prefer changes that reinforce circular-economy gameplay and ruined-world presentation over vanilla-style infinite extraction.
 
