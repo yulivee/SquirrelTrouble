@@ -46,6 +46,10 @@ The mod theme is scarcity, salvage, and ruined infrastructure. Prefer changes th
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
 - Before adding or changing an event handler, read [docs/hooks.md](docs/hooks.md).
 - Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md).
+- Before using a Factorio API you are not sure about, look it up in this order; the library ID and paths are in [docs/lua-guidelines.md](docs/lua-guidelines.md):
+  1. Context7, to find the API and what it does. Its snippets are partly rewritten summaries, so exact types and signatures can be wrong.
+  2. The local HTML docs in the Factorio install, for exact types and signatures. They always match the installed version.
+  3. The local `data/changelog.txt`, to find what changed between Factorio versions.
 
 ## Stable Factorio Rules
 
