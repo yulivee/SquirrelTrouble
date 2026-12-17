@@ -19,6 +19,20 @@ These rules capture hard-won lessons from working with the Factorio 2.1 Lua API.
 - This rules out the usual lazy-require workaround for circular dependencies between sibling modules. If sub-module A needs B and B needs A, the cycle must be broken structurally: move the called function into the caller's module, hoist the shared logic into a third module, or pass dependencies in via an `install(deps)` / setter pattern called from `control.lua` parse time.
 - When extracting a new sub-module from `scripts/runtime.lua` or another module, plan the dependency direction up front so all requires can stay top-level.
 
+## Module packages
+
+Large runtime modules are organized as package directories rather than single files. Follow these conventions when growing or splitting a module.
+
+- A package lives at `scripts/<name>/` with `module.lua` as the entry point and hub. Consumers require the package via `scripts.<name>.module` (for example `require("scripts.regions.module")`). The canonical entry is always `<name>/module.lua`.
+- Split a module by cohesive subsystem, ordering extractions by inbound coupling (smallest, least-depended-on first). Keep the most entangled core (state machine, tick loop) in `module.lua`.
+- Dependency direction (see the `require()` rules above):
+  - A submodule may directly `require` only leaf modules it does not cycle with (e.g. `constants`, `scripts.<pkg>.position`, `scripts.<pkg>.storage`, `scripts.regions.module`). Never directly require a sibling subsystem you also call back into.
+  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`flee`, `targeting`, `carrying`, `stash`).
+  - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`) are plain tables required directly — no `install`.
+- Preserve forward-declared-local upvalues when extracting. Leave the `local X` declaration and its assignment site in place; only swap the inline body for `X = ops.X`. Moving a declaration below a closure that captures it produces a nil upvalue that no grep or parse check will catch.
+- Test submodules behaviorally at runtime: `install` the submodule with controllable stubs and exercise the real logic against real prototypes, entities, inventories, and `storage`.
+- Every extraction must keep the full suite green, checked by the total passed count (see `## Testing` in [AGENTS.md](../AGENTS.md)).
+
 ## Runtime event registration
 
 - Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`.
@@ -77,7 +91,7 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 - Always pair entity creation in `before_each` with `entity.destroy()` in `after_each` so tests don't leak into each other.
 - Reset relevant `storage` keys in `before_each`/`after_each`; FactorioTest does not reset `storage` between tests automatically.
 - For multi-tick behaviour use `async(timeoutTicks)` then `after_ticks(n, fn)` or `on_tick(fn)` inside the test body; call `done()` when finished.
-- Test files live in `squirrel_madness/tests/`. Register new files by adding a `require` line to `scripts/tests.lua` — do not edit `control.lua`.
+- Test file location and registration: see `## Testing` in [AGENTS.md](../AGENTS.md). Register files in `scripts/tests.lua`, not in `control.lua`.
 
 ## Mod compatibility
 
