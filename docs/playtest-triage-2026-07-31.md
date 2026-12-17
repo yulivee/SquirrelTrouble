@@ -23,6 +23,7 @@ section names its source item.
 | 10 | Harvesting should take one interaction | partly addressed — needs tester confirmation |
 | 11 | Feeder coverage preview while placing | open |
 | 12 | Stash Locator equipment | open — needs a plan |
+| 13 | Efficiency modules extend survey range | open — idea, needs a plan |
 | — | Nut tree wood yield | **done** `956743b` |
 | — | Automated nut harvesting | designed, not built — milestone 6.5 |
 
@@ -226,6 +227,30 @@ feel-tuning.
 
 Do not start this without a written plan and an explicit playtest gate.
 
+### 13. Efficiency modules extend the survey station's range — L, needs planning
+
+Source: `planning/Todo.md`, not `Todos.txt`. Idea: inserting efficiency modules into a Forest Survey
+Station increases the area it surveys.
+
+The station is a deep copy of the vanilla radar (`prototypes/entities.lua`, `create_survey_station`).
+`RadarPrototype` has no `module_slots` in Factorio 2.1; only crafting machines, labs, mining drills,
+beacons, rocket silos and agricultural towers do. So the engine offers no module slots here, and there
+are two ways in:
+
+- **Rebase the station on a prototype type that has module slots**, for example a lab or an assembling
+  machine with no recipe. This loses the radar behaviour the station inherits today.
+- **Keep the radar and add a script-managed module inventory**, for example a hidden companion entity or
+  a custom GUI slot. The engine then applies no module effects; the mod reads the inserted modules and
+  sets the range itself.
+
+Range today is counted in regions: `survey_cluster_search_radius = 1` (`scripts/constants.lua`). Modules
+would raise that per station, so the overlay from #3, which draws `cluster.member_regions`, would grow
+with no change. The scoring and the region model stay as they are.
+
+Open design questions: why efficiency modules (they lower power use in vanilla, so the theme does not
+match range), how many slots, how much range each module adds, and whether a larger range should cost
+more power.
+
 ---
 
 ## Needs clarification from the testers
@@ -259,5 +284,5 @@ directly — if they instead meant the single mining action *felt* like three, t
 3. **Penalty correctness** — #4, and #5 if the nut-bonus decision is made.
 4. **Nut harvesting rework** — #5, #9, #10 as one milestone with one playtest.
 5. **Presentation** — #6 stashes, #8 tech icons. Independent, parallelisable.
-6. **Planned features** — #11 coverage preview, then #12 Stash Locator. Both need plans;
+6. **Planned features** — #11 coverage preview, then #12 Stash Locator, then #13 survey modules. All need plans;
    #7 (collision) fits here too since it needs prototyping and its own playtest.
