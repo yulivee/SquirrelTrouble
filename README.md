@@ -1,6 +1,6 @@
 # SquirrelTrouble
 
-Factorio 2.0 mod workspace for `squirrel_madness`.
+Factorio 2.1 mod workspace for `squirrel_madness`.
 
 ## Getting Started
 
@@ -17,7 +17,7 @@ Install these first:
 
 - **WSL** with this repo checked out on the Windows filesystem, typically at `C:\Code\SquirrelTrouble` and visible in WSL as `/mnt/c/Code/SquirrelTrouble`
 - **Node.js + npm** available in WSL
-- **Factorio 2.0** installed on Windows
+- **Factorio 2.1** installed on Windows
 - **VS Code on Windows**
 - the VS Code extension `justarandomgeek.factoriomod-debug`
 
@@ -42,7 +42,7 @@ From WSL in the repo root:
 npm install
 ```
 
-This installs the local Node dependencies and runs the repo's `postinstall` patch for `factorio-test-cli`.
+This installs the local Node dependencies. `factorio-test-cli` finds the local `factoriomod-debug` (fmtk) by itself; no patch is needed.
 
 ### Configure Factorio Test Runs In WSL
 

@@ -94,14 +94,14 @@ function M.install(deps)
     if blocked then
       counts[key] = current + 1
       if current == 0 then
-        belt_entity.active = false
+        belt_entity.disabled_by_script = true
       end
       return
     end
 
     if current <= 1 then
       counts[key] = nil
-      belt_entity.active = true
+      belt_entity.disabled_by_script = false
       return
     end
 

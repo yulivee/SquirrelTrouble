@@ -298,6 +298,11 @@ local function destroy_feedback_pin(entry, player)
     return true
   end
 
+  -- Relocation pins are LuaPins, not chart tags: a chart-tag search can only hit the player's own markers.
+  if entry.kind == "relocation-destination-pin" then
+    return false
+  end
+
   local surface = entry.surface_index and game.surfaces[entry.surface_index] or nil
   if not (surface and player and player.valid) then
     return false
@@ -435,7 +440,6 @@ function module.notify_relocation(player, squirrel_id, incident)
       expires_tick = game.tick + constants.retaliation_feedback_duration,
       surface_index = incident.surface_index,
       tag = tag,
-      tag_number = tag.tag_number,
       position = {
         x = incident.destination_position.x,
         y = incident.destination_position.y

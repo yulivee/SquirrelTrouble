@@ -1,6 +1,5 @@
 {
   "scripts": {
-    "postinstall": "node scripts/patch-factorio-test-cli.js",
     "blueprint:extract": "node tools/blueprint_extract.js",
     "blueprint:normalize-merge": "node tools/blueprint_normalize_merge.js",
     "blueprint:ruin-template": "node tools/blueprint_ruin_template.js",
@@ -19,9 +18,9 @@
     "test:node": "node --test tools/tests/*.test.js"
   },
   "dependencies": {
-    "factoriomod-debug": "^2.0.10"
+    "factoriomod-debug": "^2.1.9"
   },
   "devDependencies": {
-    "factorio-test-cli": "^3.5.1"
+    "factorio-test-cli": "^3.9.0"
   }
 }

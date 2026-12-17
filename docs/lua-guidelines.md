@@ -4,7 +4,7 @@ path: squirrel_madness/**/*.lua
 
 # Factorio Lua Rules — squirrel_madness
 
-These rules capture hard-won lessons from working with the Factorio 2.0 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
+These rules capture hard-won lessons from working with the Factorio 2.1 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
 
 ## Runtime vs Data stage
 
@@ -18,6 +18,20 @@ These rules capture hard-won lessons from working with the Factorio 2.0 Lua API.
 - All `require()` calls in every module must therefore be at the top of the file, before any function definitions. No lazy/inline requires.
 - This rules out the usual lazy-require workaround for circular dependencies between sibling modules. If sub-module A needs B and B needs A, the cycle must be broken structurally: move the called function into the caller's module, hoist the shared logic into a third module, or pass dependencies in via an `install(deps)` / setter pattern called from `control.lua` parse time.
 - When extracting a new sub-module from `scripts/runtime.lua` or another module, plan the dependency direction up front so all requires can stay top-level.
+
+## Module packages
+
+Large runtime modules are organized as package directories rather than single files. Follow these conventions when growing or splitting a module.
+
+- A package lives at `scripts/<name>/` with `module.lua` as the entry point and hub. Consumers require the package via `scripts.<name>.module` (for example `require("scripts.regions.module")`). The canonical entry is always `<name>/module.lua`.
+- Split a module by cohesive subsystem, ordering extractions by inbound coupling (smallest, least-depended-on first). Keep the most entangled core (state machine, tick loop) in `module.lua`.
+- Dependency direction (see the `require()` rules above):
+  - A submodule may directly `require` only leaf modules it does not cycle with (e.g. `constants`, `scripts.<pkg>.position`, `scripts.<pkg>.storage`, `scripts.regions.module`). Never directly require a sibling subsystem you also call back into.
+  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`flee`, `targeting`, `carrying`, `stash`).
+  - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`) are plain tables required directly — no `install`.
+- Preserve forward-declared-local upvalues when extracting. Leave the `local X` declaration and its assignment site in place; only swap the inline body for `X = ops.X`. Moving a declaration below a closure that captures it produces a nil upvalue that no grep or parse check will catch.
+- Test submodules behaviorally at runtime: `install` the submodule with controllable stubs and exercise the real logic against real prototypes, entities, inventories, and `storage`.
+- Every extraction must keep the full suite green, checked by the total passed count (see `## Testing` in [AGENTS.md](../AGENTS.md)).
 
 ## Runtime event registration
 
@@ -53,6 +67,21 @@ These rules capture hard-won lessons from working with the Factorio 2.0 Lua API.
 - `entity.destructible = false` prevents the entity from taking damage, but `entity.destroy()` in script still works.
 - `data.raw["some-type"]` can be `nil` if no prototype of that type has been registered yet. Always guard with `data.raw["some-type"] and data.raw["some-type"]["name"]` before indexing.
 
+## Looking up the API
+
+Sources for the lookup order in [AGENTS.md](../AGENTS.md):
+
+- Context7: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`
+- Local HTML docs of the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`
+- Local changelog: `C:/Program Files/Factorio/data/changelog.txt`
+
+## Factorio 2.1 API changes
+
+The full list is in the `Scripting` and `Modding` sections of `data/changelog.txt` in the Factorio install. These are the ones this mod has hit:
+
+- `LuaEntity::active` is read-only. To freeze an entity, write `entity.disabled_by_script = true`; write `false` to release it.
+- `LuaPlayer::add_pin()` returns a `LuaPin`, not a chart tag. A `LuaPin` has `index` and `destroy()`, but no `tag_number`. Chart tags from `LuaForce::add_chart_tag()` still have `tag_number`.
+
 ## Localised strings
 
 - Localised string tables (arrays starting with a translation key) have a **20-parameter limit** in Factorio. If you need more substitutions, split into nested sub-tables — each sub-table counts as one parameter to the outer table.
@@ -70,7 +99,7 @@ These rules capture hard-won lessons from working with the Factorio 2.0 Lua API.
 - Always pair entity creation in `before_each` with `entity.destroy()` in `after_each` so tests don't leak into each other.
 - Reset relevant `storage` keys in `before_each`/`after_each`; FactorioTest does not reset `storage` between tests automatically.
 - For multi-tick behaviour use `async(timeoutTicks)` then `after_ticks(n, fn)` or `on_tick(fn)` inside the test body; call `done()` when finished.
-- Test files live in `squirrel_madness/tests/`. Register new files by adding a `require` line to `scripts/tests.lua` — do not edit `control.lua`.
+- Test file location and registration: see `## Testing` in [AGENTS.md](../AGENTS.md). Register files in `scripts/tests.lua`, not in `control.lua`.
 
 ## Mod compatibility
 

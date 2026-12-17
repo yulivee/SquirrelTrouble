@@ -298,6 +298,40 @@ describe("milestone 5 retaliation and relocation foundation", function()
     assert.is_true(after.squirrel_unrest < before.squirrel_unrest)
   end)
 
+  it("keeps the player's own map tags when an expiring relocation pin handle is stale", function()
+    local origin_trees = spawn_forest(18, ORIGIN)
+    local origin_coord = regions.position_to_region_coord(ORIGIN)
+    fill_region_with_forest(origin_coord.x + 2, origin_coord.y, 5)
+
+    for index = 1, 4 do
+      regions.note_tree_loss(surface().index, origin_trees[index].position, 1, game.tick)
+      origin_trees[index].destroy()
+    end
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    remote.call(constants.mod_name, "debug_relocate_squirrel", squirrel_id, player().index)
+
+    local feedback = storage.squirrel_retaliation_feedback
+    assert.equal("relocation-destination-pin", feedback[1].kind)
+    feedback[1].tag = nil
+
+    local player_tag = player().force.add_chart_tag(surface(), {
+      position = feedback[1].position,
+      text = "my marker"
+    })
+    assert.is_not_nil(player_tag)
+
+    local remaining_after_expiry = remote.call(
+      constants.mod_name,
+      "debug_process_retaliation_feedback_expiry",
+      game.tick + constants.retaliation_feedback_duration
+    )
+
+    assert.equal(0, remaining_after_expiry)
+    assert.is_true(player_tag.valid)
+    player_tag.destroy()
+  end)
+
   it("attributes player rough handling without launching retaliation", function()
     spawn_forest(18, ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
