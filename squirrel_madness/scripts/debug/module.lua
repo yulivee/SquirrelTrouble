@@ -303,16 +303,12 @@ function module.install(deps)
       end
 
       -- The kill has no player as the cause, so the runtime dispatch does not
-      -- report it. Report it here as a kill without a player: the region
-      -- notes one death and no incident is recorded.
-      local surface = entity.surface
-      local position = entity.position
-      if not squirrels.debug_kill_squirrel(squirrel_id) then
-        return false
-      end
-
-      incidents.report("death", surface, position, nil, game.tick)
-      return true
+      -- report it. Report it here as a kill without a player, before the
+      -- entity dies, in the same order as the runtime dispatch: the region
+      -- notes one death and no incident is recorded. The death then starts
+      -- grief through the removal handler.
+      incidents.report("death", entity.surface, entity.position, nil, game.tick)
+      return entity.die(game.forces.player)
     end,
     debug_clear_surface_squirrels = function(surface_index)
       storage_lib.ensure()

@@ -1155,7 +1155,6 @@ local debug_ops = debug_module.install({
 })
 
 squirrels.debug_spawn_squirrel = debug_ops.debug_spawn_squirrel
-squirrels.debug_kill_squirrel = debug_ops.debug_kill_squirrel
 squirrels.debug_clear_surface = debug_ops.debug_clear_surface
 squirrels.debug_force_belt_theft = debug_ops.debug_force_belt_theft
 squirrels.debug_force_belt_sit = debug_ops.debug_force_belt_sit

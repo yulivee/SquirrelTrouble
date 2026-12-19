@@ -59,16 +59,6 @@ function M.install(deps)
     }
   end
 
-  function debug.debug_kill_squirrel(squirrel_id)
-    local record = get_squirrel_record(squirrel_id)
-    local entity = record and resolve_entity_reference(record.entity) or nil
-    if not (entity and entity.valid) then
-      return false
-    end
-
-    return entity.die(game.forces.player)
-  end
-
   function debug.debug_clear_surface(surface_index)
     local destroyed = 0
 

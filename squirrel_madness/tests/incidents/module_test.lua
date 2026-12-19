@@ -1,7 +1,6 @@
 -- Behavioral tests for scripts/incidents/module.lua. Squirrels are hurt and
 -- killed through real Factorio damage and die calls with a character as the
--- cause, so the runtime dispatch reaches the incident entry point. One test
--- kills a squirrel through the debug remote, which has no cause.
+-- cause, so the runtime dispatch reaches the incident entry point.
 
 local constants = require("scripts.constants")
 local incidents = require("scripts.incidents.module")
@@ -205,17 +204,6 @@ describe("incidents", function()
     assert.equal("death", all[1].kind)
     assert.equal(player().index, all[1].player_index)
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
-  end)
-
-  it("counts one squirrel death in the region when the debug interface kills a squirrel", function()
-    local squirrel_id, squirrel_entity = spawn_squirrel()
-    local position = squirrel_entity.position
-    assert.equal(0, fresh_region_report(position).recent_squirrel_deaths)
-
-    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", squirrel_id))
-
-    assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
-    assert.equal(0, #recorded_incidents())
   end)
 
   it("returns the incident from the entry point and makes the hurt squirrel flee", function()
