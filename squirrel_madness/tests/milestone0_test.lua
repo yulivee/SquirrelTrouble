@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local feeders = require("scripts.feeders.module")
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -227,7 +228,7 @@ describe("milestone 0 scaffold", function()
     assert.is_nil(amounts["iron-stick"])
   end)
 
-  it("advertises the feeder peace radius on every feeder variant", function()
+  it("advertises the feeder protection radius on every feeder variant", function()
     for _, feeder_name in ipairs(constants.feeder_entity_names) do
       local prototype = prototypes.entity[feeder_name]
 
@@ -237,7 +238,7 @@ describe("milestone 0 scaffold", function()
 
       -- proves the engine stored the specification rather than silently dropping it
       assert.is_not_nil(spec)
-      assert.equal(constants.squirrel_feeder_peace_radius, spec.distance)
+      assert.equal(feeders.protection_radius(feeder_name), spec.distance)
       assert.is_true(spec.draw_in_cursor)
       assert.is_true(spec.draw_on_selection)
     end
