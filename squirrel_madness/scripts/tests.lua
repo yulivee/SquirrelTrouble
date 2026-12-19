@@ -1,6 +1,7 @@
 -- Test coordinator: require all FactorioTest files here.
 
 require("tests.smoke_test")
+require("tests.storage_test")
 require("tests.milestone0_test")
 require("tests.milestone1_test")
 require("tests.milestone2_test")
