@@ -126,7 +126,7 @@ function module.relocate_selected_squirrel(player, tick)
     return nil
   end
 
-  regions.note_successful_relocation(player.surface.index, origin_position, 1, tick)
+  regions.note_successful_relocation(player.surface.index, origin_position, 1, tick, result.position)
 
   local incident = module.record(player.surface, origin_position, player.force, player.index, "relocation", tick, {
     destination_region_x = destination.region_x,

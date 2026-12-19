@@ -89,8 +89,15 @@ function regions.note_rough_handling(surface_index, position, amount, tick)
   return note_recent_region_event(surface_index, position, "rough_handling_events", amount, tick)
 end
 
-function regions.note_successful_relocation(surface_index, position, amount, tick)
-  return note_recent_region_event(surface_index, position, "relocation_events", amount, tick)
+-- Records a relocation in the origin region at position. When
+-- destination_position is given, the destination region is queued for a
+-- refresh too (if it needs one); the event itself counts for the origin only.
+function regions.note_successful_relocation(surface_index, position, amount, tick, destination_position)
+  local region = note_recent_region_event(surface_index, position, "relocation_events", amount, tick)
+  if destination_position then
+    queue.enqueue_if_active(surface_index, destination_position, tick)
+  end
+  return region
 end
 
 function regions.mark_dirty(surface_index, position)

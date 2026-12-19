@@ -316,7 +316,7 @@ function module.install(deps)
         return nil
       end
 
-      regions.note_successful_relocation(surface.index, snapshot.position, 1, game.tick)
+      regions.note_successful_relocation(surface.index, snapshot.position, 1, game.tick, result.position)
 
       local incident = incidents.record(surface, snapshot.position, player.force, player.index, "relocation", game.tick, {
         destination_region_x = destination.region_x,

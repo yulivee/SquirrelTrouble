@@ -84,6 +84,31 @@ describe("regions refresh queue", function()
     end)
   end
 
+  it("a relocation note also queues the destination region", function()
+    local tick = game.tick
+    local destination = {x = POSITION.x + SPAN, y = POSITION.y}
+
+    regions.note_successful_relocation(surface().index, POSITION, 1, tick, destination)
+    local result = regions.process_queue(10, tick)
+    local destination_report = regions.get_region_report_at_position(surface(), destination)
+
+    assert.equal(2, result.processed)
+    assert.equal(tick, destination_report.last_updated_tick)
+    -- the relocation event counts for the origin region only
+    assert.equal(0, destination_report.recent_relocations)
+  end)
+
+  it("a relocation note does not queue a destination region that is current", function()
+    local tick = game.tick
+    local destination = {x = POSITION.x + SPAN, y = POSITION.y}
+    regions.get_region_report_at_position(surface(), destination, {fresh = true, tick = tick})
+
+    regions.note_successful_relocation(surface().index, POSITION, 1, tick, destination)
+    local result = regions.process_queue(10, tick)
+
+    assert.equal(1, result.processed)
+  end)
+
   it("mark_dirty queues its region so processing recomputes it", function()
     local first = regions.process_queue(10, game.tick)
     regions.mark_dirty(surface().index, POSITION)
