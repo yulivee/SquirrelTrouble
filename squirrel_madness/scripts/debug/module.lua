@@ -290,37 +290,10 @@ function module.install(deps)
         return nil
       end
 
-      local player = player_index and game.get_player(player_index) or game.players[1]
-      local surface = game.surfaces[snapshot.surface_index]
-      if not (player and surface) then
-        return nil
-      end
-
-      local destination = relocation.find_destination(surface, snapshot.position, game.tick)
-      if not destination then
-        return nil
-      end
-
-      local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, game.tick)
-      if not result then
-        return nil
-      end
-
-      regions.note_successful_relocation(surface.index, snapshot.position, 1, game.tick, result.position)
-
-      local incident = incidents.record(surface, snapshot.position, player.force, player.index, "relocation", game.tick, {
-        destination_region_x = destination.region_x,
-        destination_region_y = destination.region_y,
-        destination_position = result.position,
-        destination_forest_health = destination.forest_health,
-        destination_squirrel_trust = destination.squirrel_trust,
-        destination_habitat_pressure = destination.habitat_pressure,
-        destination_tree_mass = destination.tree_mass,
-        destination_score = destination.score
+      local player = player_index and game.get_player(player_index)
+      return incidents.report("relocation", game.surfaces[snapshot.surface_index], snapshot.position, player, game.tick, {
+        squirrel_id = squirrel_id
       })
-
-      retaliation.notify_relocation(player, squirrel_id, incident)
-      return incident
     end,
     debug_kill_squirrel = function(squirrel_id)
       storage_lib.ensure()

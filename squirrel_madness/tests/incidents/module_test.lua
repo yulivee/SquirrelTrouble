@@ -53,8 +53,9 @@ local function prepare_origin()
 end
 
 local function spawn_forest()
+  local trees = {}
   for index = 1, 18 do
-    track_entity(surface().create_entity({
+    trees[index] = track_entity(surface().create_entity({
       name = "tree-01",
       position = {
         x = ORIGIN.x + (((index - 1) % 6) * 4),
@@ -62,6 +63,8 @@ local function spawn_forest()
       }
     }))
   end
+
+  return trees
 end
 
 local function reset_incident_storage()
@@ -90,6 +93,43 @@ local function spawn_squirrel()
   return squirrel_id, squirrel_entity
 end
 
+local function fill_region_with_forest(region_x, region_y)
+  local area = regions.region_area(region_x, region_y)
+  surface().request_to_generate_chunks({
+    x = (area.left_top.x + area.right_bottom.x) / 2,
+    y = (area.left_top.y + area.right_bottom.y) / 2
+  }, 2)
+  surface().force_generate_chunk_requests()
+
+  for x = area.left_top.x + 4, area.right_bottom.x - 4, 5 do
+    for y = area.left_top.y + 4, area.right_bottom.y - 4, 5 do
+      track_entity(surface().create_entity({name = "tree-01", position = {x = x, y = y}}))
+    end
+  end
+end
+
+-- Spawns a squirrel in a damaged origin forest with a healthy forest two
+-- regions east, so a relocation has a destination and raises origin trust.
+local function spawn_squirrel_for_relocation()
+  local origin_trees = spawn_forest()
+  local origin_coord = regions.position_to_region_coord(ORIGIN)
+  fill_region_with_forest(origin_coord.x + 2, origin_coord.y)
+
+  for index = 1, 4 do
+    regions.note_tree_loss(surface().index, origin_trees[index].position, 1, game.tick)
+    origin_trees[index].destroy()
+  end
+
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+  assert.is_not_nil(squirrel_entity)
+  return squirrel_id, squirrel_entity
+end
+
+local function track_relocated_squirrel(squirrel_id)
+  track_entity(squirrels.entity_for_squirrel_id(squirrel_id))
+end
+
 local function recorded_incidents()
   return remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index)
 end
@@ -99,7 +139,10 @@ local function fresh_region_report(position)
 end
 
 describe("incidents", function()
+  local relocation_researched
+
   before_each(function()
+    relocation_researched = player().force.technologies[constants.technologies.wildlife_relocation].researched
     spawned_entities = {}
     reset_incident_storage()
     prepare_origin()
@@ -120,6 +163,8 @@ describe("incidents", function()
 
     clear_chart_tags()
     reset_incident_storage()
+    player().selected = nil
+    player().force.technologies[constants.technologies.wildlife_relocation].researched = relocation_researched
   end)
 
   it("records one rough-handling incident and one region note when a character damages a squirrel", function()
@@ -177,5 +222,43 @@ describe("incidents", function()
     assert.is_nil(incidents.report("rough-handling", surface(), squirrel_entity.position, player(), game.tick, {
       entity = squirrels.entity_for_squirrel_id(squirrel_id)
     }))
+  end)
+
+  it("raises origin trust and returns a relocation incident when the relocation handler moves the selected squirrel", function()
+    player().force.technologies[constants.technologies.wildlife_relocation].researched = true
+    local squirrel_id, squirrel_entity = spawn_squirrel_for_relocation()
+    local before = fresh_region_report(ORIGIN)
+    player().selected = squirrel_entity
+    assert.equal(squirrel_entity, player().selected)
+
+    local incident = incidents.relocate_selected_squirrel(player(), game.tick)
+    track_relocated_squirrel(squirrel_id)
+
+    assert.is_table(incident)
+    assert.equal("relocation", incident.kind)
+    assert.equal(player().index, incident.player_index)
+    assert.same({incident}, recorded_incidents())
+    assert.is_true(fresh_region_report(ORIGIN).squirrel_trust > before.squirrel_trust)
+  end)
+
+  it("relocates the squirrel and returns a relocation incident from the entry point", function()
+    local squirrel_id = spawn_squirrel_for_relocation()
+    local origin_coord = regions.position_to_region_coord(ORIGIN)
+    local before = fresh_region_report(ORIGIN)
+
+    local incident = incidents.report("relocation", surface(), squirrels.snapshot(squirrel_id).position, player(), game.tick, {
+      squirrel_id = squirrel_id
+    })
+    track_relocated_squirrel(squirrel_id)
+
+    assert.is_table(incident)
+    assert.equal("relocation", incident.kind)
+    assert.equal(origin_coord.x, incident.region_x)
+    assert.equal(origin_coord.y, incident.region_y)
+    assert.same({incident}, recorded_incidents())
+    local relocated = squirrels.snapshot(squirrel_id)
+    assert.equal(incident.destination_region_x, relocated.region_x)
+    assert.equal(incident.destination_region_y, relocated.region_y)
+    assert.is_true(fresh_region_report(ORIGIN).squirrel_trust > before.squirrel_trust)
   end)
 end)

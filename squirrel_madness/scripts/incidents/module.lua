@@ -21,7 +21,7 @@ local function next_squirrel_incident_id()
   return incident_id
 end
 
-function module.record(surface, position, force, player_index, kind, tick, extra)
+local function record(surface, position, force, player_index, kind, tick, extra)
   local incident_id = next_squirrel_incident_id()
   local coord = regions.position_to_region_coord(position)
   local incident = {
@@ -36,6 +36,7 @@ function module.record(surface, position, force, player_index, kind, tick, extra
     marker_position = position_util.clone(position)
   }
 
+  -- A relocation needs the destination keys in extra, as relocate builds them.
   if kind == "relocation" then
     incident.message_key = "message.squirrel-madness-relocation-success"
     incident.destination_region_x = extra.destination_region_x
@@ -72,16 +73,70 @@ local function rough_handling_on_cooldown(entity, player_index, tick)
   return false
 end
 
--- The incident entry point for kills ("death") and rough handling
--- ("rough-handling") by player at a surface and position. Notes the region,
--- records the incident, escalates retaliation for a kill and notifies
--- retaliation. Rough handling needs extra.entity, the squirrel: it is ignored
--- inside the cooldown window, and otherwise the squirrel reacts to the hurt
--- and the incident is placed at the squirrel's position after the reaction.
+-- Moves the squirrel squirrel_id from position to the best destination region,
+-- notes the relocation for the origin and destination regions, records the
+-- incident, marks the destination and tells player. Returns the incident, or
+-- nil when no destination takes the squirrel.
+local function relocate(surface, position, player, tick, squirrel_id)
+  local destination, candidates = relocation.find_destination(surface, position, tick)
+  if not destination then
+    player.print({"message.squirrel-madness-relocation-no-destination"})
+    return nil
+  end
+
+  local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick)
+  if not result then
+    player.print({"message.squirrel-madness-relocation-no-destination"})
+    return nil
+  end
+
+  regions.note_successful_relocation(surface.index, position, 1, tick, result.position)
+
+  local incident = record(surface, position, player.force, player.index, "relocation", tick, {
+    destination_region_x = destination.region_x,
+    destination_region_y = destination.region_y,
+    destination_position = result.position,
+    destination_forest_health = destination.forest_health,
+    destination_squirrel_trust = destination.squirrel_trust,
+    destination_habitat_pressure = destination.habitat_pressure,
+    destination_tree_mass = destination.tree_mass,
+    destination_score = destination.score
+  })
+
+  retaliation.notify_relocation(player, squirrel_id, incident)
+  player.print({
+    incident.message_key,
+    destination.region_x,
+    destination.region_y
+  })
+  player.print({
+    "message.squirrel-madness-relocation-success-detail",
+    destination.forest_health,
+    destination.squirrel_trust,
+    destination.habitat_pressure,
+    destination.tree_mass,
+    #candidates
+  })
+
+  return incident
+end
+
+-- The incident entry point for kills ("death"), rough handling
+-- ("rough-handling") and relocations ("relocation") by player at a surface and
+-- position. Notes the region, records the incident, escalates retaliation for a
+-- kill and notifies retaliation. Rough handling needs extra.entity, the
+-- squirrel: it is ignored inside the cooldown window, and otherwise the
+-- squirrel reacts to the hurt and the incident is placed at the squirrel's
+-- position after the reaction. A relocation needs extra.squirrel_id and the
+-- squirrel's position; it moves the squirrel and tells player the result.
 -- Returns the incident, or nil when nothing was reported.
 function module.report(kind, surface, position, player, tick, extra)
   if not (player and player.valid) then
     return nil
+  end
+
+  if kind == "relocation" then
+    return relocate(surface, position, player, tick, extra.squirrel_id)
   end
 
   local player_index = player.index
@@ -105,7 +160,7 @@ function module.report(kind, surface, position, player, tick, extra)
     regions.note_squirrel_death(surface.index, position, 1, tick)
   end
 
-  local incident = module.record(surface, position, player.force, player_index, kind, tick, {})
+  local incident = record(surface, position, player.force, player_index, kind, tick, {})
 
   if kind == "death" then
     local escalation = retaliation.escalate(incident)
@@ -142,48 +197,7 @@ function module.relocate_selected_squirrel(player, tick)
     return nil
   end
 
-  local origin_position = snapshot.position
-  local destination, candidates = relocation.find_destination(player.surface, origin_position, tick)
-  if not destination then
-    player.print({"message.squirrel-madness-relocation-no-destination"})
-    return nil
-  end
-
-  local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick)
-  if not result then
-    player.print({"message.squirrel-madness-relocation-no-destination"})
-    return nil
-  end
-
-  regions.note_successful_relocation(player.surface.index, origin_position, 1, tick, result.position)
-
-  local incident = module.record(player.surface, origin_position, player.force, player.index, "relocation", tick, {
-    destination_region_x = destination.region_x,
-    destination_region_y = destination.region_y,
-    destination_position = result.position,
-    destination_forest_health = destination.forest_health,
-    destination_squirrel_trust = destination.squirrel_trust,
-    destination_habitat_pressure = destination.habitat_pressure,
-    destination_tree_mass = destination.tree_mass,
-    destination_score = destination.score
-  })
-
-  retaliation.notify_relocation(player, squirrel_id, incident)
-  player.print({
-    incident.message_key,
-    destination.region_x,
-    destination.region_y
-  })
-  player.print({
-    "message.squirrel-madness-relocation-success-detail",
-    destination.forest_health,
-    destination.squirrel_trust,
-    destination.habitat_pressure,
-    destination.tree_mass,
-    #candidates
-  })
-
-  return incident
+  return module.report("relocation", player.surface, snapshot.position, player, tick, {squirrel_id = squirrel_id})
 end
 
 return module

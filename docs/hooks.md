@@ -28,4 +28,4 @@ This file maps Factorio runtime registrations to the central handlers in `squirr
 | `defines.events.on_selected_entity_changed` | `on_selected_entity_changed` | survey, feeder, and squirrel selection panels/overlays |
 | `defines.events.on_research_finished` | `on_research_finished` | habitat research hooks |
 | `constants.names.survey_input` | `on_custom_input` | forest survey request |
-| `constants.names.relocation_input` | `on_custom_input` | selected squirrel relocation |
+| `constants.names.relocation_input` | `on_custom_input` | selected squirrel relocation, through `incidents.report` |
