@@ -40,6 +40,7 @@ function storage_lib.ensure()
   storage.squirrel_active_belt_riders = storage.squirrel_active_belt_riders or {}
   storage.squirrel_belt_block_counts = storage.squirrel_belt_block_counts or {}
   storage.squirrel_region_targets = nil
+  storage.squirrel_step_feedback = nil
 end
 
 return storage_lib
