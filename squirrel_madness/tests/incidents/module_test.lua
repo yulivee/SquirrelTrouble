@@ -206,6 +206,17 @@ describe("incidents", function()
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
   end)
 
+  it("counts one squirrel death in the region when the debug interface kills a squirrel", function()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
+    local position = squirrel_entity.position
+    assert.equal(0, fresh_region_report(position).recent_squirrel_deaths)
+
+    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", squirrel_id))
+
+    assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
+    assert.equal(0, #recorded_incidents())
+  end)
+
   it("returns the incident from the entry point and makes the hurt squirrel flee", function()
     local squirrel_id, squirrel_entity = spawn_squirrel()
 

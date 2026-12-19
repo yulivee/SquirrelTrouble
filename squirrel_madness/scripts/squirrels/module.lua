@@ -1022,22 +1022,6 @@ function squirrels.normalize_entity_variants()
   end
 end
 
-local function note_squirrel_loss(record, entity, tick)
-  if record and record.carrying then
-    entity.surface.spill_item_stack({
-      position = entity.position,
-      stack = record.carrying,
-      enable_looted = true,
-      force = nil,
-      allow_belts = false
-    })
-  end
-
-  local coord = regions.position_to_region_coord(entity.position)
-  get_region_activity(entity.surface.index, coord.x, coord.y).grief_until_tick =
-    (tick or game.tick) + constants.squirrel_grief_duration
-end
-
 function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   local record = get_squirrel_store()[squirrel_id]
   local entity = record and resolve_entity_reference(record.entity) or nil
@@ -1139,7 +1123,6 @@ local debug_ops = debug_module.install({
   create_record = create_record,
   ensure_squirrel_force = ensure_squirrel_force,
   spawn_position_near_anchor = spawn_position_near_anchor,
-  note_squirrel_loss = note_squirrel_loss,
   remove_record = remove_record,
   theft_is_available = theft_is_available,
   choose_belt_item = choose_belt_item,

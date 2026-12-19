@@ -18,7 +18,6 @@ local destroy_render = render_ops.destroy_render
 local M = {}
 
 function M.install(deps)
-  local note_squirrel_loss = deps.note_squirrel_loss
   local remove_record = deps.remove_record
   local create_record = deps.create_record
   local ensure_squirrel_force = deps.ensure_squirrel_force
@@ -102,8 +101,6 @@ function M.install(deps)
       return false
     end
 
-    note_squirrel_loss(record, entity, game.tick)
-    remove_record(squirrel_id)
     return entity.die(game.forces.player)
   end
 
