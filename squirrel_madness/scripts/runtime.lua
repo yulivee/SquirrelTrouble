@@ -1,7 +1,6 @@
 local constants = require("scripts.constants")
 local debug = require("scripts.debug.module")
 local feeders = require("scripts.feeders.module")
-local feedback = require("scripts.feedback.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
 local math2d = require("math2d")
@@ -46,7 +45,6 @@ end
 
 local function on_init()
   storage_lib.ensure()
-  storage.squirrel_step_feedback = nil
   selection.reset()
   feeders.rebuild_tracking()
   local nauvis = game.surfaces[constants.primary_surface_name]
@@ -60,7 +58,6 @@ end
 
 local function on_configuration_changed()
   storage_lib.ensure()
-  storage.squirrel_step_feedback = nil
   selection.reset()
   feeders.rebuild_tracking()
   squirrels.normalize_entity_variants()
@@ -118,14 +115,9 @@ local function on_entity_removed(event)
 
     if event.name == defines.events.on_entity_died then
       local player_index = player_index_from_actor(event.cause) or player_index_from_actor(event.source)
-      if player_index then
-        regions.note_squirrel_death(entity.surface.index, entity.position, 1, game.tick)
-
-        local player = game.get_player(player_index)
-        if player then
-          local incident = incidents.record(entity.surface, entity.position, player.force, player_index, "death", game.tick, {})
-          retaliation.notify(entity.surface, entity.position, player.force, player_index, incident)
-        end
+      local player = player_index and game.get_player(player_index)
+      if player then
+        incidents.report("death", entity.surface, entity.position, player, game.tick)
       end
     end
 
@@ -270,9 +262,7 @@ local function on_squirrel_damaged(event)
     return
   end
 
-  if not feedback.handle_rough_handling(entity, player, event.tick) then
-    return
-  end
+  incidents.report("rough-handling", entity.surface, entity.position, player, event.tick, {entity = entity})
 end
 
 local function on_player_changed_position(event)
@@ -283,7 +273,7 @@ local function on_player_changed_position(event)
 
   local squirrel = find_squirrel_at_position(player.surface, player.position)
   if squirrel then
-    feedback.handle_rough_handling(squirrel, player, event.tick)
+    incidents.report("rough-handling", squirrel.surface, squirrel.position, player, event.tick, {entity = squirrel})
   end
 end
 

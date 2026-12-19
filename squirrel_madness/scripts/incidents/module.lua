@@ -51,16 +51,70 @@ function module.record(surface, position, force, player_index, kind, tick, extra
     incident.message_key = kind == "death"
       and "message.squirrel-madness-squirrel-killed-warning"
       or "message.squirrel-madness-squirrel-harmed-warning"
-
-    if player_index and kind == "death" then
-      local escalation = retaliation.escalate(incident)
-      incident.retaliation_level = escalation.retaliation_level
-      incident.revenge_source = escalation.revenge_source
-      incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
-    end
   end
 
   get_squirrel_incidents()[incident_id] = incident
+  return incident
+end
+
+-- Returns true when player_index handled entity roughly inside the cooldown
+-- window. Otherwise starts a new window and returns false.
+local function rough_handling_on_cooldown(entity, player_index, tick)
+  local squirrel_damage_attribution = storage.squirrel_damage_attribution or {}
+  storage.squirrel_damage_attribution = squirrel_damage_attribution
+  local cooldown_key = entity.unit_number .. ":" .. player_index
+  local last_tick = squirrel_damage_attribution[cooldown_key] or 0
+  if tick < (last_tick + constants.squirrel_damage_attribution_cooldown) then
+    return true
+  end
+
+  squirrel_damage_attribution[cooldown_key] = tick
+  return false
+end
+
+-- The incident entry point for kills ("death") and rough handling
+-- ("rough-handling") by player at a surface and position. Notes the region,
+-- records the incident, escalates retaliation for a kill and notifies
+-- retaliation. Rough handling needs extra.entity, the squirrel: it is ignored
+-- inside the cooldown window, and otherwise the squirrel reacts to the hurt
+-- and the incident is placed at the squirrel's position after the reaction.
+-- Returns the incident, or nil when nothing was reported.
+function module.report(kind, surface, position, player, tick, extra)
+  if not (player and player.valid) then
+    return nil
+  end
+
+  local player_index = player.index
+
+  if kind == "rough-handling" then
+    local entity = extra and extra.entity
+    if not squirrels.is_squirrel_entity(entity) then
+      return nil
+    end
+
+    if rough_handling_on_cooldown(entity, player_index, tick) then
+      return nil
+    end
+
+    regions.note_rough_handling(surface.index, position, 1, tick)
+    local active_entity = squirrels.on_hurt(entity, tick, player)
+    selection.squirrel.clear_player(player)
+    surface = active_entity.surface
+    position = active_entity.position
+  elseif kind == "death" then
+    regions.note_squirrel_death(surface.index, position, 1, tick)
+  end
+
+  local incident = module.record(surface, position, player.force, player_index, kind, tick, {})
+
+  if kind == "death" then
+    local escalation = retaliation.escalate(incident)
+    incident.retaliation_level = escalation.retaliation_level
+    incident.revenge_source = escalation.revenge_source
+    incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
+  end
+
+  retaliation.notify(surface, position, player.force, player_index, incident)
   return incident
 end
 

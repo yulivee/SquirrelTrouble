@@ -1,5 +1,4 @@
 local constants = require("scripts.constants")
-local feedback = require("scripts.feedback.module")
 local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
@@ -401,7 +400,7 @@ function module.install(deps)
         return nil
       end
 
-      local incident = feedback.handle_rough_handling(squirrel, player, tick or game.tick)
+      local incident = incidents.report("rough-handling", squirrel.surface, squirrel.position, player, tick or game.tick, {entity = squirrel})
       return incident and incident.incident_id or nil
     end,
     debug_get_squirrel_incidents = function(surface_index)
@@ -441,10 +440,6 @@ function module.install(deps)
       end
 
       return entries
-    end,
-    debug_get_last_step_feedback = function()
-      storage_lib.ensure()
-      return feedback.storage_step()
     end,
     debug_refresh_player_selection = function(player_index, tick)
       storage_lib.ensure()
