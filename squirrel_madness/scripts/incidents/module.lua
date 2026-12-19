@@ -53,34 +53,9 @@ function module.record(surface, position, force, player_index, kind, tick, extra
       or "message.squirrel-madness-squirrel-harmed-warning"
 
     if player_index and kind == "death" then
-      local state = retaliation.get_state(surface.index, player_index)
-      retaliation.prune_state(state, tick)
-      state.recent_incidents[#state.recent_incidents + 1] = {
-        incident_id = incident_id,
-        tick = tick,
-        severity = incident.severity,
-        kind = kind
-      }
-      state.total_severity = state.total_severity + incident.severity
-
-      local spawner = retaliation.find_revenge_spawner(surface, position)
-      state.pending_wave = {
-        incident_id = incident_id,
-        trigger = kind,
-        tick = tick,
-        severity = incident.severity,
-        retaliation_level = state.total_severity,
-        target_position = position_util.clone(position),
-        source_position = position_util.clone((spawner and spawner.position) or position),
-        source_unit_number = spawner and spawner.unit_number or nil
-      }
-
-      incident.retaliation_level = state.total_severity
-      incident.revenge_source = spawner and {
-        unit_number = spawner.unit_number,
-        name = spawner.name,
-        position = position_util.clone(spawner and spawner.position)
-      } or nil
+      local escalation = retaliation.escalate(incident)
+      incident.retaliation_level = escalation.retaliation_level
+      incident.revenge_source = escalation.revenge_source
       incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
     end
   end

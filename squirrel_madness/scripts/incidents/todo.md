@@ -2,13 +2,6 @@
 
 > Captured after mechanical extraction (181 lines). None of these are required for the move to be correct; each is a follow-up improvement.
 
-## Medium value
-
-### 1. Extract `module.record`'s death-retaliation block into `retaliation`
-- **Where:** `scripts/incidents/module.lua:74-104` (the `if player_index and kind == "death"` block inside `module.record`)
-- **Action:** Introduce `retaliation.record_incident_response(incident_id, surface, position, tick, severity)` that absorbs the three retaliation calls (`get_state`, `prune_state`, `find_revenge_spawner`) and returns the state and spawner data incidents needs to finish filling the row. Leave `module.record` purely concerned with building the incident row.
-- **Why:** `module.record` currently reaches into retaliation internals; the coupling belongs in a retaliation-owned function so incidents stays read-only with respect to retaliation state.
-
 ## Low value / nice-to-have
 
 ### 2. Avoid runtime `require()` — Factorio forbids it

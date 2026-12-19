@@ -19,7 +19,7 @@ local function retaliation_state_key(surface_index, player_index)
   return surface_index .. ":" .. player_index
 end
 
-function module.get_state(surface_index, player_index)
+local function get_state(surface_index, player_index)
   local retaliation = get_squirrel_retaliation()
   local key = retaliation_state_key(surface_index, player_index)
   retaliation[key] = retaliation[key] or {
@@ -33,7 +33,7 @@ function module.get_state(surface_index, player_index)
   return retaliation[key]
 end
 
-function module.prune_state(state, tick)
+local function prune_state(state, tick)
   local cutoff_tick = tick - constants.retaliation_window
   local total_severity = 0
   local write_index = 1
@@ -74,7 +74,7 @@ local function connected_force_players(force)
   return players
 end
 
-function module.find_revenge_spawner(surface, position)
+local function find_revenge_spawner(surface, position)
   local nearest
   local nearest_distance
 
@@ -96,6 +96,47 @@ function module.find_revenge_spawner(surface, position)
   end
 
   return nearest
+end
+
+-- Read-only view for tests and the debug remote. Callers must not write to it.
+function module.state(surface_index, player_index)
+  local state = get_state(surface_index, player_index)
+  prune_state(state, game.tick)
+  return state
+end
+
+function module.escalate(incident)
+  local surface = game.surfaces[incident.surface_index]
+  local state = get_state(incident.surface_index, incident.player_index)
+  prune_state(state, incident.tick)
+  state.recent_incidents[#state.recent_incidents + 1] = {
+    incident_id = incident.incident_id,
+    tick = incident.tick,
+    severity = incident.severity,
+    kind = incident.kind
+  }
+  state.total_severity = state.total_severity + incident.severity
+
+  local spawner = find_revenge_spawner(surface, incident.position)
+  state.pending_wave = {
+    incident_id = incident.incident_id,
+    trigger = incident.kind,
+    tick = incident.tick,
+    severity = incident.severity,
+    retaliation_level = state.total_severity,
+    target_position = position_util.clone(incident.position),
+    source_position = position_util.clone((spawner and spawner.position) or incident.position),
+    source_unit_number = spawner and spawner.unit_number or nil
+  }
+
+  return {
+    retaliation_level = state.total_severity,
+    revenge_source = spawner and {
+      unit_number = spawner.unit_number,
+      name = spawner.name,
+      position = position_util.clone(spawner.position)
+    } or nil
+  }
 end
 
 local function resolve_revenge_source_entity(surface, revenge_source)
@@ -170,7 +211,7 @@ local function resolve_retaliation_spawner(surface, wave)
     return nil
   end
 
-  return module.find_revenge_spawner(surface, source_position)
+  return find_revenge_spawner(surface, source_position)
 end
 
 local function create_retaliation_command(target_position)
@@ -275,7 +316,7 @@ function module.process_waves(tick)
   local retaliation = get_squirrel_retaliation()
 
   for _, state in pairs(retaliation) do
-    module.prune_state(state, tick)
+    prune_state(state, tick)
 
     local wave = state.pending_wave
     if wave and tick >= (wave.tick + constants.retaliation_wave_delay) then

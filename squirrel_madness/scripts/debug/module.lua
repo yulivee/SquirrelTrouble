@@ -422,9 +422,7 @@ function module.install(deps)
     end,
     debug_get_retaliation_state = function(surface_index, player_index)
       storage_lib.ensure()
-      local state = retaliation.get_state(surface_index, player_index)
-      retaliation.prune_state(state, game.tick)
-      return state
+      return retaliation.state(surface_index, player_index)
     end,
     debug_get_retaliation_feedback = function(player_index)
       storage_lib.ensure()
