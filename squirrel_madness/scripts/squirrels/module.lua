@@ -1,5 +1,6 @@
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local feeders = require("scripts.feeders.module")
 local flee_module = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
@@ -40,7 +41,6 @@ local note_target_cooldown
 local item_desirability
 local choose_belt_item
 local choose_chest_item
-local find_stocked_feeder_near_position
 local state_wander_distance
 local state_local_target_radius
 local find_local_target
@@ -467,7 +467,6 @@ note_target_cooldown = targeting_ops.note_target_cooldown
 item_desirability = targeting_ops.item_desirability
 choose_belt_item = targeting_ops.choose_belt_item
 choose_chest_item = targeting_ops.choose_chest_item
-find_stocked_feeder_near_position = targeting_ops.find_stocked_feeder_near_position
 state_wander_distance = targeting_ops.state_wander_distance
 state_local_target_radius = targeting_ops.state_local_target_radius
 find_local_target = targeting_ops.find_local_target
@@ -581,11 +580,7 @@ local function perform_belt_theft(record, entity, tick)
     return false
   end
 
-  local feeder = find_stocked_feeder_near_position(
-    record.surface_index,
-    belt_entity.position,
-    constants.squirrel_feeder_peace_radius
-  )
+  local feeder = feeders.find_protecting_feeder(record.surface_index, belt_entity.position)
   if feeder then
     note_target_cooldown(belt_entity, tick)
     if record.carrying then

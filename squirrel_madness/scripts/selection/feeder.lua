@@ -1,4 +1,3 @@
-local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
 
 local feeder_selection = {}
@@ -65,11 +64,12 @@ function feeder_selection.render_overlay(player, feeder)
       and {r = 0.64, g = 0.92, b = 0.28, a = 0.95}
     or {r = 0.92, g = 0.62, b = 0.24, a = 0.95}
 
+  local radius = feeders.protection_radius(feeder.name)
   local render_ids = {}
 
   local fill_circle = rendering.draw_circle({
     color = fill_color,
-    radius = constants.squirrel_feeder_peace_radius,
+    radius = radius,
     filled = true,
     target = feeder,
     surface = feeder.surface,
@@ -80,7 +80,7 @@ function feeder_selection.render_overlay(player, feeder)
 
   local range_circle = rendering.draw_circle({
     color = outline_color,
-    radius = constants.squirrel_feeder_peace_radius,
+    radius = radius,
     width = 2,
     filled = false,
     target = feeder,
@@ -94,7 +94,7 @@ function feeder_selection.render_overlay(player, feeder)
     feeder_unit_number = feeder.unit_number,
     surface_index = feeder.surface.index,
     stocked = stocked,
-    radius = constants.squirrel_feeder_peace_radius,
+    radius = radius,
     render_ids = render_ids
   }
 

@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local feeders = require("scripts.feeders.module")
 local math2d = require("math2d")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
@@ -282,24 +283,8 @@ function M.install(deps)
     return candidate
   end
 
-  local function find_stocked_feeder_near_position(surface_index, position, radius)
-    local surface = game.surfaces[surface_index]
-    if not (surface and radius and radius > 0) then
-      return nil
-    end
-
-    for _, feeder in ipairs(surface.find_entities_filtered({area = target_area(position, radius), name = constants.feeder_entity_names})) do
-      local inventory = feeder.get_inventory(defines.inventory.chest)
-      if inventory and inventory.valid and inventory.get_item_count(constants.names.nut) >= constants.stocked_feeder_threshold then
-        return feeder
-      end
-    end
-
-    return nil
-  end
-
-  local function stocked_feeder_near_position(surface_index, position, radius)
-    return find_stocked_feeder_near_position(surface_index, position, radius) ~= nil
+  local function belt_is_protected(surface_index, position)
+    return feeders.find_protecting_feeder(surface_index, position) ~= nil
   end
 
   local function consider_scanned_target(record, entity, target_type, state, report, tick, origin_position, can_theft, max_distance_from_origin, max_distance_from_home, preferred_item_name, item_name_filter, inspect_bonus, best, best_intent)
@@ -307,7 +292,7 @@ function M.install(deps)
       return best, best_intent
     end
 
-    if target_type == "belt" and stocked_feeder_near_position(record.surface_index, entity.position, constants.squirrel_feeder_peace_radius) then
+    if target_type == "belt" and belt_is_protected(record.surface_index, entity.position) then
       return best, best_intent
     end
 
@@ -414,7 +399,7 @@ function M.install(deps)
     for _, entity in ipairs(surface.find_entities_filtered({area = target_area(origin_position, constants.squirrel_belt_handoff_radius), type = {"transport-belt", "underground-belt", "splitter"}})) do
       if entity.valid
         and not target_is_on_cooldown(entity, tick)
-        and not stocked_feeder_near_position(record.surface_index, entity.position, constants.squirrel_feeder_peace_radius)
+        and not belt_is_protected(record.surface_index, entity.position)
       then
         local opportunity = choose_belt_item(entity, item_name)
         if opportunity and opportunity.item_name == item_name then
@@ -430,7 +415,7 @@ function M.install(deps)
   end
 
   local function refresh_target_from_entity(target_entity, target_type, preferred_item_name, report)
-    if target_type == "belt" and stocked_feeder_near_position(target_entity.surface.index, target_entity.position, constants.squirrel_feeder_peace_radius) then
+    if target_type == "belt" and belt_is_protected(target_entity.surface.index, target_entity.position) then
       return nil
     end
 
@@ -497,7 +482,6 @@ function M.install(deps)
     item_desirability = item_desirability,
     choose_belt_item = choose_belt_item,
     choose_chest_item = choose_chest_item,
-    find_stocked_feeder_near_position = find_stocked_feeder_near_position,
     state_wander_distance = state_wander_distance,
     state_local_target_radius = state_local_target_radius,
     find_local_target = find_local_target,
