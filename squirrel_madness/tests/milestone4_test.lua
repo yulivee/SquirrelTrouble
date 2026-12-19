@@ -958,6 +958,68 @@ describe("milestone 4 squirrel nuisance runtime", function()
     end
   end)
 
+  -- Issue #5: squirrels stole from belts although a filled feeder was nearby. These two tests
+  -- let one pressured squirrel pick its own targets near a stocked belt in real game ticks,
+  -- with and without a filled feeder inside the peace radius of every belt tile. The case
+  -- without a feeder proves that the scenario can see theft at all.
+  local THEFT_SCENARIO_TICKS = 60 * 60
+
+  local function start_natural_theft_scenario(with_feeder, on_finished)
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    local belts = create_belt_line({x = BELT_ORIGIN.x + 18, y = BELT_ORIGIN.y}, 8, "iron-plate", 16)
+    local feeder
+    local feeder_capacity
+
+    if with_feeder then
+      feeder = track_entity(surface().create_entity({
+        name = constants.names.feeder,
+        position = {x = BELT_ORIGIN.x + 21, y = BELT_ORIGIN.y + 2},
+        force = game.forces.player
+      }))
+      local inventory = feeder.get_inventory(defines.inventory.chest)
+      feeder_capacity = #inventory * prototypes.item[constants.names.nut].stack_size
+      assert.equal(feeder_capacity, inventory.insert({name = constants.names.nut, count = feeder_capacity}))
+    end
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+
+    for index = 1, 8 do
+      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
+      trees[index].destroy()
+    end
+
+    local initial = total_belt_item_count(belts, "iron-plate")
+
+    assert.is_number(squirrel_id)
+    assert.equal(16, initial)
+
+    async(THEFT_SCENARIO_TICKS + 60)
+    after_ticks(THEFT_SCENARIO_TICKS, function()
+      on_finished(initial, total_belt_item_count(belts, "iron-plate"), feeder, feeder_capacity)
+      done()
+    end)
+  end
+
+  it("lets a pressured squirrel steal from a belt that no feeder protects", function()
+    start_natural_theft_scenario(false, function(initial, remaining)
+      assert.is_true(remaining <= (initial - constants.squirrel_belt_grab_amount))
+    end)
+  end)
+
+  it("keeps a pressured squirrel off a belt that a filled feeder protects", function()
+    start_natural_theft_scenario(true, function(initial, remaining, feeder, feeder_capacity)
+      assert.is_true(feeder.valid)
+
+      local nuts = feeder.get_inventory(defines.inventory.chest).get_item_count(constants.names.nut)
+
+      -- The squirrel was active near the belt: it ate from the feeder, which stayed stocked.
+      assert.is_true(nuts < feeder_capacity)
+      assert.is_true(nuts >= constants.stocked_feeder_threshold)
+      assert.equal(initial, remaining)
+    end)
+  end)
+
   it("stays on belts long enough to steal a meaningful stack before retreating", function()
     spawn_forest(18, BELT_ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
