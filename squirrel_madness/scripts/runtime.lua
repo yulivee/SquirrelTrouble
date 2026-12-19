@@ -115,9 +115,8 @@ local function on_entity_removed(event)
 
     if event.name == defines.events.on_entity_died then
       local player_index = player_index_from_actor(event.cause) or player_index_from_actor(event.source)
-      local player = player_index and game.get_player(player_index)
-      if player then
-        incidents.report("death", entity.surface, entity.position, player, game.tick)
+      if player_index then
+        incidents.report("death", entity.surface, entity.position, game.get_player(player_index), game.tick)
       end
     end
 

@@ -61,8 +61,7 @@ end
 -- Returns true when player_index handled entity roughly inside the cooldown
 -- window. Otherwise starts a new window and returns false.
 local function rough_handling_on_cooldown(entity, player_index, tick)
-  local squirrel_damage_attribution = storage.squirrel_damage_attribution or {}
-  storage.squirrel_damage_attribution = squirrel_damage_attribution
+  local squirrel_damage_attribution = storage.squirrel_damage_attribution
   local cooldown_key = entity.unit_number .. ":" .. player_index
   local last_tick = squirrel_damage_attribution[cooldown_key] or 0
   if tick < (last_tick + constants.squirrel_damage_attribution_cooldown) then
@@ -128,15 +127,26 @@ end
 -- squirrel: it is ignored inside the cooldown window, and otherwise the
 -- squirrel reacts to the hurt and the incident is placed at the squirrel's
 -- position after the reaction. A relocation needs extra.squirrel_id and the
--- squirrel's position; it moves the squirrel and tells player the result.
+-- squirrel's position; it moves the squirrel and tells player the result. A
+-- kill is noted in the region even when player is nil, as a kill by a player
+-- index without a player; then no incident is recorded.
 -- Returns the incident, or nil when nothing was reported.
 function module.report(kind, surface, position, player, tick, extra)
+  if kind == "death" then
+    regions.note_squirrel_death(surface.index, position, 1, tick)
+  end
+
   if not (player and player.valid) then
     return nil
   end
 
   if kind == "relocation" then
-    return relocate(surface, position, player, tick, extra.squirrel_id)
+    local squirrel_id = extra and extra.squirrel_id
+    if not squirrel_id then
+      return nil
+    end
+
+    return relocate(surface, position, player, tick, squirrel_id)
   end
 
   local player_index = player.index
@@ -156,8 +166,6 @@ function module.report(kind, surface, position, player, tick, extra)
     selection.squirrel.clear_player(player)
     surface = active_entity.surface
     position = active_entity.position
-  elseif kind == "death" then
-    regions.note_squirrel_death(surface.index, position, 1, tick)
   end
 
   local incident = record(surface, position, player.force, player_index, kind, tick, {})

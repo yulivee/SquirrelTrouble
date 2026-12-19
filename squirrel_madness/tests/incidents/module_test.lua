@@ -261,4 +261,25 @@ describe("incidents", function()
     assert.equal(incident.destination_region_y, relocated.region_y)
     assert.is_true(fresh_region_report(ORIGIN).squirrel_trust > before.squirrel_trust)
   end)
+
+  it("notes the squirrel death in the region but records no incident when the killer has no player", function()
+    local position = {x = ORIGIN.x + 6, y = ORIGIN.y}
+
+    assert.is_nil(incidents.report("death", surface(), position, nil, game.tick))
+
+    assert.equal(0, #recorded_incidents())
+    assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
+  end)
+
+  it("returns nil and moves nothing when a relocation has no squirrel id", function()
+    local squirrel_id = spawn_squirrel_for_relocation()
+    local before = squirrels.snapshot(squirrel_id)
+
+    assert.is_nil(incidents.report("relocation", surface(), before.position, player(), game.tick, nil))
+
+    assert.equal(0, #recorded_incidents())
+    local after = squirrels.snapshot(squirrel_id)
+    assert.equal(before.region_x, after.region_x)
+    assert.equal(before.region_y, after.region_y)
+  end)
 end)
