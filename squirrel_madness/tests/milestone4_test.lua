@@ -70,8 +70,11 @@ local function total_belt_item_count(belts, item_name)
     for line_index = 1, 2 do
       local line = belt.get_transport_line(line_index)
       if line and line.valid then
-        local contents = line.get_contents()
-        total = total + (contents[item_name] or 0)
+        for _, entry in ipairs(line.get_contents()) do
+          if entry.name == item_name then
+            total = total + entry.count
+          end
+        end
       end
     end
   end
