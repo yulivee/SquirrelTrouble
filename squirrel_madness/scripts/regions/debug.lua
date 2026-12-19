@@ -1,6 +1,7 @@
--- Debug-only region access for the remote debug interface. Gameplay code reads
--- regions through the report functions in scripts/regions/module.lua and must
--- not require this file: these functions skip the refresh queue.
+-- Debug-only region access for the remote debug interface and for tests.
+-- Gameplay code reads regions through the report functions in
+-- scripts/regions/module.lua and must not require this file: these functions
+-- skip the refresh queue.
 local regions = require("scripts.regions.module")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")

@@ -1,8 +1,10 @@
--- Behavioral tests for scripts/regions/debug.lua, reached through the remote
--- debug interface: the forced recompute and the raw region record. Gameplay
--- code reads regions only through the two report functions.
+-- Behavioral tests for scripts/regions/debug.lua: the forced recompute
+-- (reached through the remote debug interface) and the raw region record
+-- (called directly). Gameplay code reads regions only through the two report
+-- functions.
 
 local regions = require("scripts.regions.module")
+local regions_debug = require("scripts.regions.debug")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
 
@@ -31,7 +33,7 @@ describe("regions debug interface", function()
   it("returns the raw region record with its event lists", function()
     regions.note_tree_loss(surface().index, POSITION, 2, 500)
 
-    local region = remote.call(constants.mod_name, "debug_get_raw_region_at_position", surface().index, POSITION.x, POSITION.y)
+    local region = regions_debug.get_raw_region_at_position(surface(), POSITION)
 
     assert.equal(REGION_X, region.region_x)
     assert.equal(1, #region.tree_loss_events)

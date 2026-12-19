@@ -212,15 +212,6 @@ function module.install(deps)
 
       return regions_debug.force_recompute_at_position(surface, {x = x, y = y}, game.tick)
     end,
-    debug_get_raw_region_at_position = function(surface_index, x, y)
-      storage_lib.ensure()
-      local surface = game.surfaces[surface_index]
-      if not surface then
-        return nil
-      end
-
-      return regions_debug.get_raw_region_at_position(surface, {x = x, y = y})
-    end,
     get_region_by_coord = function(surface_index, region_x, region_y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]

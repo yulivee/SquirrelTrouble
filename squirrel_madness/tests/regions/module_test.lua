@@ -7,6 +7,7 @@
 -- contract is pinned here.
 
 local regions = require("scripts.regions.module")
+local regions_debug = require("scripts.regions.debug")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
 
@@ -61,7 +62,7 @@ describe("regions.module public API", function()
     regions.note_rough_handling(surface_index(), POSITION, 1, 100)
     regions.note_successful_relocation(surface_index(), POSITION, 1, 100)
 
-    local region = remote.call(constants.mod_name, "debug_get_raw_region_at_position", surface_index(), POSITION.x, POSITION.y)
+    local region = regions_debug.get_raw_region_at_position(surface(), POSITION)
     assert.equal(1, #region.squirrel_death_events)
     assert.equal(1, #region.rough_handling_events)
     assert.equal(1, #region.relocation_events)
