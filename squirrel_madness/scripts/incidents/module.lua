@@ -21,7 +21,7 @@ local function next_squirrel_incident_id()
   return incident_id
 end
 
-function module.record(surface, position, force, player_index, kind, tick, extra)
+local function record(surface, position, force, player_index, kind, tick, extra)
   local incident_id = next_squirrel_incident_id()
   local coord = regions.position_to_region_coord(position)
   local incident = {
@@ -36,6 +36,7 @@ function module.record(surface, position, force, player_index, kind, tick, extra
     marker_position = position_util.clone(position)
   }
 
+  -- A relocation needs the destination keys in extra, as relocate builds them.
   if kind == "relocation" then
     incident.message_key = "message.squirrel-madness-relocation-success"
     incident.destination_region_x = extra.destination_region_x
@@ -51,41 +52,132 @@ function module.record(surface, position, force, player_index, kind, tick, extra
     incident.message_key = kind == "death"
       and "message.squirrel-madness-squirrel-killed-warning"
       or "message.squirrel-madness-squirrel-harmed-warning"
-
-    if player_index and kind == "death" then
-      local state = retaliation.get_state(surface.index, player_index)
-      retaliation.prune_state(state, tick)
-      state.recent_incidents[#state.recent_incidents + 1] = {
-        incident_id = incident_id,
-        tick = tick,
-        severity = incident.severity,
-        kind = kind
-      }
-      state.total_severity = state.total_severity + incident.severity
-
-      local spawner = retaliation.find_revenge_spawner(surface, position)
-      state.pending_wave = {
-        incident_id = incident_id,
-        trigger = kind,
-        tick = tick,
-        severity = incident.severity,
-        retaliation_level = state.total_severity,
-        target_position = position_util.clone(position),
-        source_position = position_util.clone((spawner and spawner.position) or position),
-        source_unit_number = spawner and spawner.unit_number or nil
-      }
-
-      incident.retaliation_level = state.total_severity
-      incident.revenge_source = spawner and {
-        unit_number = spawner.unit_number,
-        name = spawner.name,
-        position = position_util.clone(spawner and spawner.position)
-      } or nil
-      incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
-    end
   end
 
   get_squirrel_incidents()[incident_id] = incident
+  return incident
+end
+
+-- Returns true when player_index handled entity roughly inside the cooldown
+-- window. Otherwise starts a new window and returns false.
+local function rough_handling_on_cooldown(entity, player_index, tick)
+  local squirrel_damage_attribution = storage.squirrel_damage_attribution
+  local cooldown_key = entity.unit_number .. ":" .. player_index
+  local last_tick = squirrel_damage_attribution[cooldown_key] or 0
+  if tick < (last_tick + constants.squirrel_damage_attribution_cooldown) then
+    return true
+  end
+
+  squirrel_damage_attribution[cooldown_key] = tick
+  return false
+end
+
+-- Moves the squirrel squirrel_id from position to the best destination region,
+-- notes the relocation for the origin and destination regions, records the
+-- incident, marks the destination and tells player. Returns the incident, or
+-- nil when no destination takes the squirrel.
+local function relocate(surface, position, player, tick, squirrel_id)
+  local destination, candidates = relocation.find_destination(surface, position, tick)
+  if not destination then
+    player.print({"message.squirrel-madness-relocation-no-destination"})
+    return nil
+  end
+
+  local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick)
+  if not result then
+    player.print({"message.squirrel-madness-relocation-no-destination"})
+    return nil
+  end
+
+  regions.note_successful_relocation(surface.index, position, 1, tick, result.position)
+
+  local incident = record(surface, position, player.force, player.index, "relocation", tick, {
+    destination_region_x = destination.region_x,
+    destination_region_y = destination.region_y,
+    destination_position = result.position,
+    destination_forest_health = destination.forest_health,
+    destination_squirrel_trust = destination.squirrel_trust,
+    destination_habitat_pressure = destination.habitat_pressure,
+    destination_tree_mass = destination.tree_mass,
+    destination_score = destination.score
+  })
+
+  retaliation.notify_relocation(player, squirrel_id, incident)
+  player.print({
+    incident.message_key,
+    destination.region_x,
+    destination.region_y
+  })
+  player.print({
+    "message.squirrel-madness-relocation-success-detail",
+    destination.forest_health,
+    destination.squirrel_trust,
+    destination.habitat_pressure,
+    destination.tree_mass,
+    #candidates
+  })
+
+  return incident
+end
+
+-- The incident entry point for kills ("death"), rough handling
+-- ("rough-handling") and relocations ("relocation") by player at a surface and
+-- position. Notes the region, records the incident, escalates retaliation for a
+-- kill and notifies retaliation. Rough handling needs extra.entity, the
+-- squirrel: it is ignored inside the cooldown window, and otherwise the
+-- squirrel reacts to the hurt and the incident is placed at the squirrel's
+-- position after the reaction. A relocation needs extra.squirrel_id and the
+-- squirrel's position; it moves the squirrel and tells player the result. A
+-- kill is noted in the region even when player is nil, as a kill by a player
+-- index without a player; then no incident is recorded.
+-- Returns the incident, or nil when nothing was reported.
+function module.report(kind, surface, position, player, tick, extra)
+  if kind == "death" then
+    regions.note_squirrel_death(surface.index, position, 1, tick)
+  end
+
+  if not (player and player.valid) then
+    return nil
+  end
+
+  if kind == "relocation" then
+    local squirrel_id = extra and extra.squirrel_id
+    if not squirrel_id then
+      return nil
+    end
+
+    return relocate(surface, position, player, tick, squirrel_id)
+  end
+
+  local player_index = player.index
+
+  if kind == "rough-handling" then
+    local entity = extra and extra.entity
+    if not squirrels.is_squirrel_entity(entity) then
+      return nil
+    end
+
+    if rough_handling_on_cooldown(entity, player_index, tick) then
+      return nil
+    end
+
+    regions.note_rough_handling(surface.index, position, 1, tick)
+    local active_entity = squirrels.on_hurt(entity, tick, player)
+    selection.squirrel.clear_player(player)
+    surface = active_entity.surface
+    position = active_entity.position
+  end
+
+  local incident = record(surface, position, player.force, player_index, kind, tick, {})
+
+  if kind == "death" then
+    local escalation = retaliation.escalate(incident)
+    incident.retaliation_level = escalation.retaliation_level
+    incident.revenge_source = escalation.revenge_source
+    incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
+  end
+
+  retaliation.notify(surface, position, player.force, player_index, incident)
   return incident
 end
 
@@ -113,48 +205,7 @@ function module.relocate_selected_squirrel(player, tick)
     return nil
   end
 
-  local origin_position = snapshot.position
-  local destination, candidates = relocation.find_destination(player.surface, origin_position, tick)
-  if not destination then
-    player.print({"message.squirrel-madness-relocation-no-destination"})
-    return nil
-  end
-
-  local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick)
-  if not result then
-    player.print({"message.squirrel-madness-relocation-no-destination"})
-    return nil
-  end
-
-  regions.note_successful_relocation(player.surface.index, origin_position, 1, tick, result.position)
-
-  local incident = module.record(player.surface, origin_position, player.force, player.index, "relocation", tick, {
-    destination_region_x = destination.region_x,
-    destination_region_y = destination.region_y,
-    destination_position = result.position,
-    destination_forest_health = destination.forest_health,
-    destination_squirrel_trust = destination.squirrel_trust,
-    destination_habitat_pressure = destination.habitat_pressure,
-    destination_tree_mass = destination.tree_mass,
-    destination_score = destination.score
-  })
-
-  retaliation.notify_relocation(player, squirrel_id, incident)
-  player.print({
-    incident.message_key,
-    destination.region_x,
-    destination.region_y
-  })
-  player.print({
-    "message.squirrel-madness-relocation-success-detail",
-    destination.forest_health,
-    destination.squirrel_trust,
-    destination.habitat_pressure,
-    destination.tree_mass,
-    #candidates
-  })
-
-  return incident
+  return module.report("relocation", player.surface, snapshot.position, player, tick, {squirrel_id = squirrel_id})
 end
 
 return module

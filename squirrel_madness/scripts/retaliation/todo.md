@@ -16,11 +16,6 @@
 - **Action:** Move wave-scheduling logic (`retaliation_wave_unit_name`, `retaliation_wave_member_count`, `resolve_retaliation_spawner`, `create_retaliation_command`, `launch_retaliation_wave`, `module.process_waves`, ~lines 160-319) into `scripts/retaliation/waves.lua`. Move player-notification and feedback-expiry logic (`module.notify`, `module.notify_relocation`, `module.process_feedback_expiry`, ~lines 321-496) into `scripts/retaliation/feedback.lua`. Keep `module.lua` as a thin aggregator like `scripts/selection/module.lua`.
 - **Why:** The file is at the same size threshold where `selection/` was split; the two concerns (wave launching vs. player notifications) have no coupling to each other.
 
-### 3. Document `retaliation_state_key` format coupling
-- **Where:** `scripts/retaliation/module.lua:45-47`
-- **Action:** Add a one-line comment: `-- key format: "<surface_index>:<player_index>" — callers must use module.get_state, never construct this key externally`. Also add an assertion or note in `module.get_state` that the key is internal.
-- **Why:** Any caller that reconstructs the key string independently will silently break if the format changes.
-
 ### 4. Annotate `connected_force_players` as intentionally private
 - **Where:** `scripts/retaliation/module.lua:92-102`
 - **Action:** Add a comment: `-- private: only retaliation uses this; promote to a shared util if a second consumer appears`.
@@ -28,7 +23,7 @@
 
 ## Low value / nice-to-have
 
-### 5. Remove `module.storage()` and `module.storage_feedback()` once debug layer exists
-- **Where:** `scripts/retaliation/module.lua:498-504`
-- **Action:** Once a `debug/` module is implemented with proper reporting functions, audit whether `runtime.lua`'s `debug_get_retaliation_feedback` (line 1011) still needs raw storage access. If it can use a reporting function instead, delete both accessors.
+### 5. Remove `module.storage_feedback()` once the debug remote has a reporting function
+- **Where:** `scripts/retaliation/module.lua:568-570`, called by `debug_get_retaliation_feedback` in `scripts/debug/module.lua:401-418`
+- **Action:** `module.storage()` is already removed. `module.storage_feedback()` stays because the debug remote reads the raw feedback entries. Give the debug remote a reporting function instead, then delete the accessor.
 - **Why:** Raw storage exports bypass encapsulation; they exist only to serve the debug interface and should not outlive that need.

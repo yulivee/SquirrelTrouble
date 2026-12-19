@@ -1,5 +1,4 @@
 local constants = require("scripts.constants")
-local feedback = require("scripts.feedback.module")
 local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
@@ -291,37 +290,10 @@ function module.install(deps)
         return nil
       end
 
-      local player = player_index and game.get_player(player_index) or game.players[1]
-      local surface = game.surfaces[snapshot.surface_index]
-      if not (player and surface) then
-        return nil
-      end
-
-      local destination = relocation.find_destination(surface, snapshot.position, game.tick)
-      if not destination then
-        return nil
-      end
-
-      local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, game.tick)
-      if not result then
-        return nil
-      end
-
-      regions.note_successful_relocation(surface.index, snapshot.position, 1, game.tick, result.position)
-
-      local incident = incidents.record(surface, snapshot.position, player.force, player.index, "relocation", game.tick, {
-        destination_region_x = destination.region_x,
-        destination_region_y = destination.region_y,
-        destination_position = result.position,
-        destination_forest_health = destination.forest_health,
-        destination_squirrel_trust = destination.squirrel_trust,
-        destination_habitat_pressure = destination.habitat_pressure,
-        destination_tree_mass = destination.tree_mass,
-        destination_score = destination.score
+      local player = player_index and game.get_player(player_index)
+      return incidents.report("relocation", game.surfaces[snapshot.surface_index], snapshot.position, player, game.tick, {
+        squirrel_id = squirrel_id
       })
-
-      retaliation.notify_relocation(player, squirrel_id, incident)
-      return incident
     end,
     debug_kill_squirrel = function(squirrel_id)
       storage_lib.ensure()
@@ -401,7 +373,9 @@ function module.install(deps)
         return nil
       end
 
-      local incident = feedback.handle_rough_handling(squirrel, player, tick or game.tick)
+      -- Stepping still reports rough handling until the planned F2 change removes
+      -- this path. GLOSSARY.md already describes the state after F2.
+      local incident = incidents.report("rough-handling", squirrel.surface, squirrel.position, player, tick or game.tick, {entity = squirrel})
       return incident and incident.incident_id or nil
     end,
     debug_get_squirrel_incidents = function(surface_index)
@@ -422,9 +396,7 @@ function module.install(deps)
     end,
     debug_get_retaliation_state = function(surface_index, player_index)
       storage_lib.ensure()
-      local state = retaliation.get_state(surface_index, player_index)
-      retaliation.prune_state(state, game.tick)
-      return state
+      return retaliation.state(surface_index, player_index)
     end,
     debug_get_retaliation_feedback = function(player_index)
       storage_lib.ensure()
@@ -443,10 +415,6 @@ function module.install(deps)
       end
 
       return entries
-    end,
-    debug_get_last_step_feedback = function()
-      storage_lib.ensure()
-      return feedback.storage_step()
     end,
     debug_refresh_player_selection = function(player_index, tick)
       storage_lib.ensure()

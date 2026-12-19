@@ -15,6 +15,7 @@ local state_ops = require("scripts.squirrels.state")
 local roam_ops = require("scripts.squirrels.roam")
 
 local squirrels = {}
+local HURT_SOUND = "squirrel-madness-angry-squeak"
 
 local BELT_TYPES = {
   ["transport-belt"] = true,
@@ -978,11 +979,7 @@ function squirrels.on_squirrel_removed(entity, tick)
   end
 end
 
-function squirrels.on_stepped(entity, tick, player)
-  if not is_squirrel_entity(entity) then
-    return nil
-  end
-
+local function flee_from_player(entity, tick, player)
   local squirrel_id = entity.unit_number and get_entity_squirrel_index()[entity.unit_number] or nil
   local record = squirrel_id and get_squirrel_store()[squirrel_id] or nil
   if not record then
@@ -1002,6 +999,23 @@ function squirrels.on_stepped(entity, tick, player)
   end
 
   return resolve_entity_reference(record.entity)
+end
+
+-- The squirrel's reaction to rough handling by player: it flees (or retreats
+-- or goes home) and squeaks. Returns the squirrel's current entity, which can
+-- differ from entity after a variant swap.
+function squirrels.on_hurt(entity, tick, player)
+  local active_entity = flee_from_player(entity, tick, player) or entity
+  player.play_sound({
+    path = HURT_SOUND,
+    volume_modifier = 0.85
+  })
+  active_entity.surface.play_sound({
+    path = HURT_SOUND,
+    position = active_entity.position,
+    volume_modifier = 0.65
+  })
+  return active_entity
 end
 
 function squirrels.normalize_entity_variants()
