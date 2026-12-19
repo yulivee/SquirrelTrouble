@@ -39,6 +39,7 @@ function storage_lib.ensure()
   storage.squirrel_selection_panels = storage.squirrel_selection_panels or {}
   storage.squirrel_active_belt_riders = storage.squirrel_active_belt_riders or {}
   storage.squirrel_belt_block_counts = storage.squirrel_belt_block_counts or {}
+  storage.squirrel_region_targets = nil
 end
 
 return storage_lib
