@@ -23,7 +23,7 @@ function relocation.find_destination(surface, origin_position, tick)
       if dx ~= 0 or dy ~= 0 then
         local region_x = origin_coord.x + dx
         local region_y = origin_coord.y + dy
-        local report = regions.get_region_report_by_coord(surface, region_x, region_y, tick)
+        local report = regions.get_region_report_by_coord(surface, region_x, region_y, {fresh = true, tick = tick})
         local tree_mass = (report.tree_count or 0) + (report.sapling_count or 0) + (report.nut_tree_count or 0)
 
         if report.forest_health >= constants.relocation_min_forest_health

@@ -254,9 +254,11 @@ function M.install(deps)
     return get_region_squirrel_entry(surface_index, region_x, region_y).count
   end
 
-  local function ensure_population_in_region(surface, region_x, region_y, tick, force_recompute)
+  -- fill_now reads a fresh region report and spawns up to the full target at
+  -- once instead of one batch.
+  local function ensure_population_in_region(surface, region_x, region_y, tick, fill_now)
     local squirrel_force = ensure_squirrel_force()
-    local report = region_report(surface.index, region_x, region_y, tick, force_recompute)
+    local report = region_report(surface.index, region_x, region_y, tick, fill_now)
     local target = squirrel_population_target(report)
     local existing = count_region_squirrels(surface.index, region_x, region_y)
     local created = 0
@@ -268,7 +270,7 @@ function M.install(deps)
 
     local spawn_budget = math.min(remaining_capacity, constants.squirrel_spawn_batch_per_update)
 
-    if force_recompute then
+    if fill_now then
       spawn_budget = remaining_capacity
     end
 

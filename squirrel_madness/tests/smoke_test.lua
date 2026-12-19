@@ -154,6 +154,36 @@ describe("region ecology metrics", function()
     assert.is_true(after.squirrel_unrest > 0)
   end)
 
+  it("updates the region report through the tick queue when a player mines a nut sapling", function()
+    local sapling_position = {x = 40, y = 40}
+    local sapling = surface().create_entity({
+      name = constants.names.nut_sapling,
+      position = sapling_position,
+      force = "neutral",
+      raise_built = true
+    })
+    assert.is_not_nil(sapling)
+
+    player().teleport({x = sapling_position.x + 1, y = sapling_position.y}, surface())
+    -- Record the player's region so the tick refresh does not re-queue the area.
+    remote.call(constants.mod_name, "debug_enqueue_active_regions", true)
+    remote.call(constants.mod_name, "debug_process_region_refresh_queue", 25)
+    local baseline = regions.get_region_report_at_position(surface(), sapling_position)
+
+    assert.is_true(player().mine_entity(sapling, true))
+    local stale = regions.get_region_report_at_position(surface(), sapling_position)
+
+    assert.equal(1, baseline.sapling_count)
+    assert.equal(1, stale.sapling_count)
+
+    async(60)
+    after_ticks(2, function()
+      local refreshed = regions.get_region_report_at_position(surface(), sapling_position)
+      assert.equal(0, refreshed.sapling_count)
+      done()
+    end)
+  end)
+
   it("uses a rolling pollution average in exact reports", function()
     surface().clear_pollution()
 
@@ -172,19 +202,19 @@ describe("region ecology metrics", function()
   end)
 
   it("reuses clean region reports without recomputing every read", function()
-    local first = regions.get_region_report_at_position(surface(), forest_origin, 100)
-    local second = regions.get_region_report_at_position(surface(), forest_origin, 101)
+    local first = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 100})
+    local second = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 101})
 
     assert.equal(100, first.last_updated_tick)
     assert.equal(100, second.last_updated_tick)
   end)
 
   it("recomputes a region again after it is marked dirty", function()
-    local first = regions.get_region_report_at_position(surface(), forest_origin, 100)
+    local first = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 100})
 
     regions.mark_dirty(surface().index, forest_origin)
 
-    local second = regions.get_region_report_at_position(surface(), forest_origin, 101)
+    local second = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 101})
 
     assert.equal(100, first.last_updated_tick)
     assert.equal(101, second.last_updated_tick)
@@ -193,10 +223,10 @@ describe("region ecology metrics", function()
   it("batches active region refreshes instead of recomputing the full player area at once", function()
     player().teleport(forest_origin, surface())
 
-    local before = regions.get_cached_region_report_at_position(surface(), forest_origin)
+    local before = regions.get_region_report_at_position(surface(), forest_origin)
     local enqueued = remote.call(constants.mod_name, "debug_enqueue_active_regions", true)
     local processed = remote.call(constants.mod_name, "debug_process_region_refresh_queue", 1)
-    local after = regions.get_cached_region_report_at_position(surface(), forest_origin)
+    local after = regions.get_region_report_at_position(surface(), forest_origin)
 
     assert.equal(0, before.tree_count)
     assert.is_true(enqueued > 1)
@@ -205,12 +235,12 @@ describe("region ecology metrics", function()
     assert.is_true(after.tree_count > 0)
   end)
 
-  it("refreshes dirty active regions from the queue without forcing all active regions immediately", function()
+  it("queues a dirty active region by itself without forcing all active regions immediately", function()
     player().teleport(forest_origin, surface())
     remote.call(constants.mod_name, "debug_enqueue_active_regions", true)
     remote.call(constants.mod_name, "debug_process_region_refresh_queue", 25)
 
-    local baseline = regions.get_cached_region_report_at_position(surface(), forest_origin)
+    local baseline = regions.get_region_report_at_position(surface(), forest_origin)
     local tree = trees[1]
 
     assert.is_true(baseline.tree_count > 0)
@@ -219,14 +249,13 @@ describe("region ecology metrics", function()
     tree.destroy()
     regions.mark_dirty(surface().index, forest_origin)
 
-    local stale = regions.get_cached_region_report_at_position(surface(), forest_origin)
-    local enqueued = remote.call(constants.mod_name, "debug_enqueue_active_regions", true)
+    local stale = regions.get_region_report_at_position(surface(), forest_origin)
     local processed = remote.call(constants.mod_name, "debug_process_region_refresh_queue", 1)
-    local refreshed = regions.get_cached_region_report_at_position(surface(), forest_origin)
+    local refreshed = regions.get_region_report_at_position(surface(), forest_origin)
 
     assert.equal(baseline.tree_count, stale.tree_count)
-    assert.is_true(enqueued >= 1)
     assert.equal(1, processed.processed)
+    assert.equal(0, processed.queued)
     assert.equal(baseline.tree_count - 1, refreshed.tree_count)
   end)
 end)

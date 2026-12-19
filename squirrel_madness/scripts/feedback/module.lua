@@ -1,5 +1,4 @@
 local constants = require("scripts.constants")
-local active_regions = require("scripts.active_regions")
 local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
 local retaliation = require("scripts.retaliation.module")
@@ -29,7 +28,6 @@ function module.handle_rough_handling(entity, player, tick)
 
   squirrel_damage_attribution[cooldown_key] = tick
   regions.note_rough_handling(entity.surface.index, entity.position, 1, tick)
-  active_regions.enqueue_at_position(entity.surface, entity.position, tick)
   local active_entity = squirrels.on_stepped(entity, tick, player) or entity
   selection.squirrel.clear_player(player)
   player.play_sound({

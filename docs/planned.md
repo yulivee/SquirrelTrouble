@@ -49,8 +49,7 @@ Use these settled decisions as the implementation baseline:
 - `control.lua`: lifecycle registration plus FactorioTest bootstrap.
 - `scripts/constants.lua`: names, tuning constants, region dimensions.
 - `scripts/storage.lua`: runtime storage initialization and migration guards.
-- `scripts/regions/`: region indexing, area math, ecology recomputation, metric serialization (`module` public API over `math`/`store`/`recompute`/`cluster` submodules).
-- `scripts/active_regions.lua`: active-player region refresh scheduling and refresh queue processing.
+- `scripts/regions/`: region indexing, area math, ecology recomputation, metric serialization, and the active-region refresh queue (`module` public API over `math`/`store`/`recompute`/`cluster`/`queue` submodules). Region notes and `mark_dirty` queue their own region when it lies in a connected player's active area.
 - `scripts/runtime.lua`: central runtime event registration and dispatch, nearby-region refresh, survey access, debug and test interface.
 
 ### Tests
