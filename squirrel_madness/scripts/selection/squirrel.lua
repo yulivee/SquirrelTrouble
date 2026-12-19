@@ -272,7 +272,7 @@ function squirrel_selection.render_panel(player, squirrel, tick)
     squirrel.surface,
     overlay_state.region_x,
     overlay_state.region_y,
-    tick or game.tick
+    {fresh = true, tick = tick}
   )
   local can_relocate = technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation)
   local destination, candidates

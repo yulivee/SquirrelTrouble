@@ -6,7 +6,6 @@ local queue = require("scripts.regions.queue")
 
 local get_or_create = store.get_or_create
 local position_to_region_coord = store.position_to_region_coord
-local recompute_region = recompute.recompute_region
 local ensure_region_recomputed = recompute.ensure_region_recomputed
 local build_forest_cluster = cluster.build_forest_cluster
 
@@ -113,43 +112,28 @@ function regions.refresh_active_regions(force)
   return queue.refresh(force)
 end
 
-function regions.get_cached_region_report_by_coord(surface, region_x, region_y)
+-- Returns the region report at a region coordinate. The report is the cached
+-- one by default; pass options.fresh = true to recompute the region first when
+-- it needs it (dirty, never computed, or stale at options.tick).
+function regions.get_region_report_by_coord(surface, region_x, region_y, options)
+  if options and options.fresh then
+    return regions.serialize(ensure_region_recomputed(surface, region_x, region_y, options.tick or game.tick))
+  end
+
   return regions.serialize(get_or_create(surface.index, region_x, region_y))
 end
 
-function regions.get_cached_region_report_at_position(surface, position)
+-- Returns the region report at a map position. Same options as
+-- get_region_report_by_coord.
+function regions.get_region_report_at_position(surface, position, options)
   local coord = position_to_region_coord(position)
-  return regions.get_cached_region_report_by_coord(surface, coord.x, coord.y)
+  return regions.get_region_report_by_coord(surface, coord.x, coord.y, options)
 end
 
-function regions.get_region_at_position(surface, position)
-  local coord = position_to_region_coord(position)
-  return get_or_create(surface.index, coord.x, coord.y)
-end
-
-function regions.force_recompute_at_position(surface, position, tick)
-  local coord = position_to_region_coord(position)
-  return recompute_region(surface, coord.x, coord.y, tick)
-end
-
-function regions.get_region_report_at_position(surface, position, tick)
-  local coord = position_to_region_coord(position)
-  return regions.serialize(ensure_region_recomputed(surface, coord.x, coord.y, tick))
-end
-
-function regions.get_region_report_by_coord(surface, region_x, region_y, tick)
-  return regions.serialize(ensure_region_recomputed(surface, region_x, region_y, tick))
-end
-
+-- The forest cluster report is a separate report: it spans the connected
+-- forest around position, not one region.
 function regions.get_forest_cluster_report_at_position(surface, position, tick)
   return build_forest_cluster(surface, position, tick)
-end
-
-function regions.get_forest_cluster_report_by_coord(surface, region_x, region_y, tick)
-  return build_forest_cluster(surface, {
-    x = (region_x * constants.region_tile_span) + (constants.region_tile_span / 2),
-    y = (region_y * constants.region_tile_span) + (constants.region_tile_span / 2)
-  }, tick)
 end
 
 return regions

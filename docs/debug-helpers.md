@@ -95,6 +95,15 @@ All of these are exposed on:
 - `debug_get_feeder_state(surface_index, x, y)`
   Returns feeder stock / visual state at a position.
 
+### Region Helpers
+
+Gameplay code reads regions only through `regions.get_region_report_at_position` and `regions.get_region_report_by_coord` (cached by default, `{fresh = true}` to recompute a region that needs it). The two helpers below skip the refresh queue and exist only for debugging and tests ([regions/debug.lua](../squirrel_madness/scripts/regions/debug.lua)).
+
+- `force_recompute_at_position(surface_index, x, y)`
+  Recomputes the region at a position now, even when it is clean, and returns its report.
+- `debug_get_raw_region_at_position(surface_index, x, y)`
+  Returns the stored region record at a position, including its event lists.
+
 ### Ecology Refresh Helpers
 
 - `debug_enqueue_active_regions(force?)`

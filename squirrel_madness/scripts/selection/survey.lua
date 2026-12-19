@@ -429,7 +429,7 @@ function survey.print_result(player, result)
     return
   end
 
-  local region = regions.get_region_report_at_position(player.surface, result.anchor_position, game.tick)
+  local region = regions.get_region_report_at_position(player.surface, result.anchor_position, {fresh = true})
   print_broad_region_report(player, region)
 
   if result.mode == "power-required" then

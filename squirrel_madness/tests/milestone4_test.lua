@@ -309,7 +309,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
   it("refills active squirrel populations gradually instead of spawning a full region burst", function()
     spawn_forest(18, FOREST_ORIGIN)
     player().teleport(FOREST_ORIGIN, surface())
-    regions.force_recompute_at_position(surface(), FOREST_ORIGIN, game.tick)
+    remote.call(constants.mod_name, "force_recompute_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
 
     squirrels.on_tick(constants.squirrel_update_interval)
     local first = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
@@ -474,7 +474,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     for index = 1, #trees do
       regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
       trees[index].destroy()
-      report = regions.get_region_report_at_position(surface(), CHEST_ORIGIN, game.tick)
+      report = regions.get_region_report_at_position(surface(), CHEST_ORIGIN, {fresh = true})
 
       if
         report.habitat_pressure >= constants.squirrel_mischief_pressure

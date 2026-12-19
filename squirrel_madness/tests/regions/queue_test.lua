@@ -52,9 +52,9 @@ describe("regions refresh queue", function()
     local tick = game.tick
     regions.note_tree_loss(surface().index, POSITION, 1, tick)
 
-    local stale = regions.get_cached_region_report_at_position(surface(), POSITION)
+    local stale = regions.get_region_report_at_position(surface(), POSITION)
     local result = regions.process_queue(10, tick)
-    local refreshed = regions.get_cached_region_report_at_position(surface(), POSITION)
+    local refreshed = regions.get_region_report_at_position(surface(), POSITION)
 
     assert.equal(0, stale.recent_tree_loss)
     assert.equal(1, result.processed)
@@ -76,7 +76,7 @@ describe("regions refresh queue", function()
       regions[function_name](surface().index, POSITION, 1, tick)
 
       local result = regions.process_queue(10, tick)
-      local refreshed = regions.get_cached_region_report_at_position(surface(), POSITION)
+      local refreshed = regions.get_region_report_at_position(surface(), POSITION)
 
       assert.equal(1, result.processed)
       assert.equal(1, refreshed[report_field])
@@ -91,14 +91,14 @@ describe("regions refresh queue", function()
 
     assert.equal(0, first.processed)
     assert.equal(1, second.processed)
-    assert.equal(game.tick, regions.get_cached_region_report_at_position(surface(), POSITION).last_updated_tick)
+    assert.equal(game.tick, regions.get_region_report_at_position(surface(), POSITION).last_updated_tick)
   end)
 
   it("does not queue a noted region outside every player's active area", function()
     regions.note_tree_loss(surface().index, FAR_POSITION, 1, game.tick)
 
     local result = regions.process_queue(10, game.tick)
-    local report = regions.get_cached_region_report_at_position(surface(), FAR_POSITION)
+    local report = regions.get_region_report_at_position(surface(), FAR_POSITION)
 
     assert.equal(0, result.processed)
     assert.equal(0, report.recent_tree_loss)
@@ -111,7 +111,7 @@ describe("regions refresh queue", function()
 
     local enqueued = regions.refresh_active_regions(true)
     local result = regions.process_queue(25, tick)
-    local report = regions.get_cached_region_report_at_position(surface(), FAR_POSITION)
+    local report = regions.get_region_report_at_position(surface(), FAR_POSITION)
 
     assert.is_true(enqueued >= 1)
     assert.equal(0, result.queued)
@@ -121,7 +121,7 @@ describe("regions refresh queue", function()
   it("skips a queued region that a fresh read recomputed in the meantime", function()
     local tick = game.tick
     regions.note_tree_loss(surface().index, POSITION, 1, tick)
-    regions.get_region_report_at_position(surface(), POSITION, tick)
+    regions.get_region_report_at_position(surface(), POSITION, {fresh = true, tick = tick})
 
     local result = regions.process_queue(10, tick)
 

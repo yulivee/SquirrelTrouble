@@ -4,6 +4,7 @@ local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
+local regions_debug = require("scripts.regions.debug")
 local relocation = require("scripts.relocation")
 local retaliation = require("scripts.retaliation.module")
 local selection = require("scripts.selection.module")
@@ -25,7 +26,7 @@ function module.install(deps)
         return nil
       end
 
-      return regions.get_region_report_at_position(surface, {x = x, y = y}, game.tick)
+      return regions.get_region_report_at_position(surface, {x = x, y = y}, {fresh = true})
     end,
     debug_resolve_survey = function(surface_index, x, y, selected_x, selected_y)
       storage_lib.ensure()
@@ -209,7 +210,16 @@ function module.install(deps)
         return nil
       end
 
-      return regions.serialize(regions.force_recompute_at_position(surface, {x = x, y = y}, game.tick))
+      return regions_debug.force_recompute_at_position(surface, {x = x, y = y}, game.tick)
+    end,
+    debug_get_raw_region_at_position = function(surface_index, x, y)
+      storage_lib.ensure()
+      local surface = game.surfaces[surface_index]
+      if not surface then
+        return nil
+      end
+
+      return regions_debug.get_raw_region_at_position(surface, {x = x, y = y})
     end,
     get_region_by_coord = function(surface_index, region_x, region_y)
       storage_lib.ensure()
@@ -218,7 +228,7 @@ function module.install(deps)
         return nil
       end
 
-      return regions.get_region_report_by_coord(surface, region_x, region_y, game.tick)
+      return regions.get_region_report_by_coord(surface, region_x, region_y, {fresh = true})
     end,
     debug_enqueue_active_regions = function(force)
       storage_lib.ensure()

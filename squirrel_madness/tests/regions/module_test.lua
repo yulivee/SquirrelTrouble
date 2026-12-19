@@ -1,9 +1,10 @@
 -- Behavioral tests for scripts/regions/module.lua, the public regions API hub.
 -- Covers the event-recording helpers (note_tree_loss / note_squirrel_death /
 -- note_rough_handling / note_successful_relocation), mark_dirty, serialization
--- field mapping, and the cached vs. recomputing report accessors. These public
--- entry points are what the rest of the mod calls; milestone tests reach them
--- only through the remote interface, so the direct contract is pinned here.
+-- field mapping, and the two report functions (cached by default, fresh on
+-- request). These public entry points are what the rest of the mod calls;
+-- milestone tests reach them only through the remote interface, so the direct
+-- contract is pinned here.
 
 local regions = require("scripts.regions.module")
 local store = require("scripts.regions.store")
@@ -60,7 +61,7 @@ describe("regions.module public API", function()
     regions.note_rough_handling(surface_index(), POSITION, 1, 100)
     regions.note_successful_relocation(surface_index(), POSITION, 1, 100)
 
-    local region = regions.get_region_at_position(surface(), POSITION)
+    local region = remote.call(constants.mod_name, "debug_get_raw_region_at_position", surface_index(), POSITION.x, POSITION.y)
     assert.equal(1, #region.squirrel_death_events)
     assert.equal(1, #region.rough_handling_events)
     assert.equal(1, #region.relocation_events)
@@ -95,24 +96,63 @@ describe("regions.module public API", function()
     assert.equal(constants.squirrel_conflict_window, report.recent_conflict_window_ticks)
   end)
 
-  it("returns the cached serialized report without forcing a recompute", function()
+  it("returns the cached report by coordinate by default", function()
     local region = store.get_or_create(surface_index(), REGION_X, REGION_Y)
-    region.dirty = false
+    region.dirty = true
     region.forest_health = 55
     region.last_updated_tick = 4000
 
-    local report = regions.get_cached_region_report_by_coord(surface(), REGION_X, REGION_Y)
+    local report = regions.get_region_report_by_coord(surface(), REGION_X, REGION_Y)
+
     assert.equal(55, report.forest_health)
-    -- the stored region was not recomputed (forest_health untouched)
-    assert.equal(55, store.get_or_create(surface_index(), REGION_X, REGION_Y).forest_health)
+    assert.equal(4000, report.last_updated_tick)
+    -- the dirty region stays dirty: the read did not recompute it
+    assert.is_true(store.get_or_create(surface_index(), REGION_X, REGION_Y).dirty)
   end)
 
-  it("recomputes when fetching a report for a dirty region", function()
+  it("returns the cached report by position by default", function()
     regions.note_tree_loss(surface_index(), POSITION, 1, 50)
-    local report = regions.get_region_report_at_position(surface(), POSITION, 60)
 
-    -- recompute stamps the tick and clears dirty
+    local report = regions.get_region_report_at_position(surface(), POSITION)
+
+    -- never recomputed: no update tick and the tree loss is not counted yet
+    assert.equal(0, report.recent_tree_loss)
+    assert.is_true(store.get_or_create(surface_index(), REGION_X, REGION_Y).dirty)
+  end)
+
+  it("recomputes a dirty region by position when asked for a fresh report", function()
+    regions.note_tree_loss(surface_index(), POSITION, 1, 50)
+
+    local report = regions.get_region_report_at_position(surface(), POSITION, {fresh = true, tick = 60})
+
+    -- recompute stamps the tick, counts the loss and clears dirty
     assert.equal(60, report.last_updated_tick)
+    assert.equal(1, report.recent_tree_loss)
     assert.is_false(store.get_or_create(surface_index(), REGION_X, REGION_Y).dirty)
+  end)
+
+  it("recomputes a dirty region by coordinate when asked for a fresh report", function()
+    regions.note_tree_loss(surface_index(), POSITION, 1, 50)
+
+    local report = regions.get_region_report_by_coord(surface(), REGION_X, REGION_Y, {fresh = true, tick = 60})
+
+    assert.equal(60, report.last_updated_tick)
+    assert.equal(1, report.recent_tree_loss)
+  end)
+
+  it("keeps a clean region on a fresh read", function()
+    local first = regions.get_region_report_by_coord(surface(), REGION_X, REGION_Y, {fresh = true, tick = 100})
+    local second = regions.get_region_report_by_coord(surface(), REGION_X, REGION_Y, {fresh = true, tick = 101})
+
+    assert.equal(100, first.last_updated_tick)
+    assert.equal(100, second.last_updated_tick)
+  end)
+
+  it("exposes only the two region report functions for region reads", function()
+    assert.is_nil(regions.get_cached_region_report_by_coord)
+    assert.is_nil(regions.get_cached_region_report_at_position)
+    assert.is_nil(regions.get_region_at_position)
+    assert.is_nil(regions.force_recompute_at_position)
+    assert.is_nil(regions.get_forest_cluster_report_by_coord)
   end)
 end)

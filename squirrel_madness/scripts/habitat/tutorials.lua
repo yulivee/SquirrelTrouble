@@ -26,7 +26,7 @@ function M.maybe_show_deforestation_hint(player_index, surface, position, tick)
     return
   end
 
-  local region = regions.get_region_report_at_position(surface, position, tick)
+  local region = regions.get_region_report_at_position(surface, position, {fresh = true, tick = tick})
   if region.recent_tree_loss >= constants.tutorial_tree_loss_threshold then
     tutorials.deforestation_hint = true
     player.force.print({"message.squirrel-madness-deforestation-hint"})
