@@ -1,6 +1,7 @@
 -- Behavioral tests for scripts/incidents/module.lua. Squirrels are hurt and
 -- killed through real Factorio damage and die calls with a character as the
--- cause, so the runtime dispatch reaches the incident entry point.
+-- cause, so the runtime dispatch reaches the incident entry point. One test
+-- kills a squirrel through the debug remote, which has no cause.
 
 local constants = require("scripts.constants")
 local incidents = require("scripts.incidents.module")
