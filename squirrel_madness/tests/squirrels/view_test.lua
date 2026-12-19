@@ -36,6 +36,14 @@ local function clear_origin()
   end
 end
 
+local function reset_storage()
+  storage.regions = {}
+  storage.squirrels = {}
+  storage.next_squirrel_id = 1
+  storage.squirrel_region_index = {}
+  storage.squirrel_entity_index = {}
+end
+
 local function spawn_squirrel_in_forest()
   for index = 1, 18 do
     spawned_entities[#spawned_entities + 1] = surface().create_entity({
@@ -56,7 +64,7 @@ end
 describe("squirrels.view", function()
   before_each(function()
     spawned_entities = {}
-    storage.regions = {}
+    reset_storage()
     surface().request_to_generate_chunks(ORIGIN, 2)
     surface().force_generate_chunk_requests()
     clear_origin()
@@ -70,7 +78,7 @@ describe("squirrels.view", function()
     end
 
     clear_origin()
-    storage.regions = {}
+    reset_storage()
   end)
 
   it("reads a spawned squirrel through the public snapshot", function()
