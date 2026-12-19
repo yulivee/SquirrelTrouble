@@ -1,0 +1,21 @@
+# squirrel_madness
+
+A Factorio mod about squirrels living in the forests around a growing factory, and how the engineer's industry and choices change their behaviour.
+
+## Language
+
+**Skittishness**:
+How easily the squirrels in an area are scared by the engineer and the factory. It falls as squirrels get used to the factory.
+_Avoid_: Schreckhaft-Score, fear level, shyness score
+
+**Shy distance**:
+The distance a squirrel keeps from the engineer when it can.
+_Avoid_: fear radius, avoidance radius, flee distance
+
+**Incident**:
+Something between the engineer and a squirrel that the region remembers: a squirrel killed, hurt by rough handling, or relocated. Kills and rough handling lower trust and can start retaliation. A relocation raises trust.
+_Avoid_: conflict event, offence
+
+**Rough handling**:
+Damage the engineer does to a squirrel without killing it. Stepping near or onto a squirrel is not rough handling.
+_Avoid_: stepping penalty, harm
