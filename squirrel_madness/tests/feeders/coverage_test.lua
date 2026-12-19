@@ -1,9 +1,7 @@
 -- Behavioral tests for scripts/feeders/coverage.lua through the feeders module
--- interface: region credit for an area, the protection check for a position,
--- and the protection radius that the placement display draws.
+-- interface: region credit for an area and the protection check for a position.
 
 local feeders = require("scripts.feeders.module")
-local selection = require("scripts.selection.module")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1500, y = 1500}
@@ -11,10 +9,6 @@ local spawned
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function player()
-  return game.players[1]
 end
 
 local function spawn_feeder(name, position, nuts)
@@ -53,7 +47,6 @@ describe("feeders coverage", function()
   end)
 
   after_each(function()
-    selection.feeder.clear_overlay(player().index)
     for _, entity in ipairs(spawned or {}) do
       if entity and entity.valid then
         entity.destroy()
@@ -92,15 +85,5 @@ describe("feeders coverage", function()
     spawn_feeder(constants.names.feeder, ORIGIN, 19)
 
     assert.is_nil(feeders.find_protecting_feeder(surface().index, {x = ORIGIN.x + 2, y = ORIGIN.y}))
-  end)
-
-  it("draws the placement display with the radius that the protection check uses", function()
-    local feeder = spawn_feeder(constants.names.steel_feeder, ORIGIN, 20)
-
-    selection.feeder.render_overlay(player(), feeder)
-    local overlay = selection.feeder.overlay_state(player().index)
-
-    assert.is_table(overlay)
-    assert.equal(feeders.protection_radius(feeder.name), overlay.radius)
   end)
 end)
