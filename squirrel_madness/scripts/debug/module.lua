@@ -373,6 +373,8 @@ function module.install(deps)
         return nil
       end
 
+      -- Stepping still reports rough handling until the planned F2 change removes
+      -- this path. GLOSSARY.md already describes the state after F2.
       local incident = incidents.report("rough-handling", squirrel.surface, squirrel.position, player, tick or game.tick, {entity = squirrel})
       return incident and incident.incident_id or nil
     end,

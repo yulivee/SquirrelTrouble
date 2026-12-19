@@ -24,7 +24,7 @@ This file maps Factorio runtime registrations to the central handlers in `squirr
 | `defines.events.script_raised_built` | `on_entity_created` | sapling, feeder, and survey-station registration |
 | `defines.events.script_raised_revive` | `on_entity_created` | sapling, feeder, and survey-station registration |
 | `defines.events.on_chunk_generated` | `on_chunk_generated` | habitat seeding and squirrel population seeding |
-| `defines.events.on_player_changed_position` | `on_player_changed_position` | squirrel rough handling by stepping into a squirrel, through `incidents.report` |
+| `defines.events.on_player_changed_position` | `on_player_changed_position` | squirrel rough handling by stepping into a squirrel, through `incidents.report`. GLOSSARY.md already says stepping is not rough handling; stepping still reports it until the planned F2 change removes this path |
 | `defines.events.on_selected_entity_changed` | `on_selected_entity_changed` | survey, feeder, and squirrel selection panels/overlays |
 | `defines.events.on_research_finished` | `on_research_finished` | habitat research hooks |
 | `constants.names.survey_input` | `on_custom_input` | forest survey request |

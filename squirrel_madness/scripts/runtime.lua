@@ -272,6 +272,8 @@ local function on_player_changed_position(event)
 
   local squirrel = find_squirrel_at_position(player.surface, player.position)
   if squirrel then
+    -- Stepping still reports rough handling until the planned F2 change removes
+    -- this path. GLOSSARY.md already describes the state after F2.
     incidents.report("rough-handling", squirrel.surface, squirrel.position, player, event.tick, {entity = squirrel})
   end
 end
