@@ -92,15 +92,31 @@ local function enqueue(surface, region_x, region_y, tick)
   return true
 end
 
+-- Returns each connected player with its surface and the region it stands in.
+local function connected_player_centers()
+  local centers = {}
+
+  for _, player in ipairs(game.connected_players) do
+    if player.valid and player.surface then
+      centers[#centers + 1] = {
+        player = player,
+        surface = player.surface,
+        center = position_to_region_coord(player.position)
+      }
+    end
+  end
+
+  return centers
+end
+
 local function in_active_area(surface_index, region_x, region_y)
   local radius = constants.active_region_radius
 
-  for _, player in ipairs(game.connected_players) do
-    if player.valid and player.surface and player.surface.index == surface_index then
-      local center = position_to_region_coord(player.position)
-      if math.abs(region_x - center.x) <= radius and math.abs(region_y - center.y) <= radius then
-        return true
-      end
+  for _, entry in ipairs(connected_player_centers()) do
+    if entry.surface.index == surface_index
+      and math.abs(region_x - entry.center.x) <= radius
+      and math.abs(region_y - entry.center.y) <= radius then
+      return true
     end
   end
 
@@ -150,35 +166,35 @@ function M.refresh(force)
   local enqueued = 0
   local current_tick = game.tick
 
-  for _, player in ipairs(game.connected_players) do
-    if player.valid and player.surface then
-      local center = position_to_region_coord(player.position)
-      local previous = player_centers[player.index]
-      local center_changed = force
-        or not previous
-        or previous.surface_index ~= player.surface.index
-        or previous.x ~= center.x
-        or previous.y ~= center.y
+  for _, entry in ipairs(connected_player_centers()) do
+    local player = entry.player
+    local surface = entry.surface
+    local center = entry.center
+    local previous = player_centers[player.index]
+    local center_changed = force
+      or not previous
+      or previous.surface_index ~= surface.index
+      or previous.x ~= center.x
+      or previous.y ~= center.y
 
-      connected_players[player.index] = true
-      player_centers[player.index] = {
-        surface_index = player.surface.index,
-        x = center.x,
-        y = center.y
-      }
+    connected_players[player.index] = true
+    player_centers[player.index] = {
+      surface_index = surface.index,
+      x = center.x,
+      y = center.y
+    }
 
-      if center_changed then
-        for _, offset in ipairs(active_region_offsets()) do
-          local region_x = center.x + offset.dx
-          local region_y = center.y + offset.dy
-          local key = refresh_region_key(player.surface.index, region_x, region_y)
+    if center_changed then
+      for _, offset in ipairs(active_region_offsets()) do
+        local region_x = center.x + offset.dx
+        local region_y = center.y + offset.dy
+        local key = refresh_region_key(surface.index, region_x, region_y)
 
-          if not seen[key] then
-            if enqueue(player.surface, region_x, region_y, current_tick) then
-              enqueued = enqueued + 1
-            end
-            seen[key] = true
+        if not seen[key] then
+          if enqueue(surface, region_x, region_y, current_tick) then
+            enqueued = enqueued + 1
           end
+          seen[key] = true
         end
       end
     end
