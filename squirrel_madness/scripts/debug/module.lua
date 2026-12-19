@@ -1,4 +1,3 @@
-local active_regions = require("scripts.active_regions")
 local constants = require("scripts.constants")
 local feedback = require("scripts.feedback.module")
 local feeders = require("scripts.feeders.module")
@@ -223,11 +222,11 @@ function module.install(deps)
     end,
     debug_enqueue_active_regions = function(force)
       storage_lib.ensure()
-      return active_regions.refresh(force ~= false)
+      return regions.refresh_active_regions(force ~= false)
     end,
     debug_process_region_refresh_queue = function(limit)
       storage_lib.ensure()
-      return active_regions.process_queue(limit, game.tick)
+      return regions.process_queue(limit, game.tick)
     end,
     seed_nut_trees_in_area = function(surface_index, left, top, right, bottom, desired_count)
       storage_lib.ensure()
@@ -308,8 +307,6 @@ function module.install(deps)
       end
 
       regions.note_successful_relocation(surface.index, snapshot.position, 1, game.tick)
-      active_regions.enqueue_at_position(surface, snapshot.position, game.tick)
-      active_regions.enqueue_at_position(surface, result.position, game.tick)
 
       local incident = incidents.record(surface, snapshot.position, player.force, player.index, "relocation", game.tick, {
         destination_region_x = destination.region_x,

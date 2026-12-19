@@ -1,4 +1,3 @@
-local active_regions = require("scripts.active_regions")
 local constants = require("scripts.constants")
 local debug = require("scripts.debug.module")
 local feeders = require("scripts.feeders.module")
@@ -55,8 +54,8 @@ local function on_init()
     habitat.ensure_starting_grove(nauvis)
   end
   feeders.sync_registered()
-  active_regions.refresh(true)
-  active_regions.process_queue(constants.region_refresh_batch_size, game.tick)
+  regions.refresh_active_regions(true)
+  regions.process_queue(constants.region_refresh_batch_size, game.tick)
 end
 
 local function on_configuration_changed()
@@ -66,7 +65,7 @@ local function on_configuration_changed()
   feeders.rebuild_tracking()
   squirrels.normalize_entity_variants()
   feeders.sync_registered()
-  active_regions.refresh(true)
+  regions.refresh_active_regions(true)
 end
 
 local function on_periodic_refresh()
@@ -74,7 +73,7 @@ local function on_periodic_refresh()
   habitat.resolve_pending_replacements(game.tick)
   habitat.recover_ready_harvested_nut_trees(game.tick)
   habitat.mature_ready_saplings(game.tick)
-  active_regions.refresh(true)
+  regions.refresh_active_regions(true)
 end
 
 local function on_tick(event)
@@ -82,8 +81,8 @@ local function on_tick(event)
     habitat.resolve_pending_replacements(event.tick)
   end
 
-  active_regions.refresh(false)
-  active_regions.process_queue(constants.region_refresh_batch_size, event.tick)
+  regions.refresh_active_regions(false)
+  regions.process_queue(constants.region_refresh_batch_size, event.tick)
   selection.refresh_locked_squirrel_selections(event.tick)
 
   if event.tick % constants.feeder_visual_update_interval == 0 then
@@ -111,7 +110,6 @@ local function on_entity_removed(event)
   if entity.name == constants.names.nut_sapling then
     habitat.unregister_sapling(entity.surface.index, entity.position)
     regions.mark_dirty(entity.surface.index, entity.position)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
     return
   end
 
@@ -122,7 +120,6 @@ local function on_entity_removed(event)
       local player_index = player_index_from_actor(event.cause) or player_index_from_actor(event.source)
       if player_index then
         regions.note_squirrel_death(entity.surface.index, entity.position, 1, game.tick)
-        active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
 
         local player = game.get_player(player_index)
         if player then
@@ -139,7 +136,6 @@ local function on_entity_removed(event)
   if entity.name == constants.names.nut_tree then
     if event.name == defines.events.on_player_mined_entity or event.name == defines.events.on_robot_mined_entity then
       habitat.harvest_nut_tree(entity, game.tick)
-      active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
 
       if event.player_index then
         habitat.maybe_show_harvest_hint(event.player_index)
@@ -149,7 +145,6 @@ local function on_entity_removed(event)
     end
 
     regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
     habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)
     return
   end
@@ -157,7 +152,6 @@ local function on_entity_removed(event)
   if entity.name == constants.names.nut_tree_harvested then
     habitat.unregister_harvested_nut_tree(entity.surface.index, entity.position)
     regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
     habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)
     return
   end
@@ -169,7 +163,6 @@ local function on_entity_removed(event)
     end
 
     regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
     habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)
     return
   end
@@ -177,14 +170,12 @@ local function on_entity_removed(event)
   if feeders.is_feeder_entity(entity) then
     feeders.unregister(entity)
     regions.mark_dirty(entity.surface.index, entity.position)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
     return
   end
 
   if entity.name == constants.names.survey_station then
     selection.survey.clear_entity(entity)
     regions.mark_dirty(entity.surface.index, entity.position)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
   end
 end
 
@@ -197,7 +188,6 @@ local function on_entity_created(event)
   if entity.name == constants.names.nut_sapling then
     habitat.register_sapling(entity, game.tick)
     regions.mark_dirty(entity.surface.index, entity.position)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
 
     if event.player_index then
       habitat.maybe_show_sapling_hint(event.player_index)
@@ -205,7 +195,6 @@ local function on_entity_created(event)
   elseif feeders.is_feeder_entity(entity) then
     feeders.register(entity)
     regions.mark_dirty(entity.surface.index, entity.position)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
 
     if event.player_index then
       local player = game.get_player(event.player_index)
@@ -215,7 +204,6 @@ local function on_entity_created(event)
     end
   elseif entity.name == constants.names.survey_station then
     regions.mark_dirty(entity.surface.index, entity.position)
-    active_regions.enqueue_at_position(entity.surface, entity.position, game.tick)
 
     if event.player_index then
       local player = game.get_player(event.player_index)

@@ -1,5 +1,4 @@
 local constants = require("scripts.constants")
-local active_regions = require("scripts.active_regions")
 local regions = require("scripts.regions.module")
 local relocation = require("scripts.relocation")
 local selection = require("scripts.selection.module")
@@ -128,8 +127,6 @@ function module.relocate_selected_squirrel(player, tick)
   end
 
   regions.note_successful_relocation(player.surface.index, origin_position, 1, tick)
-  active_regions.enqueue_at_position(player.surface, origin_position, tick)
-  active_regions.enqueue_at_position(player.surface, result.position, tick)
 
   local incident = module.record(player.surface, origin_position, player.force, player.index, "relocation", tick, {
     destination_region_x = destination.region_x,

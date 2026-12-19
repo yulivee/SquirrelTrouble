@@ -2,11 +2,11 @@ local constants = require("scripts.constants")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
 local cluster = require("scripts.regions.cluster")
+local queue = require("scripts.regions.queue")
 
 local get_or_create = store.get_or_create
 local position_to_region_coord = store.position_to_region_coord
 local recompute_region = recompute.recompute_region
-local region_needs_recompute = recompute.region_needs_recompute
 local ensure_region_recomputed = recompute.ensure_region_recomputed
 local build_forest_cluster = cluster.build_forest_cluster
 
@@ -14,7 +14,6 @@ local regions = {}
 
 regions.position_to_region_coord = position_to_region_coord
 regions.region_area = store.region_area
-regions.recompute_region = recompute_region
 
 function regions.serialize(region)
   return {
@@ -67,6 +66,7 @@ function regions.note_tree_loss(surface_index, position, amount, tick)
     amount = amount or 1
   }
   region.dirty = true
+  queue.enqueue_if_active(surface_index, position, tick)
   return region
 end
 
@@ -78,6 +78,7 @@ local function note_recent_region_event(surface_index, position, field_name, amo
     amount = amount or 1
   }
   region.dirty = true
+  queue.enqueue_if_active(surface_index, position, tick)
   return region
 end
 
@@ -97,11 +98,19 @@ function regions.mark_dirty(surface_index, position)
   local coord = position_to_region_coord(position)
   local region = get_or_create(surface_index, coord.x, coord.y)
   region.dirty = true
+  queue.enqueue_if_active(surface_index, position, game.tick)
   return region
 end
 
-function regions.needs_recompute(surface, region_x, region_y, tick)
-  return region_needs_recompute(get_or_create(surface.index, region_x, region_y), tick)
+-- Called from the runtime tick dispatcher: recomputes up to limit queued regions.
+function regions.process_queue(limit, tick)
+  return queue.process(limit, tick)
+end
+
+-- Queues the regions around each connected player. force re-queues even when
+-- the player stayed in the same region.
+function regions.refresh_active_regions(force)
+  return queue.refresh(force)
 end
 
 function regions.get_cached_region_report_by_coord(surface, region_x, region_y)

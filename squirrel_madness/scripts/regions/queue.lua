@@ -1,7 +1,10 @@
 local constants = require("scripts.constants")
-local regions = require("scripts.regions.module")
+local store = require("scripts.regions.store")
+local recompute = require("scripts.regions.recompute")
 
-local active_regions = {}
+local position_to_region_coord = store.position_to_region_coord
+
+local M = {}
 local ACTIVE_REGION_OFFSETS
 
 local function refresh_region_key(surface_index, region_x, region_y)
@@ -61,12 +64,16 @@ local function active_region_offsets()
   return ACTIVE_REGION_OFFSETS
 end
 
-function active_regions.enqueue(surface, region_x, region_y, tick)
+local function needs_recompute(surface, region_x, region_y, tick)
+  return recompute.region_needs_recompute(store.get_or_create(surface.index, region_x, region_y), tick)
+end
+
+local function enqueue(surface, region_x, region_y, tick)
   if not (surface and surface.valid) then
     return false
   end
 
-  if not regions.needs_recompute(surface, region_x, region_y, tick) then
+  if not needs_recompute(surface, region_x, region_y, tick) then
     return false
   end
 
@@ -85,16 +92,33 @@ function active_regions.enqueue(surface, region_x, region_y, tick)
   return true
 end
 
-function active_regions.enqueue_at_position(surface, position, tick)
-  if not (surface and position) then
+local function in_active_area(surface_index, region_x, region_y)
+  local radius = constants.active_region_radius
+
+  for _, player in ipairs(game.connected_players) do
+    if player.valid and player.surface and player.surface.index == surface_index then
+      local center = position_to_region_coord(player.position)
+      if math.abs(region_x - center.x) <= radius and math.abs(region_y - center.y) <= radius then
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
+-- Queues the region at position when it lies in a connected player's active
+-- area. Regions outside every active area stay dirty until refresh reaches them.
+function M.enqueue_if_active(surface_index, position, tick)
+  local coord = position_to_region_coord(position)
+  if not in_active_area(surface_index, coord.x, coord.y) then
     return false
   end
 
-  local coord = regions.position_to_region_coord(position)
-  return active_regions.enqueue(surface, coord.x, coord.y, tick)
+  return enqueue(game.surfaces[surface_index], coord.x, coord.y, tick or game.tick)
 end
 
-function active_regions.process_queue(limit, tick)
+function M.process(limit, tick)
   local queue = get_region_refresh_queue()
   local enqueued = get_region_refresh_enqueued()
   local processed = 0
@@ -107,8 +131,8 @@ function active_regions.process_queue(limit, tick)
     enqueued[key] = nil
 
     local surface = game.surfaces[entry.surface_index]
-    if surface and regions.needs_recompute(surface, entry.region_x, entry.region_y, current_tick) then
-      regions.recompute_region(surface, entry.region_x, entry.region_y, current_tick)
+    if surface and needs_recompute(surface, entry.region_x, entry.region_y, current_tick) then
+      recompute.recompute_region(surface, entry.region_x, entry.region_y, current_tick)
       processed = processed + 1
     end
   end
@@ -119,7 +143,7 @@ function active_regions.process_queue(limit, tick)
   }
 end
 
-function active_regions.refresh(force)
+function M.refresh(force)
   local seen = {}
   local player_centers = get_player_region_centers()
   local connected_players = {}
@@ -128,7 +152,7 @@ function active_regions.refresh(force)
 
   for _, player in ipairs(game.connected_players) do
     if player.valid and player.surface then
-      local center = regions.position_to_region_coord(player.position)
+      local center = position_to_region_coord(player.position)
       local previous = player_centers[player.index]
       local center_changed = force
         or not previous
@@ -150,7 +174,7 @@ function active_regions.refresh(force)
           local key = refresh_region_key(player.surface.index, region_x, region_y)
 
           if not seen[key] then
-            if active_regions.enqueue(player.surface, region_x, region_y, current_tick) then
+            if enqueue(player.surface, region_x, region_y, current_tick) then
               enqueued = enqueued + 1
             end
             seen[key] = true
@@ -173,4 +197,4 @@ function active_regions.refresh(force)
   return enqueued
 end
 
-return active_regions
+return M

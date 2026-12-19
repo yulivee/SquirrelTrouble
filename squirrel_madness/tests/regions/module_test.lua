@@ -77,15 +77,6 @@ describe("regions.module public API", function()
     assert.equal(0, #marked.tree_loss_events)
   end)
 
-  it("reports whether a region needs recompute through the public wrapper", function()
-    local region = store.get_or_create(surface_index(), REGION_X, REGION_Y)
-    region.dirty = false
-    region.last_updated_tick = 2000
-
-    assert.is_false(regions.needs_recompute(surface(), REGION_X, REGION_Y, 2000 + 1))
-    assert.is_true(regions.needs_recompute(surface(), REGION_X, REGION_Y, 2000 + constants.region_update_interval))
-  end)
-
   it("serializes a region into a flat report with the documented field mapping", function()
     local region = store.get_or_create(surface_index(), REGION_X, REGION_Y)
     region.forest_health = 73
