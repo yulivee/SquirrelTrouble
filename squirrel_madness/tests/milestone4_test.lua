@@ -594,7 +594,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.equal("feeder", target.chosen_target.target_type)
   end)
 
-  it("shows and clears the feeder peace-radius overlay for the selecting player", function()
+  it("shows and clears the feeder protection-radius overlay for the selecting player", function()
     spawn_forest(18, BELT_ORIGIN)
     local feeder = track_entity(surface().create_entity({
       name = constants.names.feeder,
@@ -623,7 +623,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_true(shown.stocked)
     assert.is_table(overlay)
     assert.is_true(overlay.stocked)
-    assert.equal(constants.squirrel_feeder_peace_radius, overlay.radius)
+    assert.equal(constants.squirrel_feeder_protection_radius, overlay.radius)
     assert.equal(2, overlay.render_count)
 
     assert.is_true(remote.call(constants.mod_name, "debug_clear_feeder_overlay", player().index))
@@ -960,7 +960,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
 
   -- Issue #5: squirrels stole from belts although a filled feeder was nearby. These two tests
   -- let one pressured squirrel pick its own targets near a stocked belt in real game ticks,
-  -- with and without a filled feeder inside the peace radius of every belt tile. The case
+  -- with and without a filled feeder inside the protection radius of every belt tile. The case
   -- without a feeder proves that the scenario can see theft at all.
   local THEFT_SCENARIO_TICKS = 60 * 60
 

@@ -19,3 +19,7 @@ _Avoid_: conflict event, offence
 **Rough handling**:
 Damage the engineer does to a squirrel without killing it. Stepping near or onto a squirrel is not rough handling.
 _Avoid_: stepping penalty, harm
+
+**Protection radius**:
+The distance around a stocked feeder within which squirrels do not steal from belts.
+_Avoid_: peace radius, feeder range

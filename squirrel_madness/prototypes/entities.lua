@@ -2,7 +2,7 @@
 -- duplicating tuning numbers. Keep it that way.
 local constants = require("scripts.constants")
 
--- Shows the feeder's peace radius while the item is in the cursor and while a placed feeder is
+-- Shows the feeder's protection radius while the item is in the cursor and while a placed feeder is
 -- selected, so belt coverage can be planned before committing to a position.
 local function feeder_radius_visualisation()
   return {
@@ -11,7 +11,7 @@ local function feeder_radius_visualisation()
       width = 10,
       height = 10
     },
-    distance = constants.squirrel_feeder_peace_radius,
+    distance = constants.squirrel_feeder_protection_radius,
     offset = {0, 0},
     draw_in_cursor = true,
     draw_on_selection = true

@@ -14,7 +14,7 @@ local M = {}
 -- The same radius for every feeder tier for now. The data-stage placement
 -- visualisation reads the constant directly, because it cannot call runtime code.
 function M.protection_radius(_feeder_name)
-  return constants.squirrel_feeder_peace_radius
+  return constants.squirrel_feeder_protection_radius
 end
 
 function M.region_credit(surface, area)
