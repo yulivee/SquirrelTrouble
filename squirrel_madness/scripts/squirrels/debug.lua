@@ -11,14 +11,12 @@ local squirrel_state_for_region = state_ops.squirrel_state_for_region
 local resolve_entity_reference = target_ops.resolve_entity_reference
 local clone_position = position_ops.clone
 local get_squirrel_store = storage_ops.get_squirrel_store
-local get_entity_squirrel_index = storage_ops.get_entity_squirrel_index
 local get_belt_block_counts = storage_ops.get_belt_block_counts
 local destroy_render = render_ops.destroy_render
 
 local M = {}
 
 function M.install(deps)
-  local note_squirrel_loss = deps.note_squirrel_loss
   local remove_record = deps.remove_record
   local create_record = deps.create_record
   local ensure_squirrel_force = deps.ensure_squirrel_force
@@ -37,46 +35,12 @@ function M.install(deps)
   local find_local_target = deps.find_local_target
   local find_excursion_target = deps.find_excursion_target
   local inventory_total_count = deps.inventory_total_count
-  local state_local_target_radius = deps.state_local_target_radius
-  local state_wander_distance = deps.state_wander_distance
   local item_desirability = deps.item_desirability
   local target_key = deps.target_key
-  local is_squirrel_entity = deps.is_squirrel_entity
   local on_tick = deps.on_tick
+  local snapshot = deps.snapshot
 
   local debug = {}
-
-  function debug.snapshot(squirrel_id)
-    local record = get_squirrel_store()[squirrel_id]
-    local entity = record and resolve_entity_reference(record.entity) or nil
-    if not (record and entity and entity.valid) then
-      return nil
-    end
-
-    return {
-      squirrel_id = squirrel_id,
-      surface_index = record.surface_index,
-      region_x = record.region_x,
-      region_y = record.region_y,
-      entity_name = entity.name,
-      position = clone_position(entity.position),
-      home_position = clone_position(record.home_position),
-      mode = record.mode,
-      intent = record.intent,
-      destination = record.destination and clone_position(record.destination) or nil,
-      belt_riding = record.belt_ride ~= nil,
-      belt_pose_render = entity.name == constants.names.squirrel_sitting,
-      feared_player_index = record.feared_player_index,
-      fear_until_tick = record.fear_until_tick,
-      fear_position = record.fear_position and clone_position(record.fear_position) or nil,
-      render_sprite = record.render_id and record.render_id.valid or false,
-      render_count = record.render_count_id and record.render_count_id.valid or false,
-      carrying = record.carrying and {
-        name = record.carrying.name,
-        count = record.carrying.count
-      } or nil
-    }
-  end
 
   local function get_squirrel_record(squirrel_id)
     return get_squirrel_store()[squirrel_id]
@@ -93,18 +57,6 @@ function M.install(deps)
       count = target.count,
       position = clone_position(target.position)
     }
-  end
-
-  function debug.debug_kill_squirrel(squirrel_id)
-    local record = get_squirrel_record(squirrel_id)
-    local entity = record and resolve_entity_reference(record.entity) or nil
-    if not (entity and entity.valid) then
-      return false
-    end
-
-    note_squirrel_loss(record, entity, game.tick)
-    remove_record(squirrel_id)
-    return entity.die(game.forces.player)
   end
 
   function debug.debug_clear_surface(surface_index)
@@ -227,7 +179,7 @@ function M.install(deps)
     entity = start_belt_block(record, entity, belt, current_tick) or resolve_entity_reference(record.entity) or entity
     advance_belt_ride(record, entity, current_tick)
 
-    return debug.snapshot(squirrel_id)
+    return snapshot(squirrel_id)
   end
 
   function debug.debug_force_single_belt_grab(surface_index, squirrel_id, position, tick)
@@ -258,7 +210,7 @@ function M.install(deps)
     advance_belt_ride(record, entity, current_tick)
     perform_belt_theft(record, entity, current_tick)
 
-    return debug.snapshot(squirrel_id)
+    return snapshot(squirrel_id)
   end
 
   function debug.debug_force_chest_scavenge(surface_index, squirrel_id, position, tick)
@@ -422,39 +374,6 @@ function M.install(deps)
     local coord = regions.position_to_region_coord(position)
     local state = squirrel_state_for_region(surface_index, coord.x, coord.y, tick or game.tick, true)
     return state
-  end
-
-  function debug.selection_overlay_state(entity, tick)
-    if not is_squirrel_entity(entity) then
-      return nil
-    end
-
-    local squirrel_id = entity.unit_number and get_entity_squirrel_index()[entity.unit_number] or nil
-    local record = squirrel_id and get_squirrel_store()[squirrel_id] or nil
-    if not record then
-      return nil
-    end
-
-    local state, report = squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick or game.tick)
-    local local_radius = state_local_target_radius(state)
-    if not local_radius then
-      return nil
-    end
-
-    local belt_interest_radius = state_wander_distance(state, report) + local_radius
-
-    return {
-      squirrel_id = squirrel_id,
-      state = state,
-      radius = local_radius,
-      local_radius = local_radius,
-      belt_interest_radius = belt_interest_radius,
-      region_x = record.region_x,
-      region_y = record.region_y,
-      mode = record.mode,
-      habitat_pressure = report and report.habitat_pressure or nil,
-      home_position = clone_position(record.home_position)
-    }
   end
 
   function debug.debug_item_desirability(item_name)

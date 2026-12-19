@@ -10,6 +10,7 @@ local carrying_module = require("scripts.squirrels.carrying")
 local stash_module = require("scripts.squirrels.stash")
 local belt_module = require("scripts.squirrels.belt")
 local debug_module = require("scripts.squirrels.debug")
+local view_module = require("scripts.squirrels.view")
 local population_module = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
@@ -1022,22 +1023,6 @@ function squirrels.normalize_entity_variants()
   end
 end
 
-local function note_squirrel_loss(record, entity, tick)
-  if record and record.carrying then
-    entity.surface.spill_item_stack({
-      position = entity.position,
-      stack = record.carrying,
-      enable_looted = true,
-      force = nil,
-      allow_belts = false
-    })
-  end
-
-  local coord = regions.position_to_region_coord(entity.position)
-  get_region_activity(entity.surface.index, coord.x, coord.y).grief_until_tick =
-    (tick or game.tick) + constants.squirrel_grief_duration
-end
-
 function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   local record = get_squirrel_store()[squirrel_id]
   local entity = record and resolve_entity_reference(record.entity) or nil
@@ -1135,11 +1120,19 @@ function squirrels.entity_for_squirrel_id(squirrel_id)
   return entity
 end
 
+local view_ops = view_module.install({
+  is_squirrel_entity = is_squirrel_entity,
+  state_local_target_radius = state_local_target_radius,
+  state_wander_distance = state_wander_distance
+})
+
+squirrels.snapshot = view_ops.snapshot
+squirrels.selection_overlay_state = view_ops.selection_overlay_state
+
 local debug_ops = debug_module.install({
   create_record = create_record,
   ensure_squirrel_force = ensure_squirrel_force,
   spawn_position_near_anchor = spawn_position_near_anchor,
-  note_squirrel_loss = note_squirrel_loss,
   remove_record = remove_record,
   theft_is_available = theft_is_available,
   choose_belt_item = choose_belt_item,
@@ -1155,17 +1148,13 @@ local debug_ops = debug_module.install({
   find_local_target = find_local_target,
   find_excursion_target = find_excursion_target,
   inventory_total_count = inventory_total_count,
-  state_local_target_radius = state_local_target_radius,
-  state_wander_distance = state_wander_distance,
   item_desirability = item_desirability,
   target_key = target_key,
-  is_squirrel_entity = is_squirrel_entity,
-  on_tick = squirrels.on_tick
+  on_tick = squirrels.on_tick,
+  snapshot = view_ops.snapshot
 })
 
-squirrels.snapshot = debug_ops.snapshot
 squirrels.debug_spawn_squirrel = debug_ops.debug_spawn_squirrel
-squirrels.debug_kill_squirrel = debug_ops.debug_kill_squirrel
 squirrels.debug_clear_surface = debug_ops.debug_clear_surface
 squirrels.debug_force_belt_theft = debug_ops.debug_force_belt_theft
 squirrels.debug_force_belt_sit = debug_ops.debug_force_belt_sit
@@ -1175,7 +1164,6 @@ squirrels.debug_advance_runtime = debug_ops.debug_advance_runtime
 squirrels.debug_target_for_squirrel = debug_ops.debug_target_for_squirrel
 squirrels.debug_report = debug_ops.debug_report
 squirrels.debug_state_for_position = debug_ops.debug_state_for_position
-squirrels.selection_overlay_state = debug_ops.selection_overlay_state
 squirrels.debug_item_desirability = debug_ops.debug_item_desirability
 squirrels.debug_belt_block_count = debug_ops.debug_belt_block_count
 
