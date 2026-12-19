@@ -23,7 +23,7 @@
 
 ## Low value / nice-to-have
 
-### 5. Remove `module.storage()` and `module.storage_feedback()` once debug layer exists
-- **Where:** `scripts/retaliation/module.lua:498-504`
-- **Action:** Once a `debug/` module is implemented with proper reporting functions, audit whether `runtime.lua`'s `debug_get_retaliation_feedback` (line 1011) still needs raw storage access. If it can use a reporting function instead, delete both accessors.
+### 5. Remove `module.storage_feedback()` once the debug remote has a reporting function
+- **Where:** `scripts/retaliation/module.lua:568-570`, called by `debug_get_retaliation_feedback` in `scripts/debug/module.lua:401-418`
+- **Action:** `module.storage()` is already removed. `module.storage_feedback()` stays because the debug remote reads the raw feedback entries. Give the debug remote a reporting function instead, then delete the accessor.
 - **Why:** Raw storage exports bypass encapsulation; they exist only to serve the debug interface and should not outlive that need.

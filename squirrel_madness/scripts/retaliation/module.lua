@@ -98,7 +98,9 @@ local function find_revenge_spawner(surface, position)
   return nearest
 end
 
--- Read-only view for tests and the debug remote. Callers must not write to it.
+-- For tests and the debug remote. Gets or creates the retaliation entry for
+-- surface_index and player_index, prunes incidents older than the retaliation
+-- window and returns the live entry. Callers must not write to it.
 function module.state(surface_index, player_index)
   local state = get_state(surface_index, player_index)
   prune_state(state, game.tick)
@@ -561,10 +563,6 @@ function module.notify(surface, position, force, player_index, incident)
       end
     end
   end
-end
-
-function module.storage()
-  return get_squirrel_retaliation()
 end
 
 function module.storage_feedback()
