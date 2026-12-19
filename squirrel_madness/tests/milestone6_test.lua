@@ -110,7 +110,6 @@ local function reset_runtime_storage()
   storage.squirrel_stashes = {}
   storage.next_squirrel_stash_id = 1
   storage.squirrel_region_activity = {}
-  storage.squirrel_region_targets = {}
   storage.squirrel_target_cooldowns = {}
   storage.squirrel_region_index = {}
   storage.squirrel_entity_index = {}

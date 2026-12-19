@@ -17,7 +17,6 @@ function storage_lib.ensure()
   storage.squirrel_stashes = storage.squirrel_stashes or {}
   storage.next_squirrel_stash_id = storage.next_squirrel_stash_id or 1
   storage.squirrel_region_activity = storage.squirrel_region_activity or {}
-  storage.squirrel_region_targets = storage.squirrel_region_targets or {}
   storage.squirrel_target_cooldowns = storage.squirrel_target_cooldowns or {}
   storage.squirrel_region_index = storage.squirrel_region_index or {}
   storage.squirrel_entity_index = storage.squirrel_entity_index or {}
@@ -36,6 +35,7 @@ function storage_lib.ensure()
   storage.survey_station_overlays = storage.survey_station_overlays or {}
   storage.survey_station_panels = storage.survey_station_panels or {}
   storage.squirrel_selection_overlays = storage.squirrel_selection_overlays or {}
+  storage.squirrel_selection_locks = storage.squirrel_selection_locks or {}
   storage.squirrel_selection_panels = storage.squirrel_selection_panels or {}
   storage.squirrel_active_belt_riders = storage.squirrel_active_belt_riders or {}
   storage.squirrel_belt_block_counts = storage.squirrel_belt_block_counts or {}
