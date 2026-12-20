@@ -60,7 +60,7 @@ All of these are exposed on:
 - `debug_spawn_squirrel(surface_index, x, y)`
   Spawns a squirrel near the requested position.
 - `debug_get_squirrel_snapshot(squirrel_id)`
-  Returns the squirrel's current mode, intent, position, carrying state, and whether it is belt-riding.
+  Returns the squirrel's current mode, intent, position, carrying state, and whether it is belt-riding. It returns the public `squirrels.snapshot` view ([squirrels/view.lua](../squirrel_madness/scripts/squirrels/view.lua)); gameplay code calls that function directly.
 - `debug_get_squirrel_report(surface_index?)`
   Returns a summary of squirrels and stashes on a surface.
 - `debug_get_squirrel_target(squirrel_id)`
@@ -86,7 +86,7 @@ All of these are exposed on:
 - `debug_clear_surface_squirrels(surface_index)`
   Removes all squirrels on the given surface.
 - `debug_kill_squirrel(squirrel_id)`
-  Kills a squirrel through the debug path.
+  Kills a squirrel without a player as the cause. The kill goes through the incident entry point as a kill without a player: the region notes one squirrel death, grief starts once, and no incident is recorded.
 
 ### Feeder Helpers
 
@@ -94,6 +94,13 @@ All of these are exposed on:
   Rebuilds feeder tracking and syncs visuals.
 - `debug_get_feeder_state(surface_index, x, y)`
   Returns feeder stock / visual state at a position.
+
+### Region Helpers
+
+Gameplay code reads regions only through `regions.get_region_report_at_position` and `regions.get_region_report_by_coord` (cached by default, `{fresh = true}` to recompute a region that needs it). The helper below skips the refresh queue and exists only for debugging and tests ([regions/debug.lua](../squirrel_madness/scripts/regions/debug.lua)). Tests that need the stored region record call `get_raw_region_at_position` in that file directly.
+
+- `force_recompute_at_position(surface_index, x, y)`
+  Recomputes the region at a position now, even when it is clean, and returns its report.
 
 ### Ecology Refresh Helpers
 

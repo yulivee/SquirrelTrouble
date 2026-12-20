@@ -18,21 +18,21 @@ function M.get_region_activity(surface_index, region_x, region_y)
   return activities[key]
 end
 
-function M.region_report(surface_index, region_x, region_y, tick, force_recompute)
+function M.region_report(surface_index, region_x, region_y, tick, fresh)
   local surface = game.surfaces[surface_index]
   if not surface then
     return nil
   end
 
-  if force_recompute then
-    return regions.get_region_report_by_coord(surface, region_x, region_y, tick)
+  if fresh then
+    return regions.get_region_report_by_coord(surface, region_x, region_y, {fresh = true, tick = tick})
   end
 
-  return regions.get_cached_region_report_by_coord(surface, region_x, region_y)
+  return regions.get_region_report_by_coord(surface, region_x, region_y)
 end
 
-function M.squirrel_state_for_region(surface_index, region_x, region_y, tick, force_recompute)
-  local report = M.region_report(surface_index, region_x, region_y, tick, force_recompute)
+function M.squirrel_state_for_region(surface_index, region_x, region_y, tick, fresh)
+  local report = M.region_report(surface_index, region_x, region_y, tick, fresh)
   if not report then
     return "calm", nil
   end

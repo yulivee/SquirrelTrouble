@@ -1,6 +1,7 @@
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local inventory_ops = require("scripts.feeders.inventory")
+local coverage = require("scripts.feeders.coverage")
 
 local is_feeder_name = inventory_ops.is_feeder_name
 local get_inventory = inventory_ops.get_inventory
@@ -11,6 +12,10 @@ local snapshot_contents = inventory_ops.snapshot_contents
 local restore_contents = inventory_ops.restore_contents
 
 local feeders = {}
+
+feeders.region_credit = coverage.region_credit
+feeders.find_protecting_feeder = coverage.find_protecting_feeder
+feeders.protection_radius = coverage.protection_radius
 
 local function clone_position(position)
   return {x = position.x, y = position.y}

@@ -174,7 +174,8 @@ For whoever picks this up. Not prescriptive, but these are the seams the existin
 - **Harvest call**: reuse `habitat.harvest_nut_tree(entity, tick)` verbatim. It already converts the tree
   to `nut-tree-harvested`, schedules regrowth, and marks the region dirty. Do not reimplement.
 - **Scan cost**: the throughput ceiling is biological, so the scan can be slow. Poll on a long interval
-  rather than every tick, and stagger harvesters the way `active_regions` staggers region refreshes.
+  rather than every tick, and stagger harvesters the way the regions refresh queue (`scripts/regions/queue.lua`)
+  staggers region refreshes.
 - **Tests**: `tests/harvester/module_test.lua`. Build a harvester and real nut trees on a real surface,
   advance ticks, and assert nuts appear in its output while the trees become `nut-tree-harvested`. Assert
   it never produces wood and never removes a tree. Assert an unpowered harvester does nothing.

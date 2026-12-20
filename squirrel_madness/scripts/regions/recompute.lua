@@ -1,6 +1,7 @@
 local constants = require("scripts.constants")
 local math_ops = require("scripts.regions.math")
 local store = require("scripts.regions.store")
+local feeder_coverage = require("scripts.feeders.coverage")
 
 local clamp = math_ops.clamp
 local round = math_ops.round
@@ -166,23 +167,10 @@ function M.recompute_region(surface, region_x, region_y, tick)
     })
   end
 
-  local feeders = surface.find_entities_filtered({
-    area = area,
-    name = constants.feeder_entity_names
-  })
-
-  local feeder_count = #feeders
-  local stocked_feeders = 0
-  local stocked_feeder_credit = 0
-
-  for _, feeder in ipairs(feeders) do
-    local inventory = feeder.get_inventory(defines.inventory.chest)
-    if inventory and inventory.valid and inventory.get_item_count(constants.names.nut) >= constants.stocked_feeder_threshold then
-      stocked_feeders = stocked_feeders + 1
-      stocked_feeder_credit = stocked_feeder_credit
-        + (constants.stocked_feeder_bonus_by_name[feeder.name] or constants.stocked_feeder_bonus_per_feeder)
-    end
-  end
+  local feeder_credit = feeder_coverage.region_credit(surface, area)
+  local feeder_count = feeder_credit.feeder_count
+  local stocked_feeders = feeder_credit.stocked_feeders
+  local stocked_feeder_credit = feeder_credit.stocked_feeder_credit
 
   local empty_feeders = math.max(feeder_count - stocked_feeders, 0)
   local rolling_pollution = append_pollution_sample(region, sample_region_pollution(surface, area))

@@ -1,10 +1,9 @@
-local active_regions = require("scripts.active_regions")
 local constants = require("scripts.constants")
-local feedback = require("scripts.feedback.module")
 local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
+local regions_debug = require("scripts.regions.debug")
 local relocation = require("scripts.relocation")
 local retaliation = require("scripts.retaliation.module")
 local selection = require("scripts.selection.module")
@@ -26,7 +25,7 @@ function module.install(deps)
         return nil
       end
 
-      return regions.get_region_report_at_position(surface, {x = x, y = y}, game.tick)
+      return regions.get_region_report_at_position(surface, {x = x, y = y}, {fresh = true})
     end,
     debug_resolve_survey = function(surface_index, x, y, selected_x, selected_y)
       storage_lib.ensure()
@@ -210,7 +209,7 @@ function module.install(deps)
         return nil
       end
 
-      return regions.serialize(regions.force_recompute_at_position(surface, {x = x, y = y}, game.tick))
+      return regions_debug.force_recompute_at_position(surface, {x = x, y = y}, game.tick)
     end,
     get_region_by_coord = function(surface_index, region_x, region_y)
       storage_lib.ensure()
@@ -219,15 +218,15 @@ function module.install(deps)
         return nil
       end
 
-      return regions.get_region_report_by_coord(surface, region_x, region_y, game.tick)
+      return regions.get_region_report_by_coord(surface, region_x, region_y, {fresh = true})
     end,
     debug_enqueue_active_regions = function(force)
       storage_lib.ensure()
-      return active_regions.refresh(force ~= false)
+      return regions.refresh_active_regions(force ~= false)
     end,
     debug_process_region_refresh_queue = function(limit)
       storage_lib.ensure()
-      return active_regions.process_queue(limit, game.tick)
+      return regions.process_queue(limit, game.tick)
     end,
     seed_nut_trees_in_area = function(surface_index, left, top, right, bottom, desired_count)
       storage_lib.ensure()
@@ -291,43 +290,25 @@ function module.install(deps)
         return nil
       end
 
-      local player = player_index and game.get_player(player_index) or game.players[1]
-      local surface = game.surfaces[snapshot.surface_index]
-      if not (player and surface) then
-        return nil
-      end
-
-      local destination = relocation.find_destination(surface, snapshot.position, game.tick)
-      if not destination then
-        return nil
-      end
-
-      local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, game.tick)
-      if not result then
-        return nil
-      end
-
-      regions.note_successful_relocation(surface.index, snapshot.position, 1, game.tick)
-      active_regions.enqueue_at_position(surface, snapshot.position, game.tick)
-      active_regions.enqueue_at_position(surface, result.position, game.tick)
-
-      local incident = incidents.record(surface, snapshot.position, player.force, player.index, "relocation", game.tick, {
-        destination_region_x = destination.region_x,
-        destination_region_y = destination.region_y,
-        destination_position = result.position,
-        destination_forest_health = destination.forest_health,
-        destination_squirrel_trust = destination.squirrel_trust,
-        destination_habitat_pressure = destination.habitat_pressure,
-        destination_tree_mass = destination.tree_mass,
-        destination_score = destination.score
+      local player = player_index and game.get_player(player_index)
+      return incidents.report("relocation", game.surfaces[snapshot.surface_index], snapshot.position, player, game.tick, {
+        squirrel_id = squirrel_id
       })
-
-      retaliation.notify_relocation(player, squirrel_id, incident)
-      return incident
     end,
     debug_kill_squirrel = function(squirrel_id)
       storage_lib.ensure()
-      return squirrels.debug_kill_squirrel(squirrel_id)
+      local entity = squirrels.entity_for_squirrel_id(squirrel_id)
+      if not entity then
+        return false
+      end
+
+      -- The kill has no player as the cause, so the runtime dispatch does not
+      -- report it. Report it here as a kill without a player, before the
+      -- entity dies, in the same order as the runtime dispatch: the region
+      -- notes one death and no incident is recorded. The death then starts
+      -- grief through the removal handler.
+      incidents.report("death", entity.surface, entity.position, nil, game.tick)
+      return entity.die(game.forces.player)
     end,
     debug_clear_surface_squirrels = function(surface_index)
       storage_lib.ensure()
@@ -403,7 +384,9 @@ function module.install(deps)
         return nil
       end
 
-      local incident = feedback.handle_rough_handling(squirrel, player, tick or game.tick)
+      -- Stepping still reports rough handling until the planned F2 change removes
+      -- this path. GLOSSARY.md already describes the state after F2.
+      local incident = incidents.report("rough-handling", squirrel.surface, squirrel.position, player, tick or game.tick, {entity = squirrel})
       return incident and incident.incident_id or nil
     end,
     debug_get_squirrel_incidents = function(surface_index)
@@ -424,9 +407,7 @@ function module.install(deps)
     end,
     debug_get_retaliation_state = function(surface_index, player_index)
       storage_lib.ensure()
-      local state = retaliation.get_state(surface_index, player_index)
-      retaliation.prune_state(state, game.tick)
-      return state
+      return retaliation.state(surface_index, player_index)
     end,
     debug_get_retaliation_feedback = function(player_index)
       storage_lib.ensure()
@@ -445,10 +426,6 @@ function module.install(deps)
       end
 
       return entries
-    end,
-    debug_get_last_step_feedback = function()
-      storage_lib.ensure()
-      return feedback.storage_step()
     end,
     debug_refresh_player_selection = function(player_index, tick)
       storage_lib.ensure()
