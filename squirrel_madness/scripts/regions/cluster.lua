@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local living_trees = require("scripts.living_trees")
 local math_ops = require("scripts.regions.math")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
@@ -15,7 +16,6 @@ local CLUSTER_NEIGHBOR_OFFSETS = math_ops.CLUSTER_NEIGHBOR_OFFSETS
 local position_to_region_coord = store.position_to_region_coord
 local region_intersects_circle = store.region_intersects_circle
 local region_is_cluster_candidate = store.region_is_cluster_candidate
-local region_forest_mass = store.region_forest_mass
 local region_cluster_weight = store.region_cluster_weight
 
 local ensure_region_recomputed = recompute.ensure_region_recomputed
@@ -51,7 +51,7 @@ local function find_cluster_seed(surface, anchor_position, tick)
       )
 
       if region_is_cluster_candidate(candidate) then
-        local mass = region_forest_mass(candidate)
+        local mass = living_trees.forest_mass(candidate)
 
         if not best_region
           or offset.distance_squared < best_distance

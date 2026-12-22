@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local living_trees = require("scripts.living_trees")
 local math_ops = require("scripts.regions.math")
 
 local region_key = math_ops.region_key
@@ -39,16 +40,12 @@ function M.get_surface_regions(surface_index)
   return storage.regions[surface_index]
 end
 
-function M.region_forest_mass(region)
-  return math.max((region.tree_count or 0) + (region.sapling_count or 0), 0)
-end
-
 function M.region_cluster_weight(region)
-  return math.max(M.region_forest_mass(region), 1)
+  return math.max(living_trees.forest_mass(region), 1)
 end
 
 function M.region_is_cluster_candidate(region)
-  return M.region_forest_mass(region) >= constants.survey_cluster_min_tree_count
+  return living_trees.forest_mass(region) >= constants.survey_cluster_min_tree_count
 end
 
 function M.ensure_region_shape(region, surface_index, region_x, region_y)

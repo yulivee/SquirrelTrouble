@@ -209,11 +209,6 @@ constants.dead_tree_entity_names = {
   "dead-dry-hairy-tree"
 }
 
-constants.is_dead_tree_name = {}
-for _, dead_tree_name in ipairs(constants.dead_tree_entity_names) do
-  constants.is_dead_tree_name[dead_tree_name] = true
-end
-
 -- Region health credit granted per stocked feeder, by feeder tier. Steel feeders earn more than the
 -- wooden tier so the upgrade buys ecological effect rather than only nut buffer. Falls back to
 -- constants.stocked_feeder_bonus_per_feeder for any feeder not listed here.

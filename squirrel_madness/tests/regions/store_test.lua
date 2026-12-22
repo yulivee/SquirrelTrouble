@@ -45,13 +45,11 @@ describe("regions.store submodule", function()
     assert.is_falsy(store.region_intersects_circle(0, 0, {x = -100, y = -100}, 5))
   end)
 
-  it("derives forest mass and cluster weight with a minimum-weight floor", function()
+  it("derives the cluster weight from the forest mass with a minimum-weight floor", function()
     local region = {tree_count = 4, sapling_count = 3}
-    assert.equal(7, store.region_forest_mass(region))
     assert.equal(7, store.region_cluster_weight(region))
 
     local empty = {tree_count = 0, sapling_count = 0}
-    assert.equal(0, store.region_forest_mass(empty))
     -- weight floors at 1 even with no forest mass
     assert.equal(1, store.region_cluster_weight(empty))
   end)

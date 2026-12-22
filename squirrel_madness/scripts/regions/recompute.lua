@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local living_trees = require("scripts.living_trees")
 local math_ops = require("scripts.regions.math")
 local store = require("scripts.regions.store")
 local feeder_coverage = require("scripts.feeders.coverage")
@@ -125,10 +126,9 @@ function M.recompute_region(surface, region_x, region_y, tick)
   local area = region_area(region_x, region_y)
   local current_tick = tick or game.tick
 
-  local tree_count = surface.count_entities_filtered({
-    area = area,
-    type = "tree"
-  })
+  -- Living trees only: if dead trunks counted as canopy, clearing dead wood would lower the measured
+  -- canopy even though it costs no standing.
+  local tree_count = living_trees.count(surface, area)
   local sapling_count = 0
 
   if prototypes.entity[constants.names.nut_sapling] then
@@ -137,16 +137,6 @@ function M.recompute_region(surface, region_x, region_y, tick)
       name = constants.names.nut_sapling
     })
   end
-
-  -- Dead trunks are prototype type "tree" but they are not canopy. Excluding them here is the other
-  -- half of not penalising their removal: if they counted as cover, clearing dead wood would still
-  -- lower measured canopy even though it costs no standing.
-  local dead_tree_count = surface.count_entities_filtered({
-    area = area,
-    name = constants.dead_tree_entity_names
-  })
-
-  tree_count = math.max(tree_count - sapling_count - dead_tree_count, 0)
 
   local nut_tree_count = 0
   if prototypes.entity[constants.names.nut_tree] then
