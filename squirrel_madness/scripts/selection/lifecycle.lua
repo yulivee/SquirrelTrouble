@@ -11,6 +11,7 @@
 --       shapes  list of {method = "draw_circle", params = {...}}
 --       panel   {caption, width, labels}
 --       state   values that tests and debug tools read
+--       and any other values that the kind needs again as `previous`
 --     `previous` is the last result (without shapes) while the same entity
 --     stays selected, and nil for a new selection.
 

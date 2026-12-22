@@ -18,7 +18,16 @@ local function localized_squirrel_state(state)
   return {"gui.squirrel-madness-squirrel-state-" .. (state or "unknown")}
 end
 
-local function describe_panel(player, squirrel, view_state, tick)
+local function find_relocation(player, squirrel, tick)
+  if not technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation) then
+    return nil
+  end
+
+  local destination, candidates = relocation.find_destination(squirrel.surface, squirrel.position, tick or game.tick)
+  return {destination = destination, candidate_count = #candidates}
+end
+
+local function describe_panel(squirrel, view_state, found, tick)
   local report = regions.get_region_report_by_coord(
     squirrel.surface,
     view_state.region_x,
@@ -34,14 +43,9 @@ local function describe_panel(player, squirrel, view_state, tick)
       {"message.squirrel-madness-band-" .. report.habitat_pressure_band}
     }
   }
-  local can_relocate = technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation)
-  local destination, candidates
+  local destination = found and found.destination
 
-  if can_relocate then
-    destination, candidates = relocation.find_destination(squirrel.surface, squirrel.position, tick or game.tick)
-  end
-
-  if not can_relocate then
+  if not found then
     labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-locked"}
   elseif not destination then
     labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-none"}
@@ -54,7 +58,7 @@ local function describe_panel(player, squirrel, view_state, tick)
       destination.habitat_pressure,
       destination.tree_mass
     }
-    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-candidates", #candidates}
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-candidates", found.candidate_count}
   end
 
   return {
@@ -67,15 +71,15 @@ local function describe_panel(player, squirrel, view_state, tick)
     state = view_state.state,
     habitat_pressure = report.habitat_pressure,
     habitat_pressure_band = report.habitat_pressure_band,
-    relocation_available = can_relocate and destination ~= nil or false,
-    relocation_locked = not can_relocate,
+    relocation_available = destination ~= nil,
+    relocation_locked = found == nil,
     relocation_region_x = destination and destination.region_x or nil,
     relocation_region_y = destination and destination.region_y or nil,
     relocation_forest_health = destination and destination.forest_health or nil,
     relocation_squirrel_trust = destination and destination.squirrel_trust or nil,
     relocation_habitat_pressure = destination and destination.habitat_pressure or nil,
     relocation_tree_mass = destination and destination.tree_mass or nil,
-    relocation_candidate_count = candidates and #candidates or 0
+    relocation_candidate_count = found and found.candidate_count or 0
   }
 end
 
@@ -117,17 +121,13 @@ local squirrel_selection = lifecycle.new({
       return nil
     end
 
-    -- The panel keeps the values from the moment of selection.
-    local panel, state
-    if previous then
-      panel, state = previous.panel, previous.state
-    else
-      panel, state = describe_panel(player, squirrel, view_state, tick)
-    end
+    -- The search reads up to 168 regions, so do it only for a new selection.
+    local found = previous and previous.found or find_relocation(player, squirrel, tick)
+    local panel, state = describe_panel(squirrel, view_state, found, tick)
     state.local_radius = view_state.local_radius
     state.belt_interest_radius = view_state.belt_interest_radius
 
-    return {shapes = debug_shapes(squirrel, view_state), panel = panel, state = state}
+    return {shapes = debug_shapes(squirrel, view_state), panel = panel, state = state, found = found}
   end
 })
 
