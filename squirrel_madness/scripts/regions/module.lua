@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local factors = require("scripts.regions.factors")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
 local cluster = require("scripts.regions.cluster")
@@ -15,46 +16,17 @@ regions.position_to_region_coord = position_to_region_coord
 regions.region_area = store.region_area
 
 function regions.serialize(region)
-  return {
+  local report = {
     surface_index = region.surface_index,
     region_x = region.region_x,
     region_y = region.region_y,
-    forest_health = region.forest_health,
-    squirrel_unrest = region.squirrel_unrest,
-    squirrel_trust = region.squirrel_trust,
-    habitat_pressure = region.habitat_pressure,
-    tree_count = region.tree_count,
-    sapling_count = region.sapling_count,
-    nut_tree_count = region.nut_tree_count,
-    harvested_nut_tree_count = region.harvested_nut_tree_count,
-    feeder_count = region.feeder_count,
-    stocked_feeders = region.stocked_feeders,
-    empty_feeders = region.empty_feeders,
-    recent_tree_loss = region.recent_tree_loss,
-    recent_squirrel_deaths = region.recent_squirrel_deaths,
-    recent_rough_handling = region.recent_rough_handling,
-    recent_relocations = region.recent_relocations,
     recent_tree_loss_window_ticks = constants.recent_tree_loss_window,
     recent_conflict_window_ticks = constants.squirrel_conflict_window,
-    rolling_pollution = region.pollution,
-    instant_pollution = region.instant_pollution,
     last_updated_tick = region.last_updated_tick,
-    forest_health_band = region.forest_health_band,
-    squirrel_unrest_band = region.squirrel_unrest_band,
-    squirrel_trust_band = region.squirrel_trust_band,
-    habitat_pressure_band = region.habitat_pressure_band,
-    canopy_score = region.canopy_score,
-    nut_tree_bonus = region.nut_tree_bonus,
-    stocked_feeder_bonus = region.stocked_feeder_bonus,
-    reforestation_bonus = region.reforestation_bonus,
-    relocation_bonus = region.relocation_bonus,
-    empty_feeder_penalty = region.empty_feeder_penalty,
-    recent_tree_loss_penalty = region.recent_tree_loss_penalty,
-    squirrel_death_penalty = region.squirrel_death_penalty,
-    rough_handling_penalty = region.rough_handling_penalty,
-    rolling_pollution_penalty = region.rolling_pollution_penalty,
     drivers = region.drivers
   }
+  factors.copy_to_report(region, report)
+  return report
 end
 
 function regions.note_tree_loss(surface_index, position, amount, tick)

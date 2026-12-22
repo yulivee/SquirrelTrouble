@@ -5,6 +5,8 @@
 -- bounds, and the single-region fallback when no region qualifies.
 
 local cluster = require("scripts.regions.cluster")
+local factors = require("scripts.regions.factors")
+local regions = require("scripts.regions.module")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
 
@@ -93,6 +95,34 @@ describe("regions.cluster submodule", function()
     -- bounds collapse to the single member region
     assert.equal(ANCHOR_REGION_X, report.bounds.min_region_x)
     assert.equal(ANCHOR_REGION_X, report.bounds.max_region_x)
+  end)
+
+  it("reports every factor of a region for the cluster too", function()
+    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count + 4)
+    regions.note_squirrel_death(surface().index, ANCHOR_POSITION, 1, 1000)
+
+    local cluster_report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
+    local region_report = regions.get_region_report_by_coord(surface(), ANCHOR_REGION_X, ANCHOR_REGION_Y)
+
+    assert.equal(1, cluster_report.region_count)
+    assert.is_true(region_report.squirrel_death_penalty > 0)
+    for _, factor in ipairs(factors.list) do
+      local name = factor.report_name or factor.name
+      assert.is_number(region_report[name])
+      assert.equal(region_report[name], cluster_report[name])
+    end
+  end)
+
+  it("weights the averages by the forest mass of each region", function()
+    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, 8)
+    fill_region_with_trees(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, 16)
+
+    local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
+
+    assert.equal(2, report.region_count)
+    assert.equal(24, report.tree_count)
+    -- canopy 11 with 8 trees and canopy 22 with 16 trees
+    assert.equal(18, report.canopy_score)
   end)
 
   it("flood-fills across adjacent candidate regions and sums their trees", function()

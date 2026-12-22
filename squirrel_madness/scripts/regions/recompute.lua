@@ -1,5 +1,6 @@
 local constants = require("scripts.constants")
 local math_ops = require("scripts.regions.math")
+local factors = require("scripts.regions.factors")
 local store = require("scripts.regions.store")
 local feeder_coverage = require("scripts.feeders.coverage")
 
@@ -7,9 +8,6 @@ local clamp = math_ops.clamp
 local round = math_ops.round
 local round_tenths = math_ops.round_tenths
 local average = math_ops.average
-local positive_band = math_ops.positive_band
-local unrest_band = math_ops.unrest_band
-local pressure_band = math_ops.pressure_band
 
 local get_or_create = store.get_or_create
 local region_area = store.region_area
@@ -47,28 +45,6 @@ local function append_pollution_sample(region, pollution_sample)
   return region.pollution
 end
 
-local function prune_tree_loss_events(region, tick)
-  local cutoff_tick = tick - constants.recent_tree_loss_window
-  local total = 0
-  local write_index = 1
-
-  for read_index = 1, #region.tree_loss_events do
-    local entry = region.tree_loss_events[read_index]
-    if entry.tick >= cutoff_tick then
-      region.tree_loss_events[write_index] = entry
-      write_index = write_index + 1
-      total = total + (entry.amount or 0)
-    end
-  end
-
-  for index = write_index, #region.tree_loss_events do
-    region.tree_loss_events[index] = nil
-  end
-
-  region.recent_tree_loss = round_tenths(total)
-  return region.recent_tree_loss
-end
-
 local function prune_recent_events(events, tick, window)
   local cutoff_tick = tick - window
   local total = 0
@@ -88,36 +64,6 @@ local function prune_recent_events(events, tick, window)
   end
 
   return round_tenths(total)
-end
-
-local function region_drivers(region)
-  local drivers = {}
-
-  if region.canopy_score >= 60 then
-    drivers[#drivers + 1] = "dense-canopy"
-  end
-
-  if region.stocked_feeder_bonus >= 10 then
-    drivers[#drivers + 1] = "stocked-feeders"
-  end
-
-  if region.reforestation_bonus >= 4 then
-    drivers[#drivers + 1] = "recovering-grove"
-  end
-
-  if region.empty_feeder_penalty >= 6 then
-    drivers[#drivers + 1] = "empty-feeders"
-  end
-
-  if region.recent_tree_loss_penalty >= 10 then
-    drivers[#drivers + 1] = "recent-tree-loss"
-  end
-
-  if region.rolling_pollution_penalty >= 10 then
-    drivers[#drivers + 1] = "rolling-pollution"
-  end
-
-  return drivers
 end
 
 function M.recompute_region(surface, region_x, region_y, tick)
@@ -174,7 +120,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
 
   local empty_feeders = math.max(feeder_count - stocked_feeders, 0)
   local rolling_pollution = append_pollution_sample(region, sample_region_pollution(surface, area))
-  local recent_tree_loss = prune_tree_loss_events(region, current_tick)
+  local recent_tree_loss = prune_recent_events(region.tree_loss_events, current_tick, constants.recent_tree_loss_window)
   local recent_squirrel_deaths = prune_recent_events(region.squirrel_death_events, current_tick, constants.squirrel_conflict_window)
   local recent_rough_handling = prune_recent_events(
     region.rough_handling_events,
@@ -236,6 +182,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
   region.feeder_count = feeder_count
   region.stocked_feeders = stocked_feeders
   region.empty_feeders = empty_feeders
+  region.recent_tree_loss = recent_tree_loss
   region.recent_squirrel_deaths = recent_squirrel_deaths
   region.recent_rough_handling = recent_rough_handling
   region.recent_relocations = recent_relocations
@@ -303,11 +250,8 @@ function M.recompute_region(surface, region_x, region_y, tick)
     0,
     100
   ))
-  region.forest_health_band = positive_band(region.forest_health)
-  region.squirrel_trust_band = positive_band(region.squirrel_trust)
-  region.squirrel_unrest_band = unrest_band(region.squirrel_unrest)
-  region.habitat_pressure_band = pressure_band(region.habitat_pressure)
-  region.drivers = region_drivers(region)
+  factors.set_bands(region)
+  region.drivers = factors.drivers(region)
   region.last_updated_tick = current_tick
   region.dirty = false
 
