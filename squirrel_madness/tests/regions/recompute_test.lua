@@ -218,6 +218,25 @@ describe("regions.recompute submodule", function()
     feeder.destroy()
   end)
 
+  it("names squirrel deaths, rough handling and relocations as main factors", function()
+    local drivers_by_event = {
+      squirrel_death_events = "squirrel-deaths",
+      rough_handling_events = "rough-handling",
+      relocation_events = "relocations"
+    }
+
+    for event_list, driver in pairs(drivers_by_event) do
+      storage.regions = {}
+      local quiet = recompute.recompute_region(surface(), REGION_X, REGION_Y, 8000)
+      local before = table.concat(quiet.drivers, " ")
+      assert.is_nil(string.find(before, driver, 1, true))
+
+      quiet[event_list][1] = {tick = 8000, amount = 1}
+      local after = table.concat(recompute.recompute_region(surface(), REGION_X, REGION_Y, 8001).drivers, " ")
+      assert.is_not_nil(string.find(after, driver, 1, true))
+    end
+  end)
+
   it("ties squirrel trust to standing canopy rather than only to felling events", function()
     local planted = {}
 

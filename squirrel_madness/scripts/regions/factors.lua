@@ -31,11 +31,11 @@ factors.list = {
   {name = "nut_tree_bonus", cluster = "average"},
   {name = "stocked_feeder_bonus", cluster = "average", driver = "stocked-feeders", driver_at = 10},
   {name = "reforestation_bonus", cluster = "average", driver = "recovering-grove", driver_at = 4},
-  {name = "relocation_bonus", cluster = "average"},
+  {name = "relocation_bonus", cluster = "average", driver = "relocations", driver_at = 10},
   {name = "empty_feeder_penalty", cluster = "average", driver = "empty-feeders", driver_at = 6},
   {name = "recent_tree_loss_penalty", cluster = "average", driver = "recent-tree-loss", driver_at = 10},
-  {name = "squirrel_death_penalty", cluster = "average"},
-  {name = "rough_handling_penalty", cluster = "average"},
+  {name = "squirrel_death_penalty", cluster = "average", driver = "squirrel-deaths", driver_at = 10},
+  {name = "rough_handling_penalty", cluster = "average", driver = "rough-handling", driver_at = 6},
   {name = "rolling_pollution_penalty", cluster = "average", driver = "rolling-pollution", driver_at = 10}
 }
 
