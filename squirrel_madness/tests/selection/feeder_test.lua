@@ -33,7 +33,7 @@ describe("selection feeder overlay", function()
   end)
 
   after_each(function()
-    selection.feeder.clear_overlay(player().index)
+    selection.feeder.clear(player().index)
     for _, entity in ipairs(spawned or {}) do
       if entity and entity.valid then
         entity.destroy()
@@ -54,8 +54,8 @@ describe("selection feeder overlay", function()
       count = 20
     }))
 
-    selection.feeder.render_overlay(player(), feeder)
-    local overlay = selection.feeder.overlay_state(player().index)
+    selection.feeder.show(player(), feeder, game.tick)
+    local overlay = selection.feeder.state(player().index)
 
     assert.is_table(overlay)
     assert.equal(feeders.protection_radius(feeder.name), overlay.radius)

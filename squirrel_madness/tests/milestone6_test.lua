@@ -122,9 +122,7 @@ local function reset_runtime_storage()
   storage.squirrel_retaliation = {}
   storage.squirrel_retaliation_feedback = {}
   storage.survey_station_overlays = {}
-  storage.survey_station_panels = {}
   storage.squirrel_selection_overlays = {}
-  storage.squirrel_selection_panels = {}
   storage.squirrel_selection_locks = {}
 end
 
