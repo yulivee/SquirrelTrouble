@@ -375,19 +375,6 @@ local function destroy_feedback_pin(entry, player)
     end
   end
 
-  if destroyed then
-    return true
-  end
-
-  if entry.text then
-    for _, candidate in ipairs(player.force.find_chart_tags(surface)) do
-      if candidate.valid and candidate.text == entry.text then
-        candidate.destroy()
-        destroyed = true
-      end
-    end
-  end
-
   return destroyed
 end
 

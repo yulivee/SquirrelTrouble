@@ -123,4 +123,23 @@ describe("retaliation", function()
     assert.equal("death", state.pending_wave.trigger)
     assert.equal(spawner.unit_number, state.pending_wave.source_unit_number)
   end)
+
+  it("keeps the other death-site pins when an entry expires whose pin the player removed", function()
+    spawn_forest()
+    for _, offset in ipairs({6, 14}) do
+      local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + offset, ORIGIN.y)
+      local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+      assert.is_not_nil(squirrel_entity)
+      assert.is_true(squirrel_entity.die(player().force, player().character))
+    end
+
+    local entries = storage.squirrel_retaliation_feedback
+    assert.equal(2, #entries)
+    local removed_pin, kept_pin = entries[1].tag, entries[2].tag
+    entries[2].expires_tick = entries[1].expires_tick + 1
+
+    removed_pin.destroy()
+    assert.equal(1, retaliation.process_feedback_expiry(entries[1].expires_tick))
+    assert.is_true(kept_pin.valid)
+  end)
 end)
