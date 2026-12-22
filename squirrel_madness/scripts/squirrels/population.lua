@@ -24,7 +24,6 @@ function M.install(deps)
   local chunk_area = deps.chunk_area
   local remove_record = deps.remove_record
   local deposit_or_spill = deps.deposit_or_spill
-  local clear_carrying = deps.clear_carrying
 
   local function can_spawn_at(surface, position, force, minimum_player_distance)
     return position_respects_player_buffer(surface.index, position, minimum_player_distance)
@@ -365,19 +364,7 @@ function M.install(deps)
             if record then
               local entity = resolve_entity_reference(record.entity)
               if entity and entity.valid then
-                if record.carrying then
-                  if not deposit_or_spill(record, entity) then
-                    entity.surface.spill_item_stack({
-                      position = entity.position,
-                      stack = record.carrying,
-                      enable_looted = true,
-                      force = nil,
-                      allow_belts = false
-                    })
-                    clear_carrying(record, entity)
-                  end
-                end
-
+                deposit_or_spill(record, entity)
                 entity.destroy()
               end
 

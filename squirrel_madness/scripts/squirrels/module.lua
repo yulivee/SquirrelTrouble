@@ -369,11 +369,11 @@ local carrying_ops = carrying_module.install({
   ensure_stash = ensure_stash
 })
 
-local clear_carrying = carrying_ops.clear_carrying
 local carrying_stack_size = carrying_ops.carrying_stack_size
 local carrying_count = carrying_ops.carrying_count
 local carrying_remaining_capacity = carrying_ops.carrying_remaining_capacity
-local deposit_or_spill = carrying_ops.deposit_or_spill
+local deposit = carrying_ops.deposit
+local spill = carrying_ops.spill
 local set_carrying = carrying_ops.set_carrying
 
 local function region_from_record(record)
@@ -765,8 +765,7 @@ local population_ops = population_module.install({
   ensure_squirrel_force = ensure_squirrel_force,
   chunk_area = chunk_area,
   remove_record = remove_record,
-  deposit_or_spill = deposit_or_spill,
-  clear_carrying = clear_carrying
+  deposit_or_spill = carrying_ops.deposit_or_spill
 })
 
 local spawn_position_near_anchor = population_ops.spawn_position_near_anchor
@@ -839,7 +838,7 @@ local function process_arrival(record, entity, tick)
   end
 
   if record.mode == "retreat" then
-    if deposit_or_spill(record, entity) then
+    if deposit(record, entity) then
       send_home(record, entity, tick)
     else
       enter_idle(record, entity, tick)
@@ -861,17 +860,9 @@ local function cleanup_invalid_squirrels(tick)
       -- The entity vanished without a removal event. LuaEntity.destroy() does not raise one unless the
       -- caller passes raise_destroy, so a console command, another mod, or a deleted chunk can strand a
       -- record here with cargo still on it. Stolen goods must be recoverable, never silently deleted.
-      if record.carrying then
-        local surface = game.surfaces[record.surface_index]
-        if surface and surface.valid then
-          surface.spill_item_stack({
-            position = record.home_position,
-            stack = record.carrying,
-            enable_looted = true,
-            force = nil,
-            allow_belts = false
-          })
-        end
+      local surface = game.surfaces[record.surface_index]
+      if surface and surface.valid then
+        spill(record, surface, record.home_position)
       end
 
       remove_record(squirrel_id)
@@ -957,14 +948,8 @@ function squirrels.on_squirrel_removed(entity, tick)
   local squirrel_id = entity.unit_number and get_entity_squirrel_index()[entity.unit_number] or nil
   local record = squirrel_id and get_squirrel_store()[squirrel_id] or nil
 
-  if record and record.carrying then
-    entity.surface.spill_item_stack({
-      position = entity.position,
-      stack = record.carrying,
-      enable_looted = true,
-      force = nil,
-      allow_belts = false
-    })
+  if record then
+    spill(record, entity.surface, entity.position)
   end
 
   local coord = regions.position_to_region_coord(entity.position)
@@ -1037,16 +1022,7 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
     return nil
   end
 
-  if record.carrying then
-    surface.spill_item_stack({
-      position = entity.position,
-      stack = record.carrying,
-      enable_looted = true,
-      force = nil,
-      allow_belts = false
-    })
-    clear_carrying(record, entity)
-  end
+  spill(record, surface, entity.position)
 
   clear_belt_ride(record)
   unindex_record(record)
@@ -1142,7 +1118,7 @@ local debug_ops = debug_module.install({
   perform_belt_theft = perform_belt_theft,
   process_arrival = process_arrival,
   ensure_stash = ensure_stash,
-  deposit_or_spill = deposit_or_spill,
+  deposit = deposit,
   send_home = send_home,
   perform_chest_scavenge = perform_chest_scavenge,
   find_local_target = find_local_target,
