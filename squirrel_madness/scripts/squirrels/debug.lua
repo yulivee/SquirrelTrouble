@@ -36,7 +36,6 @@ function M.install(deps)
   local find_excursion_target = deps.find_excursion_target
   local inventory_total_count = deps.inventory_total_count
   local item_desirability = deps.item_desirability
-  local target_key = deps.target_key
   local on_tick = deps.on_tick
   local snapshot = deps.snapshot
 
@@ -395,7 +394,7 @@ function M.install(deps)
       return 0
     end
 
-    return get_belt_block_counts()[target_key(belt)] or 0
+    return get_belt_block_counts()[target_ops.target_key(belt)] or 0
   end
 
   function debug.debug_spawn_squirrel(surface_index, position, tick)

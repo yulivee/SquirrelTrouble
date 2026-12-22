@@ -1,8 +1,24 @@
 local position_ops = require("scripts.squirrels.position")
 
 local clone_position = position_ops.clone
+local round_position_key = position_ops.round_key
 
 local M = {}
+
+M.BELT_TYPES = {
+  ["transport-belt"] = true,
+  ["underground-belt"] = true,
+  splitter = true
+}
+
+-- The storage key of a target entity, for target cooldowns and belt block counts.
+function M.target_key(entity)
+  if entity.unit_number then
+    return tostring(entity.unit_number)
+  end
+
+  return entity.surface.index .. ":" .. entity.name .. ":" .. round_position_key(entity.position)
+end
 
 function M.resolve_entity_reference(entity)
   if not (entity and entity.valid) then

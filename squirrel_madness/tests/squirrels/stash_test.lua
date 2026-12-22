@@ -1,10 +1,10 @@
--- Behavioral tests for scripts/squirrels/stash.lua. Installs the submodule with
--- a resolve_entity_reference stub and exercises the real stash bookkeeping
+-- Behavioral tests for scripts/squirrels/stash.lua. Exercises the
+-- real stash bookkeeping
 -- against live stash entities, inventories and storage so the ongoing
 -- decomposition of the squirrel runtime cannot silently change stash behavior.
 
 local constants = require("scripts.constants")
-local stash_module = require("scripts.squirrels.stash")
+local stash = require("scripts.squirrels.stash")
 
 local REGION_X, REGION_Y = 5, 5
 local ORIGIN = {x = 300, y = 300}
@@ -29,8 +29,6 @@ local function destroy_test_stashes()
 end
 
 describe("squirrels.stash submodule", function()
-  local stash
-
   before_each(function()
     reset_stash_storage()
     -- ensure_stash places via can_place_entity / find_non_colliding_position,
@@ -38,11 +36,6 @@ describe("squirrels.stash submodule", function()
     surface().request_to_generate_chunks(ORIGIN, 1)
     surface().force_generate_chunk_requests()
     destroy_test_stashes()
-    stash = stash_module.install({
-      resolve_entity_reference = function(reference)
-        return reference
-      end
-    })
   end)
 
   after_each(function()
