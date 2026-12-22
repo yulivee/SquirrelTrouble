@@ -32,15 +32,25 @@ local function sample_region_pollution(surface, area)
   return total / #positions
 end
 
-local function append_pollution_sample(region, pollution_sample)
+-- A region is recomputed whenever it changes, for example for every felled tree.
+-- Only one sample per update interval enters the average, so that the average
+-- covers a fixed time.
+local function note_pollution(region, pollution, tick)
   local samples = region.pollution_samples
-  samples[#samples + 1] = pollution_sample
+  region.instant_pollution = round_tenths(pollution)
 
+  if region.last_pollution_sample_tick
+    and tick - region.last_pollution_sample_tick < constants.region_update_interval
+  then
+    return region.pollution
+  end
+
+  region.last_pollution_sample_tick = tick
+  samples[#samples + 1] = pollution
   while #samples > constants.pollution_sample_limit do
     table.remove(samples, 1)
   end
 
-  region.instant_pollution = round_tenths(pollution_sample)
   region.pollution = round_tenths(average(samples))
   return region.pollution
 end
@@ -119,7 +129,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
   local stocked_feeder_credit = feeder_credit.stocked_feeder_credit
 
   local empty_feeders = math.max(feeder_count - stocked_feeders, 0)
-  local rolling_pollution = append_pollution_sample(region, sample_region_pollution(surface, area))
+  local rolling_pollution = note_pollution(region, sample_region_pollution(surface, area), current_tick)
   local recent_tree_loss = prune_recent_events(region.tree_loss_events, current_tick, constants.recent_tree_loss_window)
   local recent_squirrel_deaths = prune_recent_events(region.squirrel_death_events, current_tick, constants.squirrel_conflict_window)
   local recent_rough_handling = prune_recent_events(
