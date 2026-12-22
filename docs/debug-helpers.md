@@ -73,12 +73,8 @@ All of these are exposed on:
   Clears the squirrel overlay.
 - `debug_force_belt_sit(surface_index, squirrel_id, x, y)`
   Forces a squirrel into passive on-belt sitting/inspection at a target belt.
-- `debug_force_belt_theft(surface_index, squirrel_id, x, y)`
-  Forces a squirrel through a belt theft run for deterministic tests.
 - `debug_force_single_belt_grab(surface_index, squirrel_id, x, y)`
   Forces one belt grab so carrying/render state can be inspected.
-- `debug_force_chest_scavenge(surface_index, squirrel_id, x, y)`
-  Forces a chest theft attempt for deterministic tests.
 - `debug_get_belt_block_count(surface_index, x, y)`
   Returns how many squirrel belt-block claims are currently held on that belt entity.
 - `debug_advance_squirrel_runtime(duration)`

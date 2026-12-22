@@ -21,17 +21,10 @@ function M.install(deps)
   local create_record = deps.create_record
   local ensure_squirrel_force = deps.ensure_squirrel_force
   local spawn_position_near_anchor = deps.spawn_position_near_anchor
-  local theft_is_available = deps.theft_is_available
   local choose_belt_item = deps.choose_belt_item
-  local choose_chest_item = deps.choose_chest_item
   local start_belt_block = deps.start_belt_block
   local advance_belt_ride = deps.advance_belt_ride
   local perform_belt_theft = deps.perform_belt_theft
-  local process_arrival = deps.process_arrival
-  local ensure_stash = deps.ensure_stash
-  local deposit = deps.deposit
-  local send_home = deps.send_home
-  local perform_chest_scavenge = deps.perform_chest_scavenge
   local find_local_target = deps.find_local_target
   local find_excursion_target = deps.find_excursion_target
   local inventory_total_count = deps.inventory_total_count
@@ -77,78 +70,6 @@ function M.install(deps)
     end
 
     return destroyed
-  end
-
-  function debug.debug_force_belt_theft(surface_index, squirrel_id, position, tick)
-    local surface = game.surfaces[surface_index]
-    local record = get_squirrel_record(squirrel_id)
-    local entity = record and resolve_entity_reference(record.entity) or nil
-    if not (surface and entity and entity.valid) then
-      return nil
-    end
-
-    local belt = surface.find_entities_filtered({
-      position = position,
-      type = {"transport-belt", "underground-belt", "splitter"},
-      limit = 1
-    })[1]
-    if not (belt and belt.valid) then
-      return nil
-    end
-
-    if not record then
-      return nil
-    end
-
-    if not theft_is_available(record, tick or game.tick) then
-      return nil
-    end
-
-    record.target = choose_belt_item(belt, record.last_loot_name)
-    if not record.target then
-      return nil
-    end
-
-    local current_tick = tick or game.tick
-    entity.teleport(belt.position)
-    entity = start_belt_block(record, entity, belt, current_tick) or resolve_entity_reference(record.entity) or entity
-
-    local iterations = 0
-    while iterations < 128 and (record.mode == "blocking" or (record.mode == "approach" and record.intent == "steal")) do
-      current_tick = current_tick + constants.squirrel_belt_grab_interval
-      entity = resolve_entity_reference(record.entity) or entity
-      advance_belt_ride(record, entity, current_tick)
-
-      if record.mode == "blocking" then
-        perform_belt_theft(record, entity, current_tick)
-      else
-        process_arrival(record, entity, current_tick)
-      end
-
-      iterations = iterations + 1
-    end
-
-    if not record.carrying and record.mode ~= "retreat" then
-      return nil
-    end
-
-    local carried_count = record.carrying and record.carrying.count or 0
-    local stash = ensure_stash(record, record.carrying, record.home_position)
-    local stash_id = record.stash_id
-    if stash then
-      entity = resolve_entity_reference(record.entity) or entity
-      entity.teleport(stash.position)
-    end
-
-    entity = resolve_entity_reference(record.entity) or entity
-    deposit(record, entity)
-    send_home(record, entity, current_tick)
-
-    return {
-      item_name = record.last_loot_name,
-      count = carried_count,
-      stash_id = stash_id
-    }
   end
 
   function debug.debug_force_belt_sit(surface_index, squirrel_id, position, tick)
@@ -211,67 +132,6 @@ function M.install(deps)
     perform_belt_theft(record, entity, current_tick)
 
     return snapshot(squirrel_id)
-  end
-
-  function debug.debug_force_chest_scavenge(surface_index, squirrel_id, position, tick)
-    local surface = game.surfaces[surface_index]
-    local record = get_squirrel_record(squirrel_id)
-    local entity = record and resolve_entity_reference(record.entity) or nil
-    if not (surface and entity and entity.valid) then
-      return nil
-    end
-
-    local chest = surface.find_entities_filtered({
-      position = position,
-      type = {"container", "logistic-container"},
-      limit = 1
-    })[1]
-    if not (chest and chest.valid) then
-      return nil
-    end
-
-    if constants.feeder_variant_by_name[chest.name] then
-      return nil
-    end
-
-    if not record then
-      return nil
-    end
-
-    if not theft_is_available(record, tick or game.tick) then
-      return nil
-    end
-
-    local report = region_report(record.surface_index, record.region_x, record.region_y, tick or game.tick, true)
-    if not report or report.habitat_pressure < constants.squirrel_chest_pressure_threshold then
-      return nil
-    end
-
-    record.target = choose_chest_item(chest, record.last_loot_name, report)
-    if not record.target then
-      return nil
-    end
-
-    local removed = perform_chest_scavenge(record, entity, tick or game.tick)
-    if not removed then
-      return nil
-    end
-    local carried_count = record.carrying and record.carrying.count or 0
-
-    local stash = ensure_stash(record, record.carrying, record.home_position)
-    local stash_id = record.stash_id
-    if stash then
-      entity.teleport(stash.position)
-    end
-
-    deposit(record, entity)
-    send_home(record, entity, tick or game.tick)
-
-    return {
-      item_name = record.last_loot_name,
-      stash_id = stash_id,
-      count = carried_count
-    }
   end
 
   function debug.debug_advance_runtime(duration, start_tick)

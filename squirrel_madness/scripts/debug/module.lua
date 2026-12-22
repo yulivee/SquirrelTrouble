@@ -348,10 +348,6 @@ function module.install(deps)
       storage_lib.ensure()
       return squirrels.debug_item_desirability(item_name)
     end,
-    debug_force_belt_theft = function(surface_index, squirrel_id, x, y)
-      storage_lib.ensure()
-      return squirrels.debug_force_belt_theft(surface_index, squirrel_id, {x = x, y = y}, game.tick)
-    end,
     debug_force_belt_sit = function(surface_index, squirrel_id, x, y)
       storage_lib.ensure()
       return squirrels.debug_force_belt_sit(surface_index, squirrel_id, {x = x, y = y}, game.tick)
@@ -359,10 +355,6 @@ function module.install(deps)
     debug_force_single_belt_grab = function(surface_index, squirrel_id, x, y)
       storage_lib.ensure()
       return squirrels.debug_force_single_belt_grab(surface_index, squirrel_id, {x = x, y = y}, game.tick)
-    end,
-    debug_force_chest_scavenge = function(surface_index, squirrel_id, x, y)
-      storage_lib.ensure()
-      return squirrels.debug_force_chest_scavenge(surface_index, squirrel_id, {x = x, y = y}, game.tick)
     end,
     debug_advance_squirrel_runtime = function(duration)
       storage_lib.ensure()
