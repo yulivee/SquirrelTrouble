@@ -97,6 +97,57 @@ describe("squirrels.population submodule", function()
     assert.is_not_nil(position)
   end)
 
+  local function clear_trees(area)
+    for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
+      tree.destroy()
+    end
+  end
+
+  local function place_tree(name, position)
+    local tree = surface().create_entity({name = name, position = position})
+    assert.is_not_nil(tree)
+    spawned_trees[#spawned_trees + 1] = tree
+  end
+
+  it("places every spawn near the living tree and none near saplings or dead trunks", function()
+    local coord = regions.position_to_region_coord(AREA)
+    local area = regions.region_area(coord.x, coord.y)
+    local living = {x = area.left_top.x + 8, y = area.left_top.y + 8}
+    clear_trees(area)
+    place_tree(TREE_NAME, living)
+    place_tree(constants.names.nut_sapling, {x = area.right_bottom.x - 8, y = area.right_bottom.y - 8})
+    for column, name in ipairs(constants.dead_tree_entity_names) do
+      place_tree(name, {x = area.right_bottom.x - 8 - (column * 4), y = area.right_bottom.y - 8})
+    end
+
+    for existing_count = 0, 3 do
+      local position = population.eligible_spawn_position(surface(), coord.x, coord.y, existing_count, game.forces.player)
+      assert.is_not_nil(position)
+      local dx, dy = position.x - living.x, position.y - living.y
+      assert.is_true((dx * dx) + (dy * dy) <= 15 * 15)
+    end
+  end)
+
+  it("seeds no squirrel in a new chunk that has only saplings and dead trunks", function()
+    local chunk = {x = math.floor(AREA.x / constants.chunk_size), y = math.floor(AREA.y / constants.chunk_size)}
+    local area = {
+      left_top = {x = chunk.x * constants.chunk_size, y = chunk.y * constants.chunk_size},
+      right_bottom = {x = (chunk.x + 1) * constants.chunk_size, y = (chunk.y + 1) * constants.chunk_size}
+    }
+    clear_trees(area)
+    for column = 1, constants.squirrel_chunk_seed_min_tree_count do
+      place_tree("dry-tree", {x = area.left_top.x + (column * 4), y = area.left_top.y + 8})
+      place_tree(constants.names.nut_sapling, {x = area.left_top.x + (column * 4), y = area.left_top.y + 16})
+    end
+
+    population.seed_chunk_population(surface(), chunk, area, game.tick)
+    local seeded = surface().find_entities_filtered({area = area, name = constants.names.squirrel})
+    for _, squirrel in ipairs(seeded) do
+      cull_entities[#cull_entities + 1] = squirrel
+    end
+    assert.equal(0, #seeded)
+  end)
+
   it("counts squirrels recorded in a region index entry", function()
     local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
     entry.count = 3
