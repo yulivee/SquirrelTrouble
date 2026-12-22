@@ -592,6 +592,12 @@ local function perform_belt_theft(record, entity, tick)
     return false
   end
 
+  -- Another squirrel of the region can have stolen since this one set out.
+  if not record.carrying and not theft_is_available(record, tick) then
+    send_home(record, entity, tick)
+    return false
+  end
+
   local remaining_capacity = carrying_remaining_capacity(record, item_name)
   if remaining_capacity <= 0 then
     note_target_cooldown(belt_entity, tick)
@@ -662,6 +668,12 @@ local function perform_chest_scavenge(record, entity, tick)
 
   local inventory = chest.get_inventory(defines.inventory.chest)
   if not (inventory and inventory.valid) then
+    send_home(record, entity, tick)
+    return false
+  end
+
+  -- Another squirrel of the region can have stolen since this one set out.
+  if not theft_is_available(record, tick) then
     send_home(record, entity, tick)
     return false
   end

@@ -1210,15 +1210,8 @@ describe("milestone 4 squirrel nuisance runtime", function()
     end)
   end)
 
-  it("rate-limits repeated theft per squirrel", function()
-    local trees = spawn_forest(18, BELT_ORIGIN)
-    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
-    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 2, BELT_ORIGIN.y + 2)
-    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
-    create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y}, 6, "iron-plate", 40)
-    create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y + 4}, 6, "copper-plate", 40)
-    fell_trees(trees, 8)
-
+  -- Watches every theft in real game ticks and checks both cooldowns.
+  local function expect_rate_limited_thefts()
     local was_carrying = {}
     local last_theft = {}
     local thefts = 0
@@ -1241,10 +1234,40 @@ describe("milestone 4 squirrel nuisance runtime", function()
         if carrying and not was_carrying[squirrel_id] then
           thefts = thefts + 1
           note_theft("squirrel " .. squirrel_id, constants.squirrel_action_cooldown)
+          note_theft("region " .. squirrel.region_x .. "," .. squirrel.region_y, constants.squirrel_region_action_cooldown)
         end
         was_carrying[squirrel_id] = carrying
       end
     end)
+  end
+
+  local function spawn_pressured_pair(origin)
+    local trees = spawn_forest(18, origin)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, origin.x, origin.y)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, origin.x + 2, origin.y + 2)
+    player().teleport({x = origin.x - 12, y = origin.y}, surface())
+    fell_trees(trees, 8)
+  end
+
+  it("rate-limits belt theft per squirrel and per region", function()
+    create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y - 4}, 6, "iron-plate", 40)
+    create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y - 8}, 6, "copper-plate", 40)
+    spawn_pressured_pair(BELT_ORIGIN)
+    expect_rate_limited_thefts()
+  end)
+
+  it("rate-limits chest theft per squirrel and per region", function()
+    -- One chest per squirrel, at the same distance, so that both arrive together.
+    for _, offset in ipairs({{x = -8, y = -4}, {x = 10, y = 6}}) do
+      local chest = track_entity(surface().create_entity({
+        name = "wooden-chest",
+        position = {x = CHEST_ORIGIN.x + offset.x, y = CHEST_ORIGIN.y + offset.y},
+        force = game.forces.player
+      }))
+      chest.insert({name = "iron-gear-wheel", count = 80})
+    end
+    spawn_pressured_pair(CHEST_ORIGIN)
+    expect_rate_limited_thefts()
   end)
 
   local function start_chest_scenario(trees_to_fell, on_finished)
