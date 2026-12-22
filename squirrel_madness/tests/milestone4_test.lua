@@ -1216,6 +1216,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     local last_theft = {}
     local thefts = 0
     local too_early = {}
+    local left_on_belt = 0
 
     local function note_theft(key, cooldown)
       if last_theft[key] and game.tick - last_theft[key] < cooldown then
@@ -1227,6 +1228,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     run_real_ticks(function()
       assert.is_true(thefts >= 2)
       assert.same({}, too_early)
+      assert.equal(0, left_on_belt)
     end, function()
       for squirrel_id in pairs(storage.squirrels) do
         local squirrel = squirrels.snapshot(squirrel_id)
@@ -1237,6 +1239,10 @@ describe("milestone 4 squirrel nuisance runtime", function()
           note_theft("region " .. squirrel.region_x .. "," .. squirrel.region_y, constants.squirrel_region_action_cooldown)
         end
         was_carrying[squirrel_id] = carrying
+        -- A squirrel that gives up a theft must let go of the belt.
+        if squirrel and squirrel.mode == "roam" and squirrel.belt_riding then
+          left_on_belt = left_on_belt + 1
+        end
       end
     end)
   end
