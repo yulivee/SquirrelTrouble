@@ -35,6 +35,7 @@ Large runtime modules are organized as package directories rather than single fi
 
 ## Runtime event registration
 
+- Prefer event-driven bookkeeping and scheduled region updates over broad scans on every tick.
 - Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`. A second `script.on_event` for the same event silently replaces the first handler, even with different filters. Treat `script.on_nth_tick` with the same interval the same way.
 - Treat the registered handler as a dispatcher: validate the event payload, filter by entity name/type/input/context, and then call the relevant subsystem function.
 - Do not register the same event independently from feature modules such as `scripts/squirrels/`, `scripts/habitat/`, `scripts/feeders/`, or `scripts/regions/`.

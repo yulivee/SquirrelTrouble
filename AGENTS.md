@@ -8,7 +8,7 @@
 
 - `squirrel_madness/` is the mod root loaded by Factorio and the source of gameplay code.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
-- [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. [docs/planned.md](docs/planned.md) holds the milestones and their status.
+- [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. The epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44) holds the open milestones, one sub-issue each, and their order.
 - `planning/` is design input, not the operational source of truth.
 
 ## Working Rules
@@ -21,7 +21,7 @@
 
 ## Milestones
 
-- If the user asks to implement a milestone, first check that milestone in [docs/planned.md](docs/planned.md) for any `Open questions to settle during implementation` note. If unresolved design questions are listed, stop, surface those questions to the user, and resolve them before implementing the affected part of the milestone.
+- If the user asks to implement a milestone, first read its issue under the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44). If the issue has a blocker that is still open, or unchecked items under `Open questions`, stop, surface them to the user, and resolve them before implementing the affected part of the milestone.
 - When planning milestones, explicitly note whether a playtest is a hard stop before further milestone work and summarize what that playtest must validate.
 - Manual playtests are the last resort: cover a milestone with runtime tests, and write a playtest only for what a human must judge, such as looks, feel, and clarity. Before writing or changing a playtest, read and follow [docs/manual-playtests.md](docs/manual-playtests.md).
 

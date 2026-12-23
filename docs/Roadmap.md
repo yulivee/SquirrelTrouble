@@ -1,7 +1,7 @@
 # Squirrel Trouble Roadmap
 
 This is the vision for the mod: what the game should become and why. It also describes parts that are not
-built yet. The milestones and their status are in [planned.md](planned.md).
+built yet. The open milestones and their order are in the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44).
 
 Version: v1
 Status: Working vision
@@ -837,16 +837,25 @@ Deferred from MVP:
 
 - population growth and colony scaling
 - advanced desirability tuning
+- natural spreading of nut trees by healthy colonies
 
-Later design candidates, not fully settled:
+After v1, not fully settled:
 
-- relocation interaction and tooling
-- peace zones
-- chest reordering
+- peace zones, kept local and conservative because they are easy to overtune
+- `Nauvis Truce Victory` as the best ending, based on peace zones
+- stronger biter passivity inside peace zones
+- relocation drones
+- range upgrades for the survey station, at an extra power cost
+- cable chewing on power poles at the forest edge, only if machine infestation is not enough
+- squirrel beacons for relocation, only if tests prove that they cannot trap squirrels in loops
+- multiplayer support
+- dangers for squirrels near trains
+- chest reordering at extreme collapse
 
 ## Open Questions
 
-All open design questions are in [QUESTIONS.md](QUESTIONS.md).
+Open design questions are in the milestone issue that they block, under the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44). Settled answers that
+are not fully built yet are in [QUESTIONS.md](QUESTIONS.md).
 
 ## Tone And Presentation
 
