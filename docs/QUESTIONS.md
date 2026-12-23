@@ -1,6 +1,7 @@
 # Squirrel Trouble Open Questions
 
-Use this file to lock decisions before the implementation roadmap.
+This is the only list of open design questions. When an answer is final, move it into [SPEC.md](SPEC.md) and
+delete the question here. Checked questions are settled, but the spec does not contain their full answer yet.
 
 How to use it:
 
@@ -253,22 +254,6 @@ How to use it:
 
 ---
 
-## 11. Explicit Open Questions Already Present in the Spec
-
-- [x] Should squirrels ever enter trains, wagons, rail stations, or rail-adjacent logistics?
-  Answer: no for MVP; keep them limited to belts, chests, and forest-edge nuisance.
-  Why this matters: train interaction is flavorful but easy to let sprawl out of scope.
-
-- [x] How visible should region health be to the player overall?
-  Answer: partially visible through researched inspection, not fully exposed from the first minute.
-  Why this matters: this is still open in the spec and should be settled before roadmaping.
-
-- [x] How strong should biter peace zones be before they feel exploitable?
-  Answer: strong enough to reward coexistence locally, but not strong enough to replace all military planning.
-  Why this matters: this will be a key balancing challenge for late game.
-
----
-
 ## 12. Scope Guardrails
 
 - [x] What is explicitly out of scope for the first playable milestone?
@@ -474,7 +459,15 @@ How to use it:
 
 ---
 
-## 22. Open Design Gaps From The Roadmap
+## 22. Open Questions By Milestone
+
+### Milestone 6.6
+
+- [ ] What should the relocation interaction actually be: instant click relocation, lure-based diversion, engineer capture and release, or something else?
+  Answer:
+  Why this matters: current relocation is technically functional but failed playtest as a game mechanic. It reads like low-friction squirrel deletion rather than cumbersome wildlife control, and the final interaction needs to preserve nuisance and readability.
+
+### Milestone 7
 
 - [ ] How often should visible biter-on-squirrel predation happen when the player is nearby?
   Answer:
@@ -484,9 +477,17 @@ How to use it:
   Answer:
   Why this matters: the roadmap assumes natural predation will not destabilize the scenario, but the refill rule is not actually pinned down.
 
+- [ ] What exactly counts as a minimum viable forest for squirrel respawn after colony collapse?
+  Answer:
+  Why this matters: the respawn signal and the recovery path both depend on this definition.
+
 - [ ] What exact player-facing signal should indicate that a region has fallen below squirrel-respawn viability?
   Answer:
   Why this matters: the spec now depends on “minimum viable forest” and colony collapse, but the player needs to understand when a forest stopped being able to support squirrels.
+
+- [ ] How should the player be told that squirrel collapse is increasing nearby biter pressure?
+  Answer:
+  Why this matters: without this feedback, more biter attacks look random, and restoring the forest does not look like the answer.
 
 - [ ] How should homeless squirrels behave before they successfully join a new colony?
   Answer:
@@ -496,17 +497,21 @@ How to use it:
   Answer:
   Why this matters: relocation, restored forests, and late-game ecosystem recovery all depend on predictable rules for when squirrels adopt a new home.
 
-- [ ] What should the relocation interaction actually be: instant click relocation, lure-based diversion, engineer capture and release, or something else?
-  Answer:
-  Why this matters: current relocation is technically functional but failed playtest as a game mechanic. It reads like low-friction squirrel deletion rather than cumbersome wildlife control, and the final interaction needs to preserve nuisance and readability.
+### Milestone 8
 
 - [ ] Should MVP ship only machine infestation as the evolved sabotage layer, or must at least one additional sabotage behavior ship as well?
   Answer:
   Why this matters: Milestone 8 currently allows “additional sabotage if infestation is insufficient,” but that threshold is still a design judgment rather than a settled requirement.
 
+- [ ] Which deeper sabotage should ship first after infestation, if any?
+  Answer:
+  Why this matters: it decides what Milestone 8 builds if infestation alone is not enough.
+
 - [ ] How should `Squirrel Evolution` be shown to the player: exact number, broad warning band, or only through late-game survey messaging?
   Answer:
   Why this matters: the roadmap expects military escalation to be understandable, but the feedback surface for global evolution is not yet decided.
+
+### Milestone 9
 
 - [ ] What outcome bands should the rocket-launch ecological summary use besides full success?
   Answer:
