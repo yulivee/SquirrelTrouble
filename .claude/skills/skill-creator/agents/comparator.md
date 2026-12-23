@@ -62,8 +62,8 @@ Adapt criteria to the specific task. For example:
 For each output (A and B):
 
 1. **Score each criterion** on the rubric (1-5 scale)
-2. **Calculate dimension totals**: Content score, Structure score
-3. **Calculate overall score**: Average of dimension scores, scaled to 1-10
+2. **Calculate dimension totals** with a short script, not by hand: Content score, Structure score
+3. **Calculate overall score** in the same script: Average of dimension scores, scaled to 1-10
 
 ### Step 5: Check Assertions (if provided)
 
