@@ -1,10 +1,8 @@
----
-path: squirrel_madness/**/*.lua
----
-
 # Factorio Lua Rules — squirrel_madness
 
 These rules capture hard-won lessons from working with the Factorio 2.1 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
+
+Factorio runs Lua 5.2 with [its own additions](https://lua-api.factorio.com/latest/auxiliary/libraries.html). Syntax from Lua 5.3 and later, such as `//` and bitwise operators, does not load.
 
 ## Runtime vs Data stage
 
@@ -36,61 +34,67 @@ Large runtime modules are organized as package directories rather than single fi
 ## Runtime event registration
 
 - Prefer event-driven bookkeeping and scheduled region updates over broad scans on every tick.
-- Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`. A second `script.on_event` for the same event silently replaces the first handler, even with different filters. Treat `script.on_nth_tick` with the same interval the same way.
-- Treat the registered handler as a dispatcher: validate the event payload, filter by entity name/type/input/context, and then call the relevant subsystem function.
-- Do not register the same event independently from feature modules such as `scripts/squirrels/`, `scripts/habitat/`, `scripts/feeders/`, or `scripts/regions/`.
+- Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`. A second `script.on_event` for the same event silently replaces the first handler, even with different filters. `script.on_nth_tick` with the same interval behaves the same way.
+- Treat the registered handler as a dispatcher: validate the event payload, filter by entity name/type/input/context, and then call the relevant subsystem function. Feature modules such as `scripts/squirrels/` or `scripts/feeders/` export functions and register nothing themselves.
 - When adding a subsystem reaction to an existing event, extend the existing dispatcher. If its registration has an event filter, extend the filter too: `on_entity_damaged` only fires for the squirrel entities, so a reaction to damage on any other entity never runs until that entity is in the filter.
 
 ## Storage / global state
 
 - Use `storage.*` for all persistent runtime state. `global` was renamed to `storage` in Factorio 2.0 — never write `global`.
-- Always initialise storage keys in `on_init` and guard in `on_configuration_changed` with `storage.key = storage.key or default`.
+- Add every storage key to `ensure()` in `scripts/storage.lua` with `storage.key = storage.key or default`. `on_init`, `on_configuration_changed`, and the periodic refresh all call it. When you remove a key, set it to `nil` there, so that old saves drop it.
+- `on_configuration_changed` does not run when only Lua code changed. It needs a new mod or game version, a changed mod list, startup setting or prototype set, or a migration. To test changed code in that handler with an existing save, raise the version in `info.json`.
+- `on_load` may only read `storage`, never write it, and `game` does not exist there. Use it for one thing in this mod: to register an event handler again that was registered under a condition. A player who joins a multiplayer game runs only `control.lua` and `on_load`, so a missing registration causes a desync.
+- Store the `LuaEntity` itself, not its unit number. `game.get_entity_by_unit_number` returns `nil` unless the prototype has the `get-by-unit-number` flag, and in the base game only the character has it.
+
+## Creating and removing entities
+
+- `surface.create_entity` ignores collisions and can place an entity on top of another. Call `surface.can_place_entity` first.
+- `entity.destroy()` raises no event. Do the cleanup yourself, or pass `{raise_destroy = true}` so that this mod and other mods receive `script_raised_destroy`.
+
+## Player position
+
+- In remote view, `player.position` and `player.surface` are those of the map view. For the engineer, use `player.physical_position` and `player.physical_surface`.
+- To keep something active around players, use `scripts/util/player_places.lua`. It returns the place of the engineer and, in remote view, also the map view.
 
 ## Inventories
 
-- `LuaInventory.get_contents()` returns `ItemCountWithQuality[]` (an array of objects), **not** `{[name] = count}`. Always iterate and read `.name` and `.count` from each element.
-- `entity.get_inventory(defines.inventory.crafter_input)` — assembler input slot.
-- `entity.get_inventory(defines.inventory.crafter_output)` — assembler output slot.
-- `entity.get_inventory(defines.inventory.crafter_trash)` — assembler trash slot.
-- `entity.get_inventory(defines.inventory.lab_input)` — lab input slot.
-
-## Assembler / set_recipe behaviour
-
-- `set_recipe` **silently deletes** any input items that do not match the new recipe's ingredients. You must move them out (to trash) before calling `set_recipe`.
-- `set_recipe` **returns** in-progress items to input — but only items that exist in the new recipe. Items mid-craft that are not in the new recipe are lost unless rescued first.
-- `entity.crafting_progress > 0` means ingredients have already been consumed from input and are "inside" the craft.
-
-## Prototypes
-
-- `hidden` is a standalone boolean field on a prototype table, **not** an entity flag string. Set it as `hidden = true` at the top level of the prototype.
-- `collision_mask = {layers = {}}` — an empty `layers` table makes an entity non-collidable with everything.
-- `energy_source = {type = "void"}` — entity consumes no power and needs no electric network.
-- `entity.destructible = false` prevents the entity from taking damage, but `entity.destroy()` in script still works.
-- `data.raw["some-type"]` can be `nil` if no prototype of that type has been registered yet. Always guard with `data.raw["some-type"] and data.raw["some-type"]["name"]` before indexing.
+- `LuaInventory.get_contents()` returns `ItemWithQualityCount[]` (an array of objects), **not** `{[name] = count}`. Always iterate and read `.name` and `.count` from each element.
+- The inventories of crafting machines and labs are in [prototype-guidelines.md](prototype-guidelines.md#crafting-machines).
 
 ## Looking up the API
 
-Use these sources in this order:
+Before you call an API that the mod does not call yet, or one that the changelog lists as changed, look it up. Use these sources in this order:
 
 1. Context7, to find the API and what it does: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`. Its snippets are partly rewritten summaries, so exact types and signatures can be wrong.
 2. The local HTML docs, for exact types and signatures. They always match the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`.
 3. The local changelog, to find what changed between Factorio versions: `C:/Program Files/Factorio/data/changelog.txt`.
+4. The local base game code, for a working example of a prototype: `C:/Program Files/Factorio/data/base/prototypes/`.
+
+Without a local Factorio install, use the same sources online. Put the Factorio version you need in place of `<version>`, for example `2.1.28`:
+
+- API docs: `https://lua-api.factorio.com/<version>/`. The address with `latest` moves on with each release.
+- Changelog and base game code: `https://raw.githubusercontent.com/wube/factorio-data/<version>/changelog.txt` and `https://github.com/wube/factorio-data/tree/<version>`
+
+More references:
+
+- Names of all base game prototypes: <https://wiki.factorio.com/Data.raw>
+- Other mods, their versions, and their dependencies: <https://mods.factorio.com>
 
 ## Factorio 2.1 API changes
 
 The full list is in the `Scripting` and `Modding` sections of `data/changelog.txt` in the Factorio install. These are the ones this mod has hit:
 
 - `LuaEntity::active` is read-only. To freeze an entity, write `entity.disabled_by_script = true`; write `false` to release it.
+- `LuaEntity::neighbours` is gone, and reading it crashes. For the other end of an underground belt, read `underground_belt_neighbour`. `belt_neighbours` does not contain that end.
 - `LuaPlayer::add_pin()` returns a `LuaPin`, not a chart tag. A `LuaPin` has `index` and `destroy()`, but no `tag_number`. Chart tags from `LuaForce::add_chart_tag()` still have `tag_number`.
 
 ## Localised strings
 
-- Localised string tables (arrays starting with a translation key) have a **20-parameter limit** in Factorio. If you need more substitutions, split into nested sub-tables — each sub-table counts as one parameter to the outer table.
-- Keep chunks to ≤9 entries per sub-table to leave room for the key itself.
+- Localised string tables (arrays starting with a translation key) have a **20-parameter limit** in Factorio. The key does not count. If you need more substitutions, split into nested sub-tables: each sub-table counts as one parameter to the outer table. Tables can be nested up to 20 levels deep.
 
 ## Surface / world
 
-- `surface.spill_item_stack(pos, stack, enable_looted, force, allow_belts)` — pass `false` as the fifth argument to prevent items landing on belts.
+- `surface.spill_item_stack` takes one table: `surface.spill_item_stack({position = position, stack = stack, allow_belts = false})`. Without `allow_belts = false`, items can land on belts.
 - `surface.request_to_generate_chunks(pos, radius)` followed by `surface.force_generate_chunk_requests()` synchronously generates chunks — safe to use in `on_init`.
 - Chunk position and tile position are different coordinate spaces. A chunk at `{x, y}` covers tiles `x*32` to `(x+1)*32 - 1` on each axis.
 
@@ -105,5 +109,5 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 ## Mod compatibility
 
 - Always guard Space Age content with `if mods["space-age"] then … end` in data stage, or `if script.active_mods["space-age"] then … end` in runtime.
-- Guard optional-dependency prototype patches with `data.raw["type"] and data.raw["type"]["name"]` before modifying.
+- Guard changes to prototypes of optional dependencies as described in [prototype-guidelines.md](prototype-guidelines.md#data-stage).
 - Guard remote interface calls with `remote.interfaces["ModName"] and remote.interfaces["ModName"]["function_name"]` before calling.

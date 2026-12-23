@@ -1,4 +1,5 @@
 {
   "modPath": "./squirrel_madness",
-  "dataDirectory": "../.factorio-test"
+  "dataDirectory": "../.factorio-test",
+  "factorioArgs": ["--check-unused-prototype-data"]
 }
