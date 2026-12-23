@@ -20,6 +20,10 @@ _Avoid_: conflict event, offence
 Damage the engineer does to a squirrel without killing it. Stepping near or onto a squirrel is not rough handling.
 _Avoid_: stepping penalty, harm
 
+**Living tree**:
+A grown tree that squirrels can live in: any living vanilla tree, a nut tree, or a picked nut tree. Saplings and dead trunks are not living trees.
+_Avoid_: canopy tree, forest tree
+
 **Protection radius**:
 The distance around a stocked feeder within which squirrels do not steal from belts.
 _Avoid_: peace radius, feeder range

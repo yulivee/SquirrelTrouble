@@ -3,6 +3,7 @@ local debug = require("scripts.debug.module")
 local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
+local living_trees = require("scripts.living_trees")
 local math2d = require("math2d")
 local relocation = require("scripts.relocation")
 local regions = require("scripts.regions.module")
@@ -134,25 +135,11 @@ local function on_entity_removed(event)
 
       return
     end
-
-    regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
-    habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)
-    return
-  end
-
-  if entity.name == constants.names.nut_tree_harvested then
+  elseif entity.name == constants.names.nut_tree_harvested then
     habitat.unregister_harvested_nut_tree(entity.surface.index, entity.position)
-    regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
-    habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)
-    return
   end
 
-  if entity.type == "tree" then
-    -- Dead trunks are not habitat, so clearing them is not deforestation.
-    if constants.is_dead_tree_name[entity.name] then
-      return
-    end
-
+  if living_trees.is_living(entity) then
     regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick)
     habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick)
     return
