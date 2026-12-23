@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Lua code without the game: `check-lua.sh lint` or `check-lua.sh types`.
 #
-# Findings are warnings for now: they are printed, but the script still succeeds. It fails when a
-# check could not run, or when luacheck finds a syntax error.
+# It fails on any finding, or when a check could not run.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,18 +32,19 @@ download() {
   mv "$2.part" "$2"
 }
 
-# Reads `file:line:column: message` lines. On GitHub, each one becomes a warning on that line.
+# Reads `file:line:column: message` lines. On GitHub, each one becomes an error on that line.
 report() {
   local count=0 line
   while IFS= read -r line; do
     count=$((count + 1))
     if [[ -n "${GITHUB_ACTIONS:-}" && "$line" =~ ^([^:]+):([0-9]+):([0-9]+):\ (.*)$ ]]; then
-      echo "::warning file=${BASH_REMATCH[1]},line=${BASH_REMATCH[2]},col=${BASH_REMATCH[3]}::${BASH_REMATCH[4]//%/%25}"
+      echo "::error file=${BASH_REMATCH[1]},line=${BASH_REMATCH[2]},col=${BASH_REMATCH[3]}::${BASH_REMATCH[4]//%/%25}"
     else
       echo "$line"
     fi
   done
-  echo "$1: $count warning(s)"
+  echo "$1: $count finding(s)"
+  [[ $count -eq 0 ]]
 }
 
 lint() {
@@ -53,7 +53,7 @@ lint() {
     "$luacheck" "$LUACHECK_SHA256"
   chmod +x "$luacheck"
 
-  # Exit code 1 means warnings only; 2 and higher mean syntax errors or a failed run.
+  # Exit code 1 means findings only; 2 and higher mean syntax errors or a failed run.
   output="$("$luacheck" squirrel_madness --formatter plain --codes)" || status=$?
   if [[ $status -gt 1 ]]; then
     echo "$output" >&2
