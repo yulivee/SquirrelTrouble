@@ -469,7 +469,7 @@ Squirrels:
 
 - squirrels can steal from belts during visible nuisance bursts
 - carried item and carried count should be visible
-- squirrels should retreat with loot toward forest stashes or feeders
+- squirrels should retreat with loot toward forest stashes
 
 ### Chest Scavenging
 

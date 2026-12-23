@@ -1,7 +1,8 @@
 # Squirrel Trouble Open Questions
 
 This is the only list of open design questions. When an answer is final, move it into [Roadmap.md](Roadmap.md) and
-delete the question here. Checked questions are settled, but the roadmap does not contain their full answer yet.
+delete the question here. Checked questions are settled, but the roadmap does not contain their full answer yet, and the mod does not
+fully do what they say.
 
 How to use it:
 
@@ -12,63 +13,23 @@ How to use it:
 
 ---
 
-## 1. Simulation Model
-
-- [x] How should recent deforestation be measured?
-  Answer: count trees removed in the region over a rolling recent time window.
-  Why this matters: unrest and habitat pressure need a concrete trigger for “recent damage.”
-
-- [x] How should sustained pollution be measured for forest scoring?
-  Answer: use rolling average pollution in the region rather than one-time spikes.
-  Why this matters: forest health and squirrel behavior should reflect chronic pollution, not momentary blips.
-
-- [x] How many visible active squirrels should be allowed at once in a local area?
-  Answer: cap visible active squirrels per region or per player vicinity.
-  Why this matters: prevents performance and readability problems.
-
----
-
 ## 2. Squirrel Spawning and Population
 
 - [x] What exact conditions allow squirrels to spawn in a region?
   Answer: sufficient tree density, low recent violence, and a minimum habitat score. If all trees are lost and all squirrels are dead the player should loose the game. Purging trees and squirrels should not be encouraged.
   Why this matters: spawn logic determines whether squirrels feel natural or arbitrary.
 
-- [x] Should squirrels spawn only in pre-existing forests, or also in regrown nut groves?
-  Answer: both, but regrown nut groves should take time to become valid habitat.
-  Why this matters: this determines whether restoration fully works as a recovery path.
-
 - [x] How quickly should squirrel populations decline after habitat collapse?
   Answer: moderate decline, with unrest rising before the population fully disappears.
   Why this matters: the scenario is more interesting if destruction creates nuisance before extinction.
-
-- [x] Should squirrels visibly reproduce, or should population growth be abstracted?
-  Answer: abstract population growth, with more visible squirrels appearing over time rather than direct baby-squirrel simulation.
-  Why this matters: this is a flavor-versus-complexity choice.
 
 ---
 
 ## 3. Nut Trees, Nuts, and Forest Recovery
 
-- [x] How common should natural nut trees be in world generation?
-  Answer: uncommon but present in enough forests that the player can discover them early. Players should find the first squirrels very early.
-  Why this matters: the nut economy depends on early access.
-
-- [x] How are nuts harvested in gameplay terms?
-  Answer: by interacting with nut trees directly, similar to manual gathering. Later on in the game Nut-harvesting machines should be available via research, working similar to iron drills. Build these in a nut forest and it auto harvests. I don't want nut harvesting require the engineer physically interact with the trees forever.
-  Why this matters: affects early-game friction and implementation scope.
-
-- [x] Can nuts be automated into the logistics system from the start, or only later?
-  Answer: at the start of the game the squirrels are probably not that active, so in the beginning, nut harvesting and feeder filling will be manual. feeders can be filled by inserters after researching them, but nut production itself is limited early.
-  Why this matters: the scenario should become automatable, but not trivial immediately.
-
 - [x] Should planted nut trees require specific terrain or spacing rules?
   Answer: simple placement rules in v1, with room for refinement later. We should probably influence the world generator to create a minimum of forest area or the scenario might become unreasonably hard.
   Why this matters: complex placement can add realism but also friction.
-
-- [x] How much more pollution should nut trees absorb compared to normal trees?
-  Answer: noticeably more, but not enough to replace all other pollution management.
-  Why this matters: nut trees need to matter without becoming overpowered.
 
 - [x] Should healthy squirrel colonies also help spread nut trees automatically?
   Answer: yes, but only as a later system after core planting and growth work.
@@ -78,29 +39,13 @@ How to use it:
 
 ## 4. Feeder and Stash Systems
 
-- [x] How many nuts does a feeder hold?
-  Answer: enough to buffer short interruptions, but not so much that it is fire-and-forget forever.
-  Why this matters: feeder capacity affects automation and player burden.
-
 - [x] How quickly do squirrels consume nuts from a feeder?
   Answer: consumption rate scales with local squirrel population and unrest.
   Why this matters: this controls the cost of peace.
 
-- [x] Can the player place feeders anywhere, or only near forests?
-  Answer: anywhere, but they only work well near valid squirrel habitat or travel corridors. Placing a feeder in a factory next to belts will keep squirrels away from belts until it is empty. Feeders in forests keep squirrels in forests. Both possibilities open up different player strategies
-  Why this matters: placement rules affect readability and exploit prevention.
-
-- [x] Should forest stashes decay, despawn, or persist until emptied?
-  Answer: persist until emptied, then despawn. no player material should be destroyed by squirrel stealing.
-  Why this matters: this affects recoverability and map clutter.
-
 - [x] Can the player destroy or move a forest stash?
   Answer: a stash functions like a chest. only squirrels can put stuff into it. players can only retrieve items from stashes. if a stash is emptied, it despawns. stashes cannot be picked up and placed into inventory. Stashes cannot be destroyed while items are inside.
   Why this matters: determines whether stashes feel ecological or just like containers.
-
-- [x] Should squirrels ever use feeders to return stolen items, or only to eat nuts?
-  Answer: no, this is currently only a feeding mechanic
-  Why this matters: this separates MVP from more advanced coexistence behaviors.
 
 ---
 
@@ -110,37 +55,9 @@ How to use it:
   Answer: all types of belts and chests. they switch throught splitters like all items on a belt. When the belt ends (e.g. in a smelter) they drop of the belt on the next available ground space
   Why this matters: target scope is the biggest driver of nuisance complexity.
 
-- [x] Should squirrels touch underground belts, splitters, inserter drop points, or machines in later versions?
-  Answer: they should work on underground belts in a sense that they visibly vanish on the entry and reappear on the exist of the underground belt.
-  Why this matters: prevents feature sprawl.
-
-- [x] How long should belt blocking last per squirrel event?
-  Answer: long enough to be annoying and visible, not long enough to fully deadlock lines repeatedly. Should not be "Hop-on-Hop-off". Full deadlock should not occur.
-  Why this matters: belt blocking is one of the most visible nuisance actions.
-
-- [x] How often can a squirrel perform belt blocking?
-  Answer: rate-limited per squirrel and per region. It should steal an item from the belt when leaving and try to hide it in a stash. That way, we won't have squirrels just sitting on belts, but squirrels sitting on belts, running await with loot running for the forest.
-  Why this matters: prevents spammy frustration.
-
-- [x] How many items can a squirrel steal from a belt in one action?
-  Answer: `1` item per belt theft action. Squirrels can carry exactly one thing.
-  Why this matters: this is already implied in the spec, but should be confirmed.
-
 - [x] How large can a chest theft be?
   Answer: a small stack, scaled by habitat pressure.
   Why this matters: chest theft can become much more disruptive than belt theft.
-
-- [x] Which chest types can squirrels target in MVP?
-  Answer: all chest types excluding infinity chest
-  Why this matters: keeps the first implementation bounded.
-
-- [x] Can squirrels drop items anywhere, or only in forest-bound paths and stash-adjacent areas?
-  Answer: primarily along retreat paths and near forest edges.
-  Why this matters: affects both readability and item recovery.
-
-- [x] Should squirrels ever steal from the same target repeatedly, or should there be short target cooldowns?
-  Answer: they steal repeatedly if the same type of item they stole last time is still present. If item type is empty, they search for a new target.
-  Why this matters: repeated harassment of one tile or chest can feel unfair fast.
 
 ---
 
@@ -157,10 +74,6 @@ How to use it:
 - [x] Should accidental kills from trains or vehicles trigger full mourning retaliation?
   Answer: yes, if player-owned. It should be visible where and why it happens (e.g. a temporary marker on the map and a message "a squirrel was overrun by a train/tank") so the player gets an idea where he has to act (e.g. build walls around rails).
   Why this matters: determines whether transport infrastructure near forests has moral risk.
-
-- [x] How strong should the revenge wave be after one squirrel death?
-  Answer: painful but survivable, with scale based on game phase and nearby biter presence. also, running over one squirrel triggers less biters, then killing multiple squirrels.
-  Why this matters: “don’t kill squirrels” has to be taught firmly without making one mistake run-ending.
 
 ---
 
@@ -184,105 +97,19 @@ How to use it:
 
 ---
 
-## 8. Player Feedback and UI
-
-- [x] What is the MVP method for exposing forest state to the player?
-  Answer: `Forest Survey Station` in v1. Basic broad-state feedback is available early, and a built survey station near forests provides proper regional inspection.
-  Why this matters: the player must understand squirrel escalation.
-
-- [x] Should the player see exact numeric values, broad state bands, or both?
-  Answer: in the beginning with tooltip only broad state. Forest Survey Station gives the player exact numbers.
-  Answer: broad state bands in normal play, exact numbers only in advanced inspection.
-  Why this matters: exact numbers help optimization, but can reduce atmosphere.
-
-- [x] Should region state be visible on the map, in-world, or only through a dedicated tool?
-  Answer: in v1, primarily through the `Forest Survey Station` and related inspection/tooltip UI, with room for richer map-level metrics later.
-  Why this matters: UI complexity has major roadmap consequences.
-
-- [x] How should feeders communicate whether they are helping?
-  Answer: visual usage state plus simple text in tooltip or GUI. Squirrels could gather around feeders, visually eating nuts.
-  Why this matters: players need feedback that their mitigation is working.
-
-- [x] Should the first squirrel escalation events have tutorial-style messages?
-  Answer: yes, a few lightweight scripted hints during early scenario beats.
-  Why this matters: onboarding is critical for a scenario with unusual rules.
-
----
-
-## 9. Research and Progression
-
-- [x] Which science packs should each squirrel-related technology require?
-  Answer: start cheap and early for nut recovery and feeders, with more advanced packs for relocation and ecological stabilization.
-  Why this matters: research pacing defines when the player can respond to the nuisance.
-
-- [x] Should `Wildlife Diversion` unlock before chest stealing begins?
-  Answer: no. but it should be available quickly when it starts
-  Why this matters: the player should get a mitigation tool before the nastier escalation tiers.
-
-- [x] Is `Forest Surveying` required for the default scenario flow, or can it be optional?
-  Answer: required or very strongly recommended.
-  Why this matters: the system needs readable feedback.
-
-- [x] Is `Wildlife Relocation` part of the first shipped version, or explicitly post-MVP?
-  Answer:part of v1
-  Why this matters: relocation is valuable but more complex than feeders and planting.
-
----
-
 ## 10. Victory Conditions and Scenario Structure
-
-- [x] Is `Coexistence Victory` definitely the v1 shipped ending?
-  Answer:
-  Answer: yes.
-  Why this matters: roadmap scope changes significantly if the endgame target changes.
-
-- [x] Should the current `Coexistence Victory` thresholds stay as written for planning purposes?
-  Answer: yes as provisional targets, to be tuned after playtesting.
-  Why this matters: roadmap work needs stable provisional numbers.
-
-- [x] If peace zones are not robust enough for v1, should `Coexistence Victory` use a simpler proxy?
-  Answer: yes, if needed. Use stable sanctuary regions plus no local biter attacks for a validation period.
-  Why this matters: prevents the default ending from depending on a too-ambitious subsystem.
 
 - [x] Should the scenario continue in freeplay after victory?
   Answer: yes.
   Why this matters: affects end-state handling and post-victory UX.
 
-- [x] Do you want `Great Grove Victory` and `Nauvis Truce Victory` to be alternate selectable victory modes, optional achievements, or future design targets only?
-  Answer: future supported variants, with `Coexistence Victory` as the first shipped mode. Develop in a Way that we can shift to Nauvis Truce.
-  Why this matters: helps separate roadmap scope from long-term design.
-
----
-
-## 12. Scope Guardrails
-
-- [x] What is explicitly out of scope for the first playable milestone?
-  Answer: full passive biter behavior, train interaction, and advanced endgame variants.
-  Why this matters: roadmap quality depends on clear exclusions, not just inclusions.
-
 ---
 
 ## 13. Scenario Setup and World Generation
 
-- [x] Should this ship as a true Factorio `scenario`, a regular `mod`, or both?
-  Answer: ship as a scenario first, with room to extract reusable systems into a mod structure later if useful.
-  Why this matters: scenario packaging affects map setup, victory handling, onboarding, and development scope.
-
 - [x] Should the scenario use custom map generation settings to guarantee a forest-heavy start?
   Answer: yes. A player should meet a squirrel early after game start.
   Why this matters: the squirrel fantasy and early mechanics depend on meaningful forests near spawn.
-
-- [x] Should the starting area guarantee at least some nut trees near the player spawn?
-  Answer: yes, a small but reliable number.
-  Why this matters: players need to discover the nut loop early enough for it to matter.
-
-- [x] Should the scenario start with any squirrel-related technology, recipes, or items already unlocked?
-  Answer: no free late tools, but possibly very early access to `Arboriculture` or a scripted hint toward it.
-  Why this matters: this determines how hard the opening is and how quickly the player can recover from mistakes.
-
-- [x] Should the map include authored starting forests or sanctuary candidates, or rely purely on procedural generation?
-  Answer: mostly procedural generation with a few guaranteed ecological conditions near spawn.
-  Why this matters: affects replayability and implementation complexity.
 
 - [x] Should nut trees appear only in forests, or can they also appear in isolated patches outside dense forest?
   Answer: mostly in forests, with occasional smaller patches.
@@ -320,14 +147,6 @@ How to use it:
   Answer: If space age is installed all scenario content happens on Nauvis. I don't want to disable Space Age content. As gameplay continues, the player might leave his squirrely planted with the rocket and thats fine. It should be recommended to not play it in space age.
   Why this matters: avoids accidental scope creep and rules confusion.
 
-- [x] Are placeholder visuals acceptable for the first playable version?
-  Answer: yes.
-  Why this matters: visible squirrels, nut trees, feeders, and stashes need assets, and art scope can dominate early work if not bounded.
-
-- [x] Are custom sounds and custom localization part of MVP, or later polish?
-  Answer: later polish, except for essential text and warnings.
-  Why this matters: helps separate core gameplay work from presentation work.
-
 ---
 
 ## 16. Onboarding and Presentation
@@ -346,43 +165,11 @@ How to use it:
 
 ---
 
-## 17. Implementation-Shaping Decisions
-
-- [x] Should belt blocking be implemented as a true physical unit occupying the tile, or as a scripted temporary belt jam caused by a visible squirrel?
-  Answer: a true physical unit occupying the tile. The squirrel can sit on an empty belt, occupying the space. If there are items on the belt and a squirrel sits on it, it picks up the item beneath it and holds it. The squirrel actor should be visible. This is the fun part. Cute squirrels traveling on belts through the factory.
-  Why this matters: this is a major technical and performance decision, and it affects how reliable belt interference feels.
-
-- [x] When a squirrel steals an item, should it carry the actual item in simulation, or should the carry behavior be partly visual with the inventory move handled immediately?
-  Answer: immediate inventory move plus visible carry behavior for flavor. It should be only visible holding something when it sits, while running around thats optional. But the player must be able to visually read the stealing. ("Hey, that squirrel holds a circuit", "hey that squirrel left and now my circuit is missing")
-  Why this matters: this choice strongly affects implementation complexity and edge cases.
-
-- [x] Should squirrel pathing be fully physical and collision-based, or can squirrels “cheat” slightly to reach targets and stashes?
-  Answer: allow limited scripted cheating where needed, while keeping movement visually believable.
-  Why this matters: strict physical pathing may be expensive and brittle for a nuisance system.
-
-- [x] Should visible squirrels be individually persistent entities with identity, or mostly disposable local actors representing a regional colony?
-  Answer: disposable local actors backed by regional colony state.
-  Why this matters: persistent individuals are flavorful, but much more expensive to simulate and maintain.
-
-- [x] How much of squirrel behavior needs to be literally simulated versus only convincingly presented to the player?
-  Answer: simulate the important outcomes and present the rest convincingly.
-  Why this matters: this is the key scoping principle for a performant first version.
-
-- [x] Should forest stashes have a capacity limit?
-  Answer: yes, enough to store meaningful loot without becoming infinite squirrel warehouses. Its fine to have multiple stashes in a forest
-  Why this matters: stash capacity affects recovery, clutter, and exploitability.
-
----
-
 ## 18. Save Compatibility, Tuning, and Testing
 
 - [x] Do you want to preserve save compatibility across early development versions, or can breaking changes be acceptable until a later milestone?
   Answer: breaking changes are acceptable during early prototyping.
   Why this matters: save migration requirements can significantly slow iteration.
-
-- [x] Should the first roadmap include explicit debug commands or admin tools for spawning squirrels, adjusting trust/unrest, and forcing events?
-  Answer: yes. And we will use the factorio test mod to enable testing. more on this later
-  Why this matters: balancing this scenario without debug tooling will be much slower.
 
 - [x] Should the first roadmap include lightweight telemetry or logging for squirrel actions and ecology values?
   Answer: yes, at least in debug mode.
@@ -391,26 +178,6 @@ How to use it:
 - [x] Should there be scenario settings for tuning squirrel intensity, or should the first version be fixed-balance only?
   Answer: fixed-balance first, optional tuning later.
   Why this matters: settings increase flexibility, but also increase testing scope.
-
-- [x] Should endgame thresholds and ecology constants be centralized in tunable data tables from the beginning?
-  Answer: yes.
-  Why this matters: the roadmap will be much easier to maintain if balancing values are not scattered across logic.
-
----
-
-## 19. Roadmap and Milestone Boundaries
-
-- [x] What is the actual next delivery target: a technical prototype, a first playable milestone, or a first complete scenario version?
-  Answer: first build a technical prototype, then a first playable milestone, then the first complete scenario version with `Coexistence Victory`.
-  Why this matters: the roadmap depends on which milestone we are optimizing for first.
-
-- [x] Should the roadmap explicitly separate `prototype`, `first playable`, and `first shipped scenario` as different scope levels?
-  Answer: yes.
-  Why this matters: the spec currently mixes MVP mechanics, peace zones, and shipped-ending goals, so milestone separation will reduce ambiguity.
-
-- [x] Is the first playable milestone allowed to omit the default victory condition if the ecology systems are not yet stable enough?
-  Answer: yes.
-  Why this matters: avoids forcing endgame logic too early into the first implementation milestone.
 
 ---
 
@@ -424,14 +191,6 @@ How to use it:
   Answer: Nauvis only.
   Why this matters: keeps the scenario aligned with the spec and prevents accidental multi-surface scope creep.
 
-- [x] If the map has already generated chunks before initialization, should the scenario retroactively seed nut trees and squirrel regions there?
-  Answer: yes for the starting area, optional elsewhere.
-  Why this matters: determines initialization complexity and how reliable early gameplay setup is.
-
-- [x] Should chunk generation rules for nut trees and squirrels be deterministic from map seed, or can they be scenario-scripted after generation?
-  Answer: scenario-scripted after generation where needed, while preserving a stable feel.
-  Why this matters: affects worldgen architecture and how much control the scenario has over the opening experience.
-
 ---
 
 ## 21. Ecology Attribution and Edge Cases
@@ -444,18 +203,9 @@ How to use it:
   Answer: local first, with global summaries only for advanced endgame scoring.
   Why this matters: local-only systems are easier to reason about and implement.
 
-- [x] How many forest stashes can exist in one region at once?
-  Answer:
-  Answer: a small capped number per region.
-  Why this matters: prevents stash spam and simplifies recovery logic.
-
 - [x] Should an empty or destroyed feeder immediately change squirrel behavior, or should feeders have a grace period before squirrels react?
   Answer: short grace period.
   Why this matters: prevents overreactive oscillation and makes the system easier to automate.
-
-- [x] Should squirrels be able to target the same belt line or chest network indefinitely if habitat stays bad, or should there be escalating target diversification?
-  Answer: some diversification, while still preferring nearby high-value nuisance targets.
-  Why this matters: repeated targeting can feel unfair, but total randomness feels arbitrary.
 
 ---
 
