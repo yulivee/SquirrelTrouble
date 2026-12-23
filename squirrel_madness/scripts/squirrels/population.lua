@@ -1,6 +1,7 @@
 local constants = require("scripts.constants")
 local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
+local player_places = require("scripts.util.player_places")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
@@ -222,23 +223,21 @@ function M.install(deps)
     local seen = {}
     local coords = {}
 
-    for _, player in ipairs(game.connected_players) do
-      if player.valid and player.surface then
-        local center = regions.position_to_region_coord(player.position)
+    for _, place in ipairs(player_places.active()) do
+      local center = regions.position_to_region_coord(place.position)
 
-        for dx = -constants.squirrel_active_region_radius, constants.squirrel_active_region_radius do
-          for dy = -constants.squirrel_active_region_radius, constants.squirrel_active_region_radius do
-            local region_x = center.x + dx
-            local region_y = center.y + dy
-            local key = player.surface.index .. ":" .. region_x .. ":" .. region_y
-            if not seen[key] then
-              seen[key] = true
-              coords[#coords + 1] = {
-                surface_index = player.surface.index,
-                region_x = region_x,
-                region_y = region_y
-              }
-            end
+      for dx = -constants.squirrel_active_region_radius, constants.squirrel_active_region_radius do
+        for dy = -constants.squirrel_active_region_radius, constants.squirrel_active_region_radius do
+          local region_x = center.x + dx
+          local region_y = center.y + dy
+          local key = place.surface.index .. ":" .. region_x .. ":" .. region_y
+          if not seen[key] then
+            seen[key] = true
+            coords[#coords + 1] = {
+              surface_index = place.surface.index,
+              region_x = region_x,
+              region_y = region_y
+            }
           end
         end
       end

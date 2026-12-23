@@ -1,4 +1,5 @@
 local math2d = require("math2d")
+local player_places = require("scripts.util.player_places")
 
 local M = {}
 
@@ -13,9 +14,9 @@ end
 function M.nearest_player_distance_squared(surface_index, position)
   local nearest
 
-  for _, player in ipairs(game.connected_players) do
-    if player.valid and player.surface and player.surface.index == surface_index then
-      local distance = math2d.position.distance_squared(player.position, position)
+  for _, place in ipairs(player_places.active()) do
+    if place.surface.index == surface_index then
+      local distance = math2d.position.distance_squared(place.position, position)
       if not nearest or distance < nearest then
         nearest = distance
       end
@@ -31,11 +32,11 @@ function M.player_position_for_index(surface_index, player_index)
   end
 
   local player = game.get_player(player_index)
-  if not (player and player.valid and player.surface and player.surface.index == surface_index) then
+  if not (player and player.valid and player.physical_surface.index == surface_index) then
     return nil
   end
 
-  return M.clone(player.position)
+  return M.clone(player.physical_position)
 end
 
 function M.position_respects_player_buffer(surface_index, position, minimum_distance)

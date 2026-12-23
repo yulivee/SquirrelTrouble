@@ -50,7 +50,7 @@ function M.install(deps)
 
     record.feared_player_index = player.index
     record.fear_until_tick = tick + constants.squirrel_fear_duration
-    record.fear_position = clone_position(player.position)
+    record.fear_position = clone_position(player.physical_position)
     return record.fear_until_tick
   end
 

@@ -8,6 +8,7 @@ local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
 local population_module = require("scripts.squirrels.population")
+local position_ops = require("scripts.squirrels.position")
 
 local AREA = {x = 300, y = 300}
 local TREE_NAME = "tree-01"
@@ -191,5 +192,27 @@ describe("squirrels.population submodule", function()
 
     assert.is_nil(removed_ids[1])
     assert.is_true(entity.valid)
+  end)
+
+  it("treats the engineer and the map view as active places", function()
+    local player = game.players[1]
+    local engineer = player.character
+    local engineer_position = player.physical_position
+    player.set_controller({type = defines.controllers.remote, surface = surface(), position = AREA})
+    local coords = population.active_region_coords()
+    local near_engineer = position_ops.position_respects_player_buffer(surface().index, engineer_position, 10)
+    local near_view = position_ops.position_respects_player_buffer(surface().index, AREA, 10)
+    player.set_controller({type = defines.controllers.character, character = engineer})
+
+    local active = {}
+    for _, coord in ipairs(coords) do
+      active[coord.region_x .. ":" .. coord.region_y] = true
+    end
+    local engineer_region = regions.position_to_region_coord(engineer_position)
+    local view_region = regions.position_to_region_coord(AREA)
+    assert.is_true(active[engineer_region.x .. ":" .. engineer_region.y])
+    assert.is_true(active[view_region.x .. ":" .. view_region.y])
+    assert.is_false(near_engineer)
+    assert.is_false(near_view)
   end)
 end)

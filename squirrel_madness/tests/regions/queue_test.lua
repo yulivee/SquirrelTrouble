@@ -153,4 +153,31 @@ describe("regions refresh queue", function()
     assert.equal(0, result.processed)
     assert.equal(0, result.queued)
   end)
+
+  it("queues noted regions around the engineer and around the map view", function()
+    local engineer = player().character
+    local tick = game.tick
+    player().set_controller({type = defines.controllers.remote, surface = surface(), position = FAR_POSITION})
+    local view_position = player().position
+    regions.note_tree_loss(surface().index, POSITION, 1, tick)
+    regions.note_tree_loss(surface().index, FAR_POSITION, 1, tick)
+    local result = regions.process_queue(10, tick)
+    player().set_controller({type = defines.controllers.character, character = engineer})
+
+    assert.are.same(FAR_POSITION, view_position)
+    assert.equal(2, result.processed)
+  end)
+
+  it("refreshes the regions around the map view when only the view moves", function()
+    local engineer = player().character
+    regions.refresh_active_regions(true)
+    regions.process_queue(100, game.tick)
+    player().set_controller({type = defines.controllers.remote, surface = surface(), position = FAR_POSITION})
+    local enqueued = regions.refresh_active_regions(false)
+    local enqueued_again = regions.refresh_active_regions(false)
+    player().set_controller({type = defines.controllers.character, character = engineer})
+
+    assert.is_true(enqueued >= 1)
+    assert.equal(0, enqueued_again)
+  end)
 end)

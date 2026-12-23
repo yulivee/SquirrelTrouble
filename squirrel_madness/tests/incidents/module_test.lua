@@ -359,4 +359,26 @@ describe("incidents", function()
       end)
     end)
   end)
+
+  it("lets a hurt squirrel flee from the engineer, not from the map view", function()
+    async(120)
+    local squirrel_id, squirrel_entity = spawn_squirrel()
+    local map_player = player()
+    local engineer = map_player.character
+    local engineer_position = map_player.physical_position
+    squirrel_entity.damage(1, map_player.force, "physical", engineer)
+    map_player.set_controller({
+      type = defines.controllers.remote,
+      surface = surface(),
+      position = {x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y}
+    })
+
+    after_ticks(constants.squirrel_flee_repath_interval * 2, function()
+      local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+      map_player.set_controller({type = defines.controllers.character, character = engineer})
+
+      assert.are.same(engineer_position, snapshot.fear_position)
+      done()
+    end)
+  end)
 end)

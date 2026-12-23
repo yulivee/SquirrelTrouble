@@ -1,6 +1,7 @@
 local constants = require("scripts.constants")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
+local player_places = require("scripts.util.player_places")
 
 local position_to_region_coord = store.position_to_region_coord
 
@@ -92,18 +93,16 @@ local function enqueue(surface, region_x, region_y, tick)
   return true
 end
 
--- Returns each connected player with its surface and the region it stands in.
-local function connected_player_centers()
+-- Returns each active place of the connected players with its surface and region.
+local function active_centers()
   local centers = {}
 
-  for _, player in ipairs(game.connected_players) do
-    if player.valid and player.surface then
-      centers[#centers + 1] = {
-        player = player,
-        surface = player.surface,
-        center = position_to_region_coord(player.position)
-      }
-    end
+  for _, place in ipairs(player_places.active()) do
+    centers[#centers + 1] = {
+      key = place.key,
+      surface = place.surface,
+      center = position_to_region_coord(place.position)
+    }
   end
 
   return centers
@@ -112,7 +111,7 @@ end
 local function in_active_area(surface_index, region_x, region_y)
   local radius = constants.active_region_radius
 
-  for _, entry in ipairs(connected_player_centers()) do
+  for _, entry in ipairs(active_centers()) do
     if entry.surface.index == surface_index
       and math.abs(region_x - entry.center.x) <= radius
       and math.abs(region_y - entry.center.y) <= radius then
@@ -162,23 +161,22 @@ end
 function M.refresh(force)
   local seen = {}
   local player_centers = get_player_region_centers()
-  local connected_players = {}
+  local active_keys = {}
   local enqueued = 0
   local current_tick = game.tick
 
-  for _, entry in ipairs(connected_player_centers()) do
-    local player = entry.player
+  for _, entry in ipairs(active_centers()) do
     local surface = entry.surface
     local center = entry.center
-    local previous = player_centers[player.index]
+    local previous = player_centers[entry.key]
     local center_changed = force
       or not previous
       or previous.surface_index ~= surface.index
       or previous.x ~= center.x
       or previous.y ~= center.y
 
-    connected_players[player.index] = true
-    player_centers[player.index] = {
+    active_keys[entry.key] = true
+    player_centers[entry.key] = {
       surface_index = surface.index,
       x = center.x,
       y = center.y
@@ -200,9 +198,9 @@ function M.refresh(force)
     end
   end
 
-  for player_index in pairs(player_centers) do
-    if not connected_players[player_index] then
-      player_centers[player_index] = nil
+  for key in pairs(player_centers) do
+    if not active_keys[key] then
+      player_centers[key] = nil
     end
   end
 
