@@ -286,11 +286,31 @@ describe("regions.recompute submodule", function()
     local region = store.get_or_create(SURFACE_INDEX, REGION_X, REGION_Y)
     local limit = constants.pollution_sample_limit
 
-    for tick = 1, limit + 5 do
+    for index = 1, limit + 5 do
       region.dirty = true
-      recompute.recompute_region(surface(), REGION_X, REGION_Y, tick)
+      recompute.recompute_region(surface(), REGION_X, REGION_Y, index * constants.region_update_interval)
     end
 
     assert.equal(limit, #region.pollution_samples)
+  end)
+
+  it("keeps the pollution history when a region changes often in a short time", function()
+    surface().clear_pollution()
+    surface().pollute(ORIGIN, 3000)
+    local polluted = recompute.recompute_region(surface(), REGION_X, REGION_Y, 9000)
+    local pollution = polluted.pollution
+    assert.is_true(pollution > 0)
+
+    -- for example, the engineer fells one tree after another
+    surface().clear_pollution()
+    local region
+    for tick = 9001, 9000 + constants.region_update_interval - 1, 20 do
+      region = recompute.recompute_region(surface(), REGION_X, REGION_Y, tick)
+    end
+    assert.equal(pollution, region.pollution)
+    assert.equal(0, region.instant_pollution)
+
+    region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 9000 + constants.region_update_interval)
+    assert.is_true(region.pollution < pollution)
   end)
 end)

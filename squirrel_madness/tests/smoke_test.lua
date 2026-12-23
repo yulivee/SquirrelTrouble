@@ -187,11 +187,18 @@ describe("region ecology metrics", function()
   it("uses a rolling pollution average in exact reports", function()
     surface().clear_pollution()
 
-    local baseline = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, forest_origin.x, forest_origin.y)
+    -- A region takes one pollution sample per update interval.
+    local tick = game.tick
+    local function report_after_interval()
+      tick = tick + constants.region_update_interval
+      return regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = tick})
+    end
+
+    local baseline = report_after_interval()
     surface().pollute(forest_origin, 30)
-    local polluted = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, forest_origin.x, forest_origin.y)
+    local polluted = report_after_interval()
     surface().clear_pollution()
-    local retained = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, forest_origin.x, forest_origin.y)
+    local retained = report_after_interval()
 
     assert.equal(0, baseline.rolling_pollution)
     assert.is_true(polluted.rolling_pollution > 0)
