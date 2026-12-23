@@ -264,7 +264,7 @@ Exit criteria:
 Status:
 
 - designed, not implemented
-- design settled in [docs/nut-harvesting-automation-proposal.md](nut-harvesting-automation-proposal.md)
+- design and open questions in [#43](https://github.com/yulivee/SquirrelTrouble/issues/43)
 
 Hard stop before Milestone 7: mandatory in-game playtest.
 
