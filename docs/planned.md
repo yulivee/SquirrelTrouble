@@ -1,7 +1,7 @@
-# Squirrel Trouble Implementation Roadmap
+# Squirrel Trouble Milestones
 
-This file holds the order and the status of the work. The rules of the game and the v1 scope are in
-[SPEC.md](SPEC.md), and open design questions are in [QUESTIONS.md](QUESTIONS.md).
+This file holds the order and the status of the work. The vision, the rules of the game, and the v1 scope
+are in [Roadmap.md](Roadmap.md), and open design questions are in [QUESTIONS.md](QUESTIONS.md).
 
 ## Delivery Principles
 

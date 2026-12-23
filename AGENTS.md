@@ -8,6 +8,7 @@
 
 - `squirrel_madness/` is the mod root loaded by Factorio and the source of gameplay code.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
+- [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. [docs/planned.md](docs/planned.md) holds the milestones and their status.
 - `planning/` is design input, not the operational source of truth.
 
 ## Working Rules
@@ -20,7 +21,7 @@
 
 ## Milestones
 
-- If the user asks to implement a roadmap milestone, first check that milestone in [docs/planned.md](docs/planned.md) for any `Open questions to settle during implementation` note. If unresolved design questions are listed, stop, surface those questions to the user, and resolve them before implementing the affected part of the milestone.
+- If the user asks to implement a milestone, first check that milestone in [docs/planned.md](docs/planned.md) for any `Open questions to settle during implementation` note. If unresolved design questions are listed, stop, surface those questions to the user, and resolve them before implementing the affected part of the milestone.
 - When planning milestones, explicitly note whether a playtest is a hard stop before further milestone work and summarize what that playtest must validate.
 - Manual playtests are the last resort: cover a milestone with runtime tests, and write a playtest only for what a human must judge, such as looks, feel, and clarity. Before writing or changing a playtest, read and follow [docs/manual-playtests.md](docs/manual-playtests.md).
 
@@ -39,7 +40,7 @@
 ## Rule Files and References
 
 - Before your first file change in a session, and before any git work, read and follow [docs/git.md](docs/git.md). It requires you to commit finished work without being asked.
-- Before designing or changing gameplay, read the relevant sections of [docs/SPEC.md](docs/SPEC.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md). Checked questions are settled decisions.
+- Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md). Checked questions are settled decisions.
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
 - Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md).

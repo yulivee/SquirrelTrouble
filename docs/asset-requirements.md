@@ -9,7 +9,7 @@ Purpose:
 
 Source basis:
 - current prototypes in `squirrel_madness/prototypes/*.lua`
-- roadmap scope in `docs/planned.md`
+- milestone scope in `docs/planned.md`
 - official Factorio 2.0.76 prototype docs, especially `IconData`, `ItemPrototype`, `TechnologyPrototype`, `ContainerPrototype`, and `UnitPrototype`
 
 ## Hard Requirements

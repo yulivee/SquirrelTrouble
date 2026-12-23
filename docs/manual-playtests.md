@@ -20,7 +20,7 @@ The playtest is ready when every item passes step 3.
 
 ## Write the document
 
-- Write a playtest only for behavior that is already in the mod. Read the implementation first; the roadmap can be out of date.
+- Write a playtest only for behavior that is already in the mod. Read the implementation first; the roadmap also describes parts that are not built yet.
 - Keep one file per milestone in `manual testing/`. If no item is left for a milestone, it needs no file.
 - Write one observation per checkbox, in the words of a player: "the squirrel is easy to track", not "the render object updates".
 - Set new and changed items to `[ ]`. Only a person who played the build marks an item `[X]`.

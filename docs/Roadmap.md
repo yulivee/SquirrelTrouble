@@ -1,7 +1,10 @@
-# Squirrel Trouble Scenario Spec
+# Squirrel Trouble Roadmap
+
+This is the vision for the mod: what the game should become and why. It also describes parts that are not
+built yet. The milestones and their status are in [planned.md](planned.md).
 
 Version: v1
-Status: Working design spec
+Status: Working vision
 Target: Vanilla Factorio scenario on Nauvis, no Space Age
 
 ## Premise
@@ -857,4 +860,4 @@ Desired player emotions:
 - dread when an evolved population wakes back up after fresh habitat damage
 - satisfaction when factory and forest finally coexist
 
-This spec is the baseline document for future extension.
+This roadmap is the baseline document for future extension.

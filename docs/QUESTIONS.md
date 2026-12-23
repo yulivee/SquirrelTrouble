@@ -1,7 +1,7 @@
 # Squirrel Trouble Open Questions
 
-This is the only list of open design questions. When an answer is final, move it into [SPEC.md](SPEC.md) and
-delete the question here. Checked questions are settled, but the spec does not contain their full answer yet.
+This is the only list of open design questions. When an answer is final, move it into [Roadmap.md](Roadmap.md) and
+delete the question here. Checked questions are settled, but the roadmap does not contain their full answer yet.
 
 How to use it:
 
@@ -483,7 +483,7 @@ How to use it:
 
 - [ ] What exact player-facing signal should indicate that a region has fallen below squirrel-respawn viability?
   Answer:
-  Why this matters: the spec now depends on “minimum viable forest” and colony collapse, but the player needs to understand when a forest stopped being able to support squirrels.
+  Why this matters: the roadmap depends on “minimum viable forest” and colony collapse, but the player needs to understand when a forest stopped being able to support squirrels.
 
 - [ ] How should the player be told that squirrel collapse is increasing nearby biter pressure?
   Answer:
@@ -519,4 +519,4 @@ How to use it:
 
 - [ ] What exact score categories and weights should the rocket-launch ecological summary use?
   Answer:
-  Why this matters: the roadmap already calls this out as a non-coding TODO, but it should also exist as an explicit unanswered design question so it does not get lost.
+  Why this matters: the milestone plan already calls this out as a non-coding TODO, but it should also exist as an explicit unanswered design question so it does not get lost.
