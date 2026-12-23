@@ -45,6 +45,20 @@ fi
 
 cd "$ROOT_DIR"
 
+# Factorio ignores prototype fields that it does not know, for example misspelled
+# ones. factorio-test.json makes it list them in its log; any entry fails the run.
+check_unused_prototype_fields() {
+  local log="$ROOT_DIR/../.factorio-test/factorio-current.log"
+  if ! grep -q 'Finished checking unused prototype data' "$log"; then
+    echo "Error: no check for unused prototype fields in $log" >&2
+    return 1
+  fi
+  if grep -o 'Value ROOT.* was not used\.' "$log"; then
+    echo "Error: Factorio does not use the prototype fields above" >&2
+    return 1
+  fi
+}
+
 if [[ $is_wsl -eq 1 && -n "${FACTORIO_PATH:-}" && "${FACTORIO_PATH##*.}" == "exe" ]]; then
   # Design decision: when running from WSL against Windows factorio.exe, invoke
   # Windows node directly so all internal paths are handled with Windows semantics.
@@ -75,7 +89,10 @@ if [[ $is_wsl -eq 1 && -n "${FACTORIO_PATH:-}" && "${FACTORIO_PATH##*.}" == "exe
   win_mod_link="${win_parent_root}\\.factorio-test\\mods\\squirrel_madness"
   cmd.exe /S /C "if exist \"$win_mod_link\\NUL\" rmdir /S /Q \"$win_mod_link\"" > /dev/null 2>&1 || true
   cmd.exe /S /C "if exist \"$win_mod_link\" del /F /Q \"$win_mod_link\"" > /dev/null 2>&1 || true
-  exec cmd.exe /S /C "$cmdline"
+  cmd.exe /S /C "$cmdline"
+  check_unused_prototype_fields
+  exit
 fi
 
-exec npx factorio-test "$@" "${extra_args[@]}"
+npx factorio-test "$@" "${extra_args[@]}"
+check_unused_prototype_fields

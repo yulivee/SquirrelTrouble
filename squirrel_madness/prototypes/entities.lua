@@ -175,7 +175,6 @@ local function configure_squirrel(prototype, animation)
   prototype.factoriopedia_simulation = nil
   prototype.max_health = 30
   prototype.healing_per_tick = 0
-  prototype.show_health_bar = true
   prototype.vision_distance = 15
   prototype.movement_speed = 0.11
   prototype.distance_per_frame = 0.11
@@ -215,6 +214,18 @@ local function configure_squirrel(prototype, animation)
   return prototype
 end
 
+local survey_station_frame_count = 20
+
+-- All layers need the same number of directions, but the shadow is one image.
+local function repeated_filename(filename, count)
+  local filenames = {}
+  for index = 1, count do
+    filenames[index] = filename
+  end
+
+  return filenames
+end
+
 local function create_survey_station()
   local source = data.raw.radar and data.raw.radar["radar"]
   if not source then
@@ -241,7 +252,9 @@ local function create_survey_station()
   prototype.open_sound = nil
   prototype.close_sound = nil
   prototype.integration_patch = nil
-  prototype.rotation_speed = 0
+  -- A radar shows its pictures by rotation, not as an animation. Each
+  -- frame is one direction, so a full turn plays the animation once.
+  prototype.rotation_speed = 0.01
   prototype.pictures = {
     layers = {
       {
@@ -249,35 +262,36 @@ local function create_survey_station()
         priority = "low",
         width = 160,
         height = 290,
-        direction_count = 1,
-        frame_count = 20,
+        direction_count = survey_station_frame_count,
         line_length = 8,
         apply_projection = false,
         shift = util.by_pixel(0, -36),
-        scale = 0.5,
-        animation_speed = 0.2
+        scale = 0.5
       },
       {
         filename = "__squirrel_madness__/graphics/entities/structures/forest-survey-station/radio-station-hr-emission-1.png",
         priority = "low",
         width = 160,
         height = 290,
-        direction_count = 1,
-        frame_count = 20,
+        direction_count = survey_station_frame_count,
         line_length = 8,
         apply_projection = false,
         shift = util.by_pixel(0, -36),
         scale = 0.5,
-        animation_speed = 0.2,
         draw_as_glow = true,
         blend_mode = "additive"
       },
       {
-        filename = "__squirrel_madness__/graphics/entities/structures/forest-survey-station/radio-station-hr-shadow.png",
+        filenames = repeated_filename(
+          "__squirrel_madness__/graphics/entities/structures/forest-survey-station/radio-station-hr-shadow.png",
+          survey_station_frame_count
+        ),
+        lines_per_file = 1,
+        line_length = 1,
         priority = "low",
         width = 400,
         height = 350,
-        direction_count = 1,
+        direction_count = survey_station_frame_count,
         apply_projection = false,
         shift = util.by_pixel(1, -34),
         draw_as_shadow = true,
