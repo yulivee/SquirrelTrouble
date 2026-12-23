@@ -1,0 +1,125 @@
+-- Everything a region measures, listed once. The default value, the region
+-- report, the cluster report and the main factors in the survey all follow from
+-- these lists. How the factors change health, unrest, trust and pressure is in
+-- recompute.lua.
+
+local math_ops = require("scripts.regions.math")
+
+local factors = {}
+
+-- name         field of the region
+-- report_name  field of the reports, if it differs from name
+-- cluster      "sum" adds the regions of a cluster; "average" weights each
+--              region by its forest mass
+-- tenths       round the average to tenths instead of whole numbers
+-- driver       the survey names this driver when the value is at least driver_at
+factors.list = {
+  {name = "tree_count", cluster = "sum"},
+  {name = "sapling_count", cluster = "sum"},
+  {name = "nut_tree_count", cluster = "sum"},
+  {name = "harvested_nut_tree_count", cluster = "sum"},
+  {name = "feeder_count", cluster = "sum"},
+  {name = "stocked_feeders", cluster = "sum"},
+  {name = "empty_feeders", cluster = "sum"},
+  {name = "recent_tree_loss", cluster = "sum"},
+  {name = "recent_squirrel_deaths", cluster = "sum"},
+  {name = "recent_rough_handling", cluster = "sum"},
+  {name = "recent_relocations", cluster = "sum"},
+  {name = "pollution", report_name = "rolling_pollution", cluster = "average", tenths = true},
+  {name = "instant_pollution", cluster = "average", tenths = true},
+  {name = "canopy_score", cluster = "average", driver = "dense-canopy", driver_at = 60},
+  {name = "nut_tree_bonus", cluster = "average"},
+  {name = "stocked_feeder_bonus", cluster = "average", driver = "stocked-feeders", driver_at = 10},
+  {name = "reforestation_bonus", cluster = "average", driver = "recovering-grove", driver_at = 4},
+  {name = "relocation_bonus", cluster = "average"},
+  {name = "empty_feeder_penalty", cluster = "average", driver = "empty-feeders", driver_at = 6},
+  {name = "recent_tree_loss_penalty", cluster = "average", driver = "recent-tree-loss", driver_at = 10},
+  {name = "squirrel_death_penalty", cluster = "average"},
+  {name = "rough_handling_penalty", cluster = "average"},
+  {name = "rolling_pollution_penalty", cluster = "average", driver = "rolling-pollution", driver_at = 10}
+}
+
+-- The four results that the factors lead to. A cluster averages them, and each
+-- has a band, stored as <name>_band.
+factors.results = {
+  {name = "forest_health", band = math_ops.positive_band},
+  {name = "squirrel_unrest", band = math_ops.unrest_band},
+  {name = "squirrel_trust", band = math_ops.positive_band},
+  {name = "habitat_pressure", band = math_ops.pressure_band}
+}
+
+function factors.apply_defaults(region)
+  for _, factor in ipairs(factors.list) do
+    region[factor.name] = region[factor.name] or 0
+  end
+  for _, result in ipairs(factors.results) do
+    region[result.name] = region[result.name] or 0
+    region[result.name .. "_band"] = region[result.name .. "_band"] or result.band(0)
+  end
+end
+
+function factors.set_bands(report)
+  for _, result in ipairs(factors.results) do
+    report[result.name .. "_band"] = result.band(report[result.name])
+  end
+end
+
+function factors.copy_to_report(region, report)
+  for _, factor in ipairs(factors.list) do
+    report[factor.report_name or factor.name] = region[factor.name]
+  end
+  for _, result in ipairs(factors.results) do
+    report[result.name] = region[result.name]
+    report[result.name .. "_band"] = region[result.name .. "_band"]
+  end
+end
+
+function factors.drivers(region)
+  local drivers = {}
+  for _, factor in ipairs(factors.list) do
+    if factor.driver and region[factor.name] >= factor.driver_at then
+      drivers[#drivers + 1] = factor.driver
+    end
+  end
+  return drivers
+end
+
+-- Combines the regions of a cluster into report. weight_of(region) is at least 1.
+function factors.combine(members, weight_of, report)
+  local total_weight = 0
+  for _, region in ipairs(members) do
+    total_weight = total_weight + weight_of(region)
+  end
+
+  local function sum(name)
+    local total = 0
+    for _, region in ipairs(members) do
+      total = total + region[name]
+    end
+    return math_ops.round_tenths(total)
+  end
+
+  local function average(name, round)
+    local total = 0
+    for _, region in ipairs(members) do
+      total = total + (region[name] * weight_of(region))
+    end
+    return round(total / total_weight)
+  end
+
+  for _, factor in ipairs(factors.list) do
+    local value
+    if factor.cluster == "sum" then
+      value = sum(factor.name)
+    else
+      value = average(factor.name, factor.tenths and math_ops.round_tenths or math_ops.round)
+    end
+    report[factor.report_name or factor.name] = value
+  end
+  for _, result in ipairs(factors.results) do
+    report[result.name] = average(result.name, math_ops.round)
+  end
+  factors.set_bands(report)
+end
+
+return factors
