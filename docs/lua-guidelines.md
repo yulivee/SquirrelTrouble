@@ -35,10 +35,10 @@ Large runtime modules are organized as package directories rather than single fi
 
 ## Runtime event registration
 
-- Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`.
+- Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`. A second `script.on_event` for the same event silently replaces the first handler, even with different filters. Treat `script.on_nth_tick` with the same interval the same way.
 - Treat the registered handler as a dispatcher: validate the event payload, filter by entity name/type/input/context, and then call the relevant subsystem function.
 - Do not register the same event independently from feature modules such as `scripts/squirrels/`, `scripts/habitat/`, `scripts/feeders/`, or `scripts/regions/`.
-- When adding a subsystem reaction to an existing event, extend the existing dispatcher and update `docs/hooks.md`; do not add a second `script.on_event` for that event.
+- When adding a subsystem reaction to an existing event, extend the existing dispatcher. If its registration has an event filter, extend the filter too: `on_entity_damaged` only fires for the squirrel entities, so a reaction to damage on any other entity never runs until that entity is in the filter.
 
 ## Storage / global state
 

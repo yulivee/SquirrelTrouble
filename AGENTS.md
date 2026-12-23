@@ -42,7 +42,6 @@
 - Before designing or changing gameplay, read the relevant sections of [docs/SPEC.md](docs/SPEC.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md). Checked questions are settled decisions.
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
-- Before adding or changing an event handler, read [docs/hooks.md](docs/hooks.md).
 - Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md).
 - Before calling a Factorio API that the mod does not call yet, or one the changelog lists as changed, follow the lookup order in [docs/lua-guidelines.md](docs/lua-guidelines.md#looking-up-the-api).
 
