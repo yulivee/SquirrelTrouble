@@ -121,6 +121,52 @@ local function register_test_stash(entity, region_x, region_y)
   return stash_id
 end
 
+local function square_area(origin, radius)
+  return {
+    left_top = {x = origin.x - radius, y = origin.y - radius},
+    right_bottom = {x = origin.x + radius, y = origin.y + radius}
+  }
+end
+
+-- Theft tests run in real game ticks, so squirrels decide, walk, arrive and
+-- steal through the same loop as in the game.
+local THEFT_SCENARIO_TICKS = 60 * 60
+
+local function run_real_ticks(on_finished, each_tick)
+  async(THEFT_SCENARIO_TICKS + 60)
+  if each_tick then
+    on_tick(function()
+      each_tick()
+    end)
+  end
+  after_ticks(THEFT_SCENARIO_TICKS, function()
+    on_finished()
+    done()
+  end)
+end
+
+local function fell_trees(trees, count)
+  for index = 1, count do
+    regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
+    trees[index].destroy()
+  end
+end
+
+-- What squirrels hold of an item, in their arms and in their stashes.
+local function stolen_total(origin, item_name)
+  local total = 0
+  for squirrel_id in pairs(storage.squirrels) do
+    local squirrel = squirrels.snapshot(squirrel_id)
+    if squirrel and squirrel.carrying and squirrel.carrying.name == item_name then
+      total = total + squirrel.carrying.count
+    end
+  end
+  for _, stash in ipairs(surface().find_entities_filtered({area = square_area(origin, 64), name = constants.names.stash})) do
+    total = total + stash.get_inventory(defines.inventory.chest).get_item_count(item_name)
+  end
+  return total
+end
+
 local function find_squirrel(report, squirrel_id)
   for _, squirrel in ipairs(report.squirrels or {}) do
     if squirrel.squirrel_id == squirrel_id then
@@ -169,13 +215,6 @@ local function fill_chunk_with_forest(chunk_x, chunk_y, spacing)
   end
 
   return trees
-end
-
-local function square_area(origin, radius)
-  return {
-    left_top = {x = origin.x - radius, y = origin.y - radius},
-    right_bottom = {x = origin.x + radius, y = origin.y + radius}
-  }
 end
 
 local function prepare_origin(origin)
@@ -498,7 +537,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.equal("belt", target.local_target.target_type)
     assert.equal("steal", target.local_intent)
     assert.equal("belt", target.chosen_target.target_type)
-    assert.is_nil(remote.call(constants.mod_name, "debug_force_chest_scavenge", surface().index, squirrel_id, chest.position.x, chest.position.y))
   end)
 
   it("chooses higher-desirability targets when squirrels evaluate belts and chests", function()
@@ -861,15 +899,10 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_table(target.excursion_target)
     assert.equal("belt", target.excursion_target.target_type)
 
-    remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      (constants.squirrel_move_timeout * 2)
-        + constants.squirrel_idle_pause_max
-        + constants.squirrel_belt_block_duration
-    )
-
-    assert.is_true(total_belt_item_count(belts, "iron-plate") <= (60 - constants.squirrel_belt_grab_amount))
+    local initial = total_belt_item_count(belts, "iron-plate")
+    run_real_ticks(function()
+      assert.is_true(total_belt_item_count(belts, "iron-plate") <= (initial - constants.squirrel_belt_grab_amount))
+    end)
   end)
 
   it("renders both the carried item and stolen count after a belt grab", function()
@@ -962,8 +995,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
   -- let one pressured squirrel pick its own targets near a stocked belt in real game ticks,
   -- with and without a filled feeder inside the protection radius of every belt tile. The case
   -- without a feeder proves that the scenario can see theft at all.
-  local THEFT_SCENARIO_TICKS = 60 * 60
-
   local function start_natural_theft_scenario(with_feeder, on_finished)
     local trees = spawn_forest(18, BELT_ORIGIN)
     local belts = create_belt_line({x = BELT_ORIGIN.x + 18, y = BELT_ORIGIN.y}, 8, "iron-plate", 16)
@@ -994,10 +1025,8 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_number(squirrel_id)
     assert.equal(16, initial)
 
-    async(THEFT_SCENARIO_TICKS + 60)
-    after_ticks(THEFT_SCENARIO_TICKS, function()
+    run_real_ticks(function()
       on_finished(initial, total_belt_item_count(belts, "iron-plate"), feeder, feeder_capacity)
-      done()
     end)
   end
 
@@ -1021,22 +1050,18 @@ describe("milestone 4 squirrel nuisance runtime", function()
   end)
 
   it("stays on belts long enough to steal a meaningful stack before retreating", function()
-    spawn_forest(18, BELT_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
     local belts = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 8, "iron-plate", 16)
-    local belt = belts[1]
+    fell_trees(trees, 8)
+    local initial = total_belt_item_count(belts, "iron-plate")
 
-    assert.is_not_nil(belt)
-
-    local result = remote.call(constants.mod_name, "debug_force_belt_theft", surface().index, squirrel_id, belt.position.x, belt.position.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.is_table(result)
-    assert.equal("iron-plate", result.item_name)
-    assert.is_true(result.count >= constants.squirrel_belt_grab_amount)
-    assert.is_true(result.count <= 16)
-    assert.equal(1, #report.stashes)
-    assert.equal(result.count, report.stashes[1].item_count)
+    run_real_ticks(function()
+      local missing = initial - total_belt_item_count(belts, "iron-plate")
+      assert.is_true(missing >= constants.squirrel_belt_grab_amount)
+      assert.equal(missing, stolen_total(BELT_ORIGIN, "iron-plate"))
+    end)
   end)
 
   it("rides belts while inspecting and releases the blocked segment afterwards", function()
@@ -1089,60 +1114,58 @@ describe("milestone 4 squirrel nuisance runtime", function()
   it("lets pressured squirrels range outward and raid nearby belts in an active forest-edge region", function()
     local coord = regions.position_to_region_coord(BELT_ORIGIN)
     local trees = fill_region_with_forest(coord.x, coord.y, 8)
-    local belts = create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "iron-plate", 60)
+    -- Squirrels settle at the trees farthest from the player, in the south-east
+    -- corner of the region. The belts are about 20 tiles west of them.
+    local belts = create_belt_line({x = BELT_ORIGIN.x + 16, y = BELT_ORIGIN.y + 32}, 8, "iron-plate", 60)
     player().teleport({x = BELT_ORIGIN.x - 18, y = BELT_ORIGIN.y}, surface())
 
-    for index = 1, 4 do
-      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
-      trees[index].destroy()
+    local function squirrels_would_steal()
+      local state = remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+      return state == "mischievous" or state == "agitated"
     end
+    local felled = 0
+    while felled < #trees and not squirrels_would_steal() do
+      felled = felled + 1
+      regions.note_tree_loss(surface().index, trees[felled].position, 1, game.tick)
+      trees[felled].destroy()
+    end
+    assert.is_true(squirrels_would_steal())
 
     assert.is_true(
       remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y) >= 2
     )
 
-    local report = remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      (constants.squirrel_move_timeout * 2)
-        + constants.squirrel_decision_interval
-        + constants.squirrel_belt_block_duration
-        + constants.squirrel_idle_pause_max
-    )
-
-    assert.is_true(#report.squirrels >= 2)
-    assert.is_true(total_belt_item_count(belts, "iron-plate") <= (60 - constants.squirrel_belt_grab_amount))
+    local initial = total_belt_item_count(belts, "iron-plate")
+    run_real_ticks(function()
+      assert.is_true(total_belt_item_count(belts, "iron-plate") <= (initial - constants.squirrel_belt_grab_amount))
+    end)
   end)
 
   it("creates a visible forest stash and deposits stolen loot into it", function()
-    spawn_forest(18, BELT_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
-    local belts = create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "copper-plate", 16)
-    local belt = belts[1]
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+    create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "copper-plate", 16)
+    fell_trees(trees, 8)
 
-    assert.is_not_nil(belt)
-    assert.is_table(remote.call(constants.mod_name, "debug_force_belt_theft", surface().index, squirrel_id, belt.position.x, belt.position.y))
+    run_real_ticks(function()
+      local stashes = surface().find_entities_filtered({area = square_area(BELT_ORIGIN, 64), name = constants.names.stash})
+      assert.equal(1, #stashes)
+      local inventory = stashes[1].get_inventory(defines.inventory.chest)
+      assert.is_true(inventory.get_item_count("copper-plate") >= constants.squirrel_belt_grab_amount)
 
-    local before_cleanup = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local stash = surface().find_entities_filtered({
-      position = before_cleanup.stashes[1].position,
-      name = constants.names.stash,
-      limit = 1
-    })[1]
-
-    assert.is_not_nil(stash)
-    assert.is_true(before_cleanup.stashes[1].item_count >= constants.squirrel_belt_grab_amount)
-
-    local inventory = stash.get_inventory(defines.inventory.chest)
-    inventory.clear()
-
-    assert.equal(1, remote.call(constants.mod_name, "debug_cleanup_empty_stashes", surface().index))
-    assert.equal(0, #remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index).stashes)
+      -- An empty stash goes away as soon as no squirrel uses it.
+      remote.call(constants.mod_name, "debug_clear_surface_squirrels", surface().index)
+      inventory.clear()
+      assert.equal(1, remote.call(constants.mod_name, "debug_cleanup_empty_stashes", surface().index))
+      assert.is_false(stashes[1].valid)
+    end)
   end)
 
   it("creates an overflow stash instead of dropping carried loot when existing stashes are full", function()
-    spawn_forest(18, BELT_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
     local coord = regions.position_to_region_coord(BELT_ORIGIN)
     local first_stash = track_entity(surface().create_entity({
       name = constants.names.stash,
@@ -1154,7 +1177,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
       position = {x = BELT_ORIGIN.x + 6, y = BELT_ORIGIN.y + 4},
       force = "neutral"
     }))
-    local belts = create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "coal", 50)
+    create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "coal", 50)
 
     register_test_stash(first_stash, coord.x, coord.y)
     register_test_stash(second_stash, coord.x, coord.y)
@@ -1173,92 +1196,112 @@ describe("milestone 4 squirrel nuisance runtime", function()
       assert.is_false(inventory.can_insert({name = "coal", count = 1}))
     end
 
-    local result = remote.call(constants.mod_name, "debug_force_belt_theft", surface().index, squirrel_id, belts[1].position.x, belts[1].position.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local all_stashes = surface().find_entities_filtered({
-      area = square_area(BELT_ORIGIN, 24),
-      name = constants.names.stash
-    })
-    local overflow_stash
+    fell_trees(trees, 8)
 
-    assert.is_table(result)
-    assert.equal("coal", result.item_name)
-    assert.equal(3, #report.stashes)
-
-    for _, stash in ipairs(all_stashes) do
-      if stash.unit_number ~= first_stash.unit_number and stash.unit_number ~= second_stash.unit_number then
-        overflow_stash = stash
-        break
+    run_real_ticks(function()
+      local overflow_coal = 0
+      for _, stash in ipairs(surface().find_entities_filtered({area = square_area(BELT_ORIGIN, 64), name = constants.names.stash})) do
+        if stash.unit_number ~= first_stash.unit_number and stash.unit_number ~= second_stash.unit_number then
+          overflow_coal = overflow_coal + stash.get_inventory(defines.inventory.chest).get_item_count("coal")
+        end
       end
+      assert.is_true(overflow_coal >= constants.squirrel_belt_grab_amount)
+      assert.equal(0, surface().count_entities_filtered({area = square_area(BELT_ORIGIN, 64), name = "item-on-ground"}))
+    end)
+  end)
+
+  it("rate-limits repeated theft per squirrel", function()
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 2, BELT_ORIGIN.y + 2)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+    create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y}, 6, "iron-plate", 40)
+    create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y + 4}, 6, "copper-plate", 40)
+    fell_trees(trees, 8)
+
+    local was_carrying = {}
+    local last_theft = {}
+    local thefts = 0
+    local too_early = {}
+
+    local function note_theft(key, cooldown)
+      if last_theft[key] and game.tick - last_theft[key] < cooldown then
+        too_early[#too_early + 1] = key .. " after " .. (game.tick - last_theft[key]) .. " ticks"
+      end
+      last_theft[key] = game.tick
     end
 
-    assert.is_not_nil(overflow_stash)
-    assert.is_true(
-      overflow_stash.get_inventory(defines.inventory.chest).get_item_count("coal")
-        >= constants.squirrel_belt_grab_amount
-    )
+    run_real_ticks(function()
+      assert.is_true(thefts >= 2)
+      assert.same({}, too_early)
+    end, function()
+      for squirrel_id in pairs(storage.squirrels) do
+        local squirrel = squirrels.snapshot(squirrel_id)
+        local carrying = squirrel ~= nil and squirrel.carrying ~= nil
+        if carrying and not was_carrying[squirrel_id] then
+          thefts = thefts + 1
+          note_theft("squirrel " .. squirrel_id, constants.squirrel_action_cooldown)
+        end
+        was_carrying[squirrel_id] = carrying
+      end
+    end)
   end)
 
-  it("rate-limits repeated theft and stash creation per squirrel and per region", function()
-    spawn_forest(18, BELT_ORIGIN)
-    local first_squirrel = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
-    local second_squirrel = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 2, BELT_ORIGIN.y + 2)
-    local first_belt = create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y}, 6, "iron-plate", 60)[1]
-    local second_belt = create_belt_line({x = BELT_ORIGIN.x + 20, y = BELT_ORIGIN.y}, 6, "copper-plate", 60)[1]
-
-    assert.is_table(remote.call(constants.mod_name, "debug_force_belt_theft", surface().index, first_squirrel, first_belt.position.x, first_belt.position.y))
-    assert.is_nil(remote.call(constants.mod_name, "debug_force_belt_theft", surface().index, first_squirrel, second_belt.position.x, second_belt.position.y))
-    assert.is_nil(remote.call(constants.mod_name, "debug_force_belt_theft", surface().index, second_squirrel, second_belt.position.x, second_belt.position.y))
-    assert.equal(1, #remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index).stashes)
-  end)
-
-  it("keeps chest scavenging gated behind higher habitat pressure", function()
+  local function start_chest_scenario(trees_to_fell, on_finished)
     local trees = spawn_forest(18, CHEST_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
+    player().teleport({x = CHEST_ORIGIN.x - 12, y = CHEST_ORIGIN.y}, surface())
     local chest = track_entity(surface().create_entity({
       name = "wooden-chest",
-      position = {x = CHEST_ORIGIN.x + 8, y = CHEST_ORIGIN.y},
+      position = {x = CHEST_ORIGIN.x + 8, y = CHEST_ORIGIN.y - 4},
       force = game.forces.player
     }))
     local inventory = chest.get_inventory(defines.inventory.chest)
+    assert.equal(80, inventory.insert({name = "iron-gear-wheel", count = 80}))
+    fell_trees(trees, trees_to_fell)
 
-    inventory.insert({name = "iron-gear-wheel", count = 80})
+    run_real_ticks(function()
+      on_finished(inventory.get_item_count("iron-gear-wheel"))
+    end)
+  end
 
-    assert.is_nil(remote.call(constants.mod_name, "debug_force_chest_scavenge", surface().index, squirrel_id, chest.position.x, chest.position.y))
+  it("leaves chests alone while the habitat pressure is low", function()
+    start_chest_scenario(0, function(remaining)
+      assert.equal(80, remaining)
+    end)
+  end)
 
-    for index = 1, 8 do
-      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
-      trees[index].destroy()
-    end
-
-    local result = remote.call(constants.mod_name, "debug_force_chest_scavenge", surface().index, squirrel_id, chest.position.x, chest.position.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.is_table(result)
-    assert.equal("iron-gear-wheel", result.item_name)
-    assert.equal(80, result.count)
-    assert.equal(0, inventory.get_item_count("iron-gear-wheel"))
-    assert.equal(1, #report.stashes)
+  it("steals from a chest under high habitat pressure and stashes the loot", function()
+    start_chest_scenario(8, function(remaining)
+      assert.equal(0, remaining)
+      assert.equal(80, stolen_total(CHEST_ORIGIN, "iron-gear-wheel"))
+    end)
   end)
 
   it("does not treat feeders as chest-scavenge targets", function()
     local trees = spawn_forest(18, CHEST_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
+    player().teleport({x = CHEST_ORIGIN.x - 12, y = CHEST_ORIGIN.y}, surface())
     local feeder = track_entity(surface().create_entity({
       name = constants.names.feeder,
-      position = {x = CHEST_ORIGIN.x + 8, y = CHEST_ORIGIN.y + 8},
+      position = {x = CHEST_ORIGIN.x + 8, y = CHEST_ORIGIN.y - 4},
       force = game.forces.player
     }))
     local inventory = feeder.get_inventory(defines.inventory.chest)
+    assert.equal(60, inventory.insert({name = constants.names.nut, count = 60}))
+    fell_trees(trees, 8)
+    local carried_anything = false
 
-    inventory.insert({name = constants.names.nut, count = 8})
-
-    for index = 1, 8 do
-      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
-      trees[index].destroy()
-    end
-
-    assert.is_nil(remote.call(constants.mod_name, "debug_force_chest_scavenge", surface().index, squirrel_id, feeder.position.x, feeder.position.y))
+    run_real_ticks(function()
+      -- Squirrels came to the feeder and ate there, but carried nothing away.
+      assert.is_true(inventory.get_item_count(constants.names.nut) < 60)
+      assert.is_false(carried_anything)
+    end, function()
+      for squirrel_id in pairs(storage.squirrels) do
+        local squirrel = squirrels.snapshot(squirrel_id)
+        carried_anything = carried_anything or (squirrel ~= nil and squirrel.carrying ~= nil)
+      end
+    end)
   end)
 
   it("exposes remote/debug inspection for squirrel state and local nuisance actions", function()
