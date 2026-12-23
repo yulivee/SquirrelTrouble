@@ -314,4 +314,49 @@ describe("incidents", function()
       y = math.floor(incident.destination_position.y / 32)
     }))
   end)
+
+  it("records rough handling when the engineer steps on a squirrel", function()
+    async(120)
+    local _, squirrel_entity = spawn_squirrel()
+    local start_position = player().physical_position
+    player().teleport(squirrel_entity.position)
+
+    after_ticks(3, function()
+      local incident_count = table_size(storage.squirrel_incidents)
+      player().teleport(start_position)
+
+      assert.equal(1, incident_count)
+      done()
+    end)
+  end)
+
+  it("records no rough handling when only the map view moves over a squirrel", function()
+    async(120)
+    local _, squirrel_entity = spawn_squirrel()
+    local map_player = player()
+    local engineer = map_player.character
+    local engineer_position = map_player.physical_position
+
+    local function view_from(position)
+      map_player.set_controller({type = defines.controllers.remote, surface = surface(), position = position})
+    end
+
+    view_from({x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y})
+
+    after_ticks(2, function()
+      view_from(squirrel_entity.position)
+
+      after_ticks(3, function()
+        local view_position = map_player.position
+        local physical_position = map_player.physical_position
+        local incident_count = table_size(storage.squirrel_incidents)
+        map_player.set_controller({type = defines.controllers.character, character = engineer})
+
+        assert.are_not.same(engineer_position, view_position)
+        assert.are.same(engineer_position, physical_position)
+        assert.equal(0, incident_count)
+        done()
+      end)
+    end)
+  end)
 end)
