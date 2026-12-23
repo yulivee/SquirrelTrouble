@@ -32,6 +32,7 @@
 - Run the smallest command that covers the change:
   - mod change: `npm test` (Node static tests, then Factorio integration tests through [scripts/test-factorio.sh](scripts/test-factorio.sh))
   - change to only sprite files or `tools/tests/`: `npm run test:node` (static checks of asset paths, mod metadata, and squirrel sprite sheets)
+  - one group of tests while you work: `bash scripts/test-factorio.sh run "incidents"`, where the text matches the test names
   - watch mode: `npm run test:watch`
 - Check the total passed count, not merely the absence of `FAIL`: a load-time mis-wire makes a test file fail to load, which lowers the test count rather than reporting a failure.
 - Test files live in `squirrel_madness/tests/`. Tests for `scripts/<pkg>/<sub>.lua` go in `tests/<pkg>/<sub>_test.lua`, one focused file per submodule. Cross-cutting tests (smoke, milestone) sit flat in `tests/`. Register each file with a `require` line in `scripts/tests.lua`.
@@ -43,6 +44,9 @@
 - Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md). Checked questions are settled decisions.
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
+- Before adding or changing a prototype, recipe, crafting machine, or technology, read and follow [docs/prototype-guidelines.md](docs/prototype-guidelines.md).
+- Before adding or changing a window, a player message, a circuit connection, a unit command, or code that creates or removes entities, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
+- To build a release, follow [docs/release-checklist.md](docs/release-checklist.md).
 - Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md).
 - Before calling a Factorio API that the mod does not call yet, or one the changelog lists as changed, follow the lookup order in [docs/lua-guidelines.md](docs/lua-guidelines.md#looking-up-the-api).
 
