@@ -7,21 +7,23 @@ Project root: `/mnt/c/Code/SquirrelTrouble`, branch `docs/lua-rules`. Nothing in
 - **Scope:** the instruction files in this repository: `AGENTS.md`, `docs/`, the `todo.md` notes, and the two skills in `.claude/skills/`. `README.md` was only checked where it disagrees with `AGENTS.md`.
 - **Target model:** Claude Opus 5.6, as requested. It also applies to the prompt in `improve_description.py`, which takes its model from the caller.
 - **Not audited:** the user-level files in `~/.claude/` (`CLAUDE.md`, `rules/`, personal skills). They are outside the repository and the request did not name them. `~/.claude/CLAUDE.md` loads in every session and has reply-style rules, which this audit has specific checks for on Opus 5.6. To include it, name the file in the request.
-- **Not audited:** plugin skills, `.factorio-test/mods/squirrel_madness` (a symbolic link), and the playtest checklists, which are for people.
+- **Not audited:** plugin skills, the auto-memory folder of Claude Code (outside the repository), `planning/notes/playtest-2026-12-18.md` (a dated snapshot), `.factorio-test/mods/squirrel_madness` (a symbolic link), and the playtest checklists, which are for people.
 - .env files, credential files, private keys, and a coding agent's settings and MCP files are outside this audit, so a prompt or model ID kept in one may not have been checked.
 - Deviation: before the audit rules were fully read, the inventory step printed `~/.claude/settings.json`, `.claude/settings.local.json`, and some personal skills. They showed no credentials, and no finding uses them.
 - No other AI provider is used in the repository.
 
 ## Summary
 
-The project's own rules fit Opus 5.6. `AGENTS.md` needs no edit, and the only edit in `docs/` is one opening sentence. The problems are in two other places:
+The outdated text is in two places:
 
 1. The three `todo.md` notes point to a file that no longer exists, to line numbers that have moved, and to an "upcoming" extraction that is finished. An agent that works from them starts in the wrong place.
-2. `skill-creator`, a copy from upstream, tells the model to think longer, shouts one step in capitals, and gives a word range that breaks its own character limit.
+2. `skill-creator`, a copy from upstream, tells the model to think longer, writes one step in capitals, and gives a word range that breaks its own character limit.
+
+`AGENTS.md` needs no edit, and the only edit in `docs/` is one opening sentence (F5).
 
 | Group | Findings with an edit | Flags |
 | --- | --- | --- |
-| 1. Dated prompt text | 7 | 2 |
+| 1. Dated prompt text | 8 | 1 |
 | 2. Configuration files | 4 | 3 |
 | 3. Tool descriptions | not applicable | |
 | 4. Request code | 0 | 0 |
@@ -30,21 +32,24 @@ This audit did not run your code or prompts, so it has not measured what any cha
 
 ## Findings with an edit
 
-F6 to F11 change skills copied from upstream. An update from upstream overwrites such edits, and the files then no longer match the hashes in `skills-lock.json`. If you do not want to maintain a changed copy, skip these six.
+F6 to F12 change skills copied from upstream. An update from upstream overwrites such edits, and the files then no longer match the hashes in `skills-lock.json`. If you do not want to maintain a changed copy, skip these seven.
 
 | ID | Location | Evidence | Pattern | Why | Confidence | Action |
 | --- | --- | --- | --- | --- | --- | --- |
 | F1 | `squirrel_madness/scripts/debug/todo.md:17-19` | "Move `find_squirrel_at_position` into `scripts/squirrels.lua`" | 2, volatile specifics | The file does not exist. The module is `scripts/squirrels/module.lua`. | High | rewrite |
 | F2 | `incidents/todo.md:10`, `retaliation/todo.md:10` | "This applies to the upcoming `debug/` extraction as well." | 2, volatile specifics | `scripts/debug/module.lua` exists, so the extraction is done. | High | remove |
-| F3 | all three `todo.md` files | for example "`scripts/debug/module.lua` (504 lines)", "`scripts/debug/module.lua:413`" | 2, volatile specifics | The file has 465 lines and the place is line 380. Most of the other line numbers and sizes are wrong too. Function names stay correct when code moves. | High | rewrite |
+| F3 | `debug/todo.md:13,23,25,30,37,42`; `incidents/todo.md:3,13,14,18`; `retaliation/todo.md:15,16,20,27` | for example "`scripts/debug/module.lua` (504 lines)", "`scripts/debug/module.lua:413`" | 2, volatile specifics | The file has 465 lines and the place is line 380. Most of the other line numbers and sizes are wrong too. Function names stay correct when code moves. | High | rewrite |
+| F6 | `skill-creator/SKILL.md:306` | "we are trying to create billions a year in economic value here! [...] take your time and really mull things over" | 1b, Reasoning scaffolds; Boosters | Thinking is always on in Opus 5.6, and the effort setting controls it. | High | remove |
 | F4 | line 9 of all three `todo.md` files | "All cross-module requires MUST be top-level" | 1a, Boosters | The reason is on the next line, so the capitals add nothing. | Medium | rewrite |
 | F5 | `docs/lua-guidelines.md:3` | "These rules capture hard-won lessons [...] Follow them exactly" | 1a, Boosters; 2, history | The file also has preferences ("Prefer event-driven bookkeeping"). "Exactly" makes a literal model treat them like crash rules. The reason stays. | Medium | rewrite |
-| F6 | `skill-creator/SKILL.md:306` | "we are trying to create billions a year in economic value here! [...] take your time and really mull things over" | 1b, Reasoning scaffolds; Boosters | Thinking is always on in Opus 5.6, and the effort setting controls it. | High | remove |
-| F7 | `skill-creator/SKILL.md:451` | "GENERATE THE EVAL VIEWER *BEFORE* evaluating inputs yourself" | 1a, Boosters | The step stays, with its reason, at normal volume. | Medium | rewrite |
+| F7 | `skill-creator/SKILL.md:451` | "GENERATE THE EVAL VIEWER *BEFORE* evaluating inputs yourself" | 1a, Boosters | The capitals are not needed. The new text keeps the rule that the user sees the examples before the skill is revised, and it fits Step 4, which grades first. | Medium | rewrite |
 | F8 | `skill-creator/scripts/improve_description.py:132` | "not be more than about 100-200 words, even if that comes at the cost of accuracy. There is a hard limit of 1024 characters" | 1b, word caps | 200 English words are about 1,200 characters, so the upper end breaks the real limit. The code already asks again when the limit is passed. | Medium | rewrite |
 | F9 | `skill-creator/references/schemas.md:228` | `"executor_model": "claude-sonnet-4-20250514"` | 2, pinned model names | An old model ID in an example can be copied into results. | Medium | rewrite |
 | F10 | `skill-creator/agents/grader.md:220` | "**Be thorough**" | 1a, Boosters | The useful part is the check that follows it. | Medium | rewrite |
 | F11 | `find-docs/SKILL.md:49` | "You MUST call `library` first [...] UNLESS the user explicitly provides a library ID" | 1a, Boosters | `docs/lua-guidelines.md` already gives an ID, but not "the user". A literal reading adds a needless lookup. | Medium | rewrite |
+| F12 | `skill-creator/agents/comparator.md:65-66` | "Calculate dimension totals", "Calculate overall score" | 1b, arithmetic rubrics | Arithmetic is more reliable in a script. The result format stays the same. | Medium | rewrite |
+
+If reasoning looks shallow after F4, F5, F6, F7, F10, or F11, raise the effort setting of the agent instead of adding text back.
 
 ## Flags, no edit proposed
 
@@ -53,7 +58,6 @@ F6 to F11 change skills copied from upstream. An update from upstream overwrites
 | `find-docs/SKILL.md:51` against `:124` and `:165` | "Do not run these commands more than 3 times per question", but also one `docs` command for each concept. A question with three concepts needs four commands. | Which rule wins. The audit does not change limits. A possible text: "Try at most 3 times for each concept." |
 | `docs/git.md:34` | "The shell is always at the repository root." Claude Code keeps the folder of an earlier `cd` inside the repository, so this is not always true. The repository cannot confirm it. | Possible text: "Run git commands from the repository root, without a `cd` prefix." |
 | `README.md:27` and `:92` | The README says that the repository includes `.vscode/settings.json`. `AGENTS.md:19` and `.gitignore` say that it is personal and ignored. | Correct the README: copy `.vscode/settings.json.example`. |
-| `skill-creator/agents/comparator.md:60-66` | The model calculates totals and averages itself. A script is more reliable. | The fix changes a result format in several upstream files, so report it upstream. |
 | `skill-creator/SKILL.md:122` | An example teaches "ALWAYS use this exact template", while line 302 calls capitals a warning sign. | Low confidence. Leave it or report it upstream. |
 
 ## Checked and kept
@@ -64,13 +68,18 @@ F6 to F11 change skills copied from upstream. An update from upstream overwrites
 - The style lists in `docs/factorio-art-style-reference.md` name the exact looks to avoid.
 - The strongly worded `find-docs` description decides when the skill starts, so its urgency is useful.
 - `docs/Roadmap.md` and `docs/QUESTIONS.md` describe the design and give no dated instructions.
+- `docs/adr/`, `squirrel_madness/migrations/`, and `squirrel_madness/changelog.txt` do not exist yet. The rules that name them stay, because each one is created on first use.
 - All relative links in `AGENTS.md` resolve, and its `npm` commands exist.
+
+## Paths not checked
+
+The audit does not open absolute or network paths: the Factorio install paths in `docs/lua-guidelines.md`, `/tmp/commit_msg.txt` in `docs/git.md`, and all web addresses in `AGENTS.md` and `docs/` (GitHub, the Factorio API docs, the wiki, and the mod portal).
 
 ## How to test
 
 - F1 to F3: open the named files and functions.
 - F4 and F5: give an agent a small Lua task that needs a new module, and check that it still puts `require` at the top.
-- F6 to F11: run each skill once on a real task before and after the change.
+- F6 to F12: run each skill once on a real task before and after the change.
 
 ## Proposed diff
 
@@ -119,7 +128,7 @@ One block for each finding, to be applied in order.
 @@ -12,3 +12,3 @@
  ### 2. Extract `with_surface` helper to remove boilerplate
 -- **Where:** `scripts/debug/module.lua:22-27`, `31-36`, `54-59`, `71-76`, `207-211`, `216-220`, `233-237`, `244-248`, `253-257`, `274-279`, `352-357` (and several more — ~15 sites total)
-+- **Where:** every `game.surfaces[surface_index]` guard in `scripts/debug/module.lua` (15 sites)
++- **Where:** every `game.surfaces[surface_index]` guard in `scripts/debug/module.lua` that returns `nil`; a few guards return `0` and must keep that
  - **Action:** Define `local function with_surface(surface_index, fn) storage_lib.ensure(); local surface = game.surfaces[surface_index]; if not surface then return nil end; return fn(surface) end` at the top of `module.lua` and replace every repeated guard with a call to it.
 @@ -22,5 +22,5 @@
  ### 4. Split into domain sub-modules
@@ -242,7 +251,7 @@ One block for each finding, to be applied in order.
 @@ -448,3 +448,3 @@ If you're in Cowork, the main things to know are:
  - You don't have a browser or display, so when generating the eval viewer, use `--static <output_path>` to write a standalone HTML file instead of starting a server. Then proffer a link that the user can click to open the HTML in their browser.
 -- For whatever reason, the Cowork setup seems to disincline Claude from generating the eval viewer after running the tests, so just to reiterate: whether you're in Cowork or in Claude Code, after running tests, you should always generate the eval viewer for the human to look at examples before revising the skill yourself and trying to make corrections, using `generate_review.py` (not writing your own boutique html code). Sorry in advance but I'm gonna go all caps here: GENERATE THE EVAL VIEWER *BEFORE* evaluating inputs yourself. You want to get them in front of the human ASAP!
-+- After running tests, generate the eval viewer with `generate_review.py` before you evaluate the outputs or revise the skill yourself, so that the user sees the examples first. This applies in Cowork and in Claude Code.
++- Launch the eval viewer (Step 4) with `generate_review.py` before you revise the skill, so that the user sees the examples first. This applies in Cowork and in Claude Code.
  - Feedback works differently: since there's no running server, the viewer's "Submit All Reviews" button will download `feedback.json` as a file. You can then read it from there (you may have to request access first).
 ```
 
@@ -290,6 +299,20 @@ One block for each finding, to be applied in order.
 @@ -48,3 +48,3 @@ npx ctx7@latest docs <libraryId> "<query>"
  
 -You MUST call `library` first to obtain a valid library ID UNLESS the user explicitly provides a library ID in the format `/org/project` or `/org/project/version`.
-+Call `library` first to obtain a valid library ID, unless you already have one in the format `/org/project` or `/org/project/version`.
++Call `library` first to obtain a valid library ID, unless the user or a project document gives you one in the format `/org/project` or `/org/project/version`.
+ 
+```
+
+### F12
+
+```diff
+--- a/.claude/skills/skill-creator/agents/comparator.md
++++ b/.claude/skills/skill-creator/agents/comparator.md
+@@ -64,4 +64,4 @@ For each output (A and B):
+ 1. **Score each criterion** on the rubric (1-5 scale)
+-2. **Calculate dimension totals**: Content score, Structure score
+-3. **Calculate overall score**: Average of dimension scores, scaled to 1-10
++2. **Calculate dimension totals** with a short script, not by hand: Content score, Structure score
++3. **Calculate overall score** in the same script: Average of dimension scores, scaled to 1-10
  
 ```
