@@ -1,6 +1,6 @@
 name: Checks
 
-# These checks run without the game. The runtime tests need Factorio: run `npm test` locally.
+# The protection rule of `main` requires these jobs by name. After you rename a job, change the rule too.
 on:
   pull_request:
   push:
@@ -39,3 +39,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:types
+
+  runtime:
+    name: Runtime tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Keep the version the same as in scripts/check-lua.sh.
+      # The checksums are on https://factorio.com/download/sha256sums/.
+      FACTORIO_VERSION: 2.1.28
+      FACTORIO_SHA256: 5f207455970c4cfb9eee40c258c08122c7544a2b1f2bcf9d02bb94d901c33cbb
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the headless Factorio server
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/factorio.tar.xz" \
+            "https://factorio.com/get-download/$FACTORIO_VERSION/headless/linux64"
+          echo "$FACTORIO_SHA256  $RUNNER_TEMP/factorio.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/factorio.tar.xz" -C "$RUNNER_TEMP"
+      - name: Install the FactorioTest mod
+        run: |
+          mkdir -p ../.factorio-test/mods
+          cp tools/factorio-test/*.zip ../.factorio-test/mods/
+      - run: bash scripts/test-factorio.sh run
+        env:
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - name: Show the Factorio log
+        if: ${{ failure() }}
+        run: cat ../.factorio-test/factorio-current.log

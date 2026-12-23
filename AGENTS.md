@@ -35,7 +35,8 @@
   - one group of tests while you work: `bash scripts/test-factorio.sh run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space)
   - watch mode: `npm run test:watch`
   - with a game window: `npm run test:gui`
-- After a change to Lua code, also run `npm run lint:lua` (2 s) and `npm run check:types` (about 30 s), and fix every finding. They need no game, and GitHub Actions runs them on every pull request ([scripts/check-lua.sh](scripts/check-lua.sh)). A finding fails the run.
+- After a change to Lua code, also run `npm run lint:lua` (2 s) and `npm run check:types` (about 30 s), and fix every finding. They need no game ([scripts/check-lua.sh](scripts/check-lua.sh)).
+- GitHub Actions runs the Node tests, both Lua checks, and all runtime tests on every pull request ([.github/workflows/checks.yml](.github/workflows/checks.yml)). A failure blocks the merge into `main`.
 - Start Factorio only through these commands, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
 - Check the total passed count, not merely the absence of `FAIL`: a load-time mis-wire makes a test file fail to load, which lowers the test count rather than reporting a failure.
 - Test files live in `squirrel_madness/tests/`. Tests for `scripts/<pkg>/<sub>.lua` go in `tests/<pkg>/<sub>_test.lua`, one focused file per submodule. Cross-cutting tests (smoke, milestone) sit flat in `tests/`. Register each file with a `require` line in `scripts/tests.lua`.
