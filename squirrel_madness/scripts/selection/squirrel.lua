@@ -1,24 +1,13 @@
 local constants = require("scripts.constants")
+local lifecycle = require("scripts.selection.lifecycle")
 local relocation = require("scripts.relocation")
 local regions = require("scripts.regions.module")
 local squirrels = require("scripts.squirrels.module")
 local technologies = require("scripts.util.technologies")
 
-local squirrel_selection = {}
-
 local SQUIRREL_SELECTION_HOLD_TICKS = constants.squirrel_selection_hold_ticks
 local LOCK_REFRESH_INTERVAL_TICKS = 10
 local LOCK_CLEAR_GRACE_TICKS = 20
-
-local function get_overlays()
-  storage.squirrel_selection_overlays = storage.squirrel_selection_overlays or {}
-  return storage.squirrel_selection_overlays
-end
-
-local function get_panels()
-  storage.squirrel_selection_panels = storage.squirrel_selection_panels or {}
-  return storage.squirrel_selection_panels
-end
 
 local function get_locks()
   storage.squirrel_selection_locks = storage.squirrel_selection_locks or {}
@@ -29,97 +18,126 @@ local function localized_squirrel_state(state)
   return {"gui.squirrel-madness-squirrel-state-" .. (state or "unknown")}
 end
 
-function squirrel_selection.current(player)
-  local selected = player and player.valid and player.selected or nil
+local function describe_panel(player, squirrel, view_state, tick)
+  local report = regions.get_region_report_by_coord(
+    squirrel.surface,
+    view_state.region_x,
+    view_state.region_y,
+    {fresh = true, tick = tick}
+  )
+  local labels = {
+    {"gui.squirrel-madness-squirrel-panel-state", localized_squirrel_state(view_state.state)},
+    {"gui.squirrel-madness-squirrel-panel-home", view_state.region_x, view_state.region_y},
+    {
+      "gui.squirrel-madness-squirrel-panel-pressure",
+      report.habitat_pressure,
+      {"message.squirrel-madness-band-" .. report.habitat_pressure_band}
+    }
+  }
+  local can_relocate = technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation)
+  local destination, candidates
 
-  if squirrels.is_squirrel_entity(selected) then
-    return selected
+  if can_relocate then
+    destination, candidates = relocation.find_destination(squirrel.surface, squirrel.position, tick or game.tick)
   end
 
-  return nil
+  if not can_relocate then
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-locked"}
+  elseif not destination then
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-none"}
+  else
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-ready", destination.region_x, destination.region_y}
+    labels[#labels + 1] = {
+      "gui.squirrel-madness-squirrel-panel-relocation-destination",
+      destination.forest_health,
+      destination.squirrel_trust,
+      destination.habitat_pressure,
+      destination.tree_mass
+    }
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-candidates", #candidates}
+  end
+
+  return {
+    caption = {"entity-name.squirrel"},
+    width = 300,
+    labels = labels
+  }, {
+    region_x = view_state.region_x,
+    region_y = view_state.region_y,
+    state = view_state.state,
+    habitat_pressure = report.habitat_pressure,
+    habitat_pressure_band = report.habitat_pressure_band,
+    relocation_available = can_relocate and destination ~= nil or false,
+    relocation_locked = not can_relocate,
+    relocation_region_x = destination and destination.region_x or nil,
+    relocation_region_y = destination and destination.region_y or nil,
+    relocation_forest_health = destination and destination.forest_health or nil,
+    relocation_squirrel_trust = destination and destination.squirrel_trust or nil,
+    relocation_habitat_pressure = destination and destination.habitat_pressure or nil,
+    relocation_tree_mass = destination and destination.tree_mass or nil,
+    relocation_candidate_count = candidates and #candidates or 0
+  }
 end
+
+local function debug_shapes(squirrel, view_state)
+  if not constants.debug_squirrel_selection_overlay then
+    return {}
+  end
+
+  return {
+    {
+      method = "draw_circle",
+      params = {
+        color = {r = 0.95, g = 0.49, b = 0.12, a = 0.11},
+        radius = view_state.local_radius,
+        filled = true,
+        target = squirrel
+      }
+    },
+    {
+      method = "draw_circle",
+      params = {
+        color = {r = 0.95, g = 0.18, b = 0.12, a = 0.95},
+        radius = view_state.belt_interest_radius,
+        width = 2,
+        filled = false,
+        target = squirrel
+      }
+    }
+  }
+end
+
+local squirrel_selection = lifecycle.new({
+  storage_key = "squirrel_selection_overlays",
+  panel_name = "squirrel_madness_selected_squirrel_panel",
+  matches = squirrels.is_squirrel_entity,
+  describe = function(player, squirrel, tick, previous)
+    local view_state = squirrels.selection_overlay_state(squirrel, tick)
+    if not view_state then
+      return nil
+    end
+
+    -- The panel keeps the values from the moment of selection.
+    local panel, state
+    if previous then
+      panel, state = previous.panel, previous.state
+    else
+      panel, state = describe_panel(player, squirrel, view_state, tick)
+    end
+    state.local_radius = view_state.local_radius
+    state.belt_interest_radius = view_state.belt_interest_radius
+
+    return {shapes = debug_shapes(squirrel, view_state), panel = panel, state = state}
+  end
+})
 
 function squirrel_selection.clear_lock(player_index)
   get_locks()[player_index] = nil
 end
 
-function squirrel_selection.clear_overlay(player_index)
-  local overlays = get_overlays()
-  local overlay = overlays[player_index]
-
-  if not overlay then
-    return false
-  end
-
-  for _, render_id in ipairs(overlay.render_ids or {}) do
-    local render_object = rendering.get_object_by_id(render_id)
-    if render_object and render_object.valid then
-      render_object.destroy()
-    end
-  end
-
-  overlays[player_index] = nil
-  return true
-end
-
-function squirrel_selection.clear_all_overlays()
-  local player_indices = {}
-
-  for player_index in pairs(storage.squirrel_selection_overlays or {}) do
-    player_indices[#player_indices + 1] = player_index
-  end
-
-  for _, player_index in ipairs(player_indices) do
-    squirrel_selection.clear_overlay(player_index)
-  end
-end
-
-function squirrel_selection.clear_panel(player_index)
-  local player = game.get_player(player_index)
-  if player and player.valid then
-    local panel = player.gui.left["squirrel_madness_selected_squirrel_panel"]
-    if panel and panel.valid then
-      panel.destroy()
-    end
-  end
-
-  get_panels()[player_index] = nil
-end
-
-function squirrel_selection.clear_entity(entity)
-  if not (entity and entity.valid) then
-    return
-  end
-
-  local overlays_to_clear = {}
-
-  for player_index, overlay in pairs(get_overlays()) do
-    if overlay.squirrel_unit_number == entity.unit_number and overlay.surface_index == entity.surface.index then
-      overlays_to_clear[#overlays_to_clear + 1] = player_index
-    end
-  end
-
-  for _, player_index in ipairs(overlays_to_clear) do
-    squirrel_selection.clear_overlay(player_index)
-    squirrel_selection.clear_panel(player_index)
-  end
-end
-
 function squirrel_selection.reset()
-  squirrel_selection.clear_all_overlays()
-
-  local panel_player_indices = {}
-  for player_index in pairs(storage.squirrel_selection_panels or {}) do
-    panel_player_indices[#panel_player_indices + 1] = player_index
-  end
-
-  for _, player_index in ipairs(panel_player_indices) do
-    squirrel_selection.clear_panel(player_index)
-  end
-
+  squirrel_selection.clear_all()
   storage.squirrel_selection_locks = {}
-  storage.squirrel_selection_overlays = {}
-  storage.squirrel_selection_panels = {}
 end
 
 function squirrel_selection.clear_player(player)
@@ -128,8 +146,7 @@ function squirrel_selection.clear_player(player)
   end
 
   squirrel_selection.clear_lock(player.index)
-  squirrel_selection.clear_overlay(player.index)
-  squirrel_selection.clear_panel(player.index)
+  squirrel_selection.clear(player.index)
 
   if squirrels.is_squirrel_entity(player.opened) then
     player.opened = nil
@@ -254,216 +271,6 @@ function squirrel_selection.refresh_locked(tick)
       end
     end
   end
-end
-
-function squirrel_selection.render_panel(player, squirrel, tick)
-  squirrel_selection.clear_panel(player.index)
-
-  if not (player and player.valid and squirrel and squirrel.valid) then
-    return nil
-  end
-
-  local overlay_state = squirrels.selection_overlay_state(squirrel, tick)
-  if not overlay_state then
-    return nil
-  end
-
-  local report = regions.get_region_report_by_coord(
-    squirrel.surface,
-    overlay_state.region_x,
-    overlay_state.region_y,
-    {fresh = true, tick = tick}
-  )
-  local can_relocate = technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation)
-  local destination, candidates
-
-  if can_relocate then
-    destination, candidates = relocation.find_destination(squirrel.surface, squirrel.position, tick or game.tick)
-  end
-
-  local frame = player.gui.left.add({
-    type = "frame",
-    name = "squirrel_madness_selected_squirrel_panel",
-    direction = "vertical",
-    caption = {"entity-name.squirrel"}
-  })
-  frame.style.minimal_width = 300
-
-  local content = frame.add({
-    type = "flow",
-    direction = "vertical"
-  })
-  content.style.vertical_spacing = 2
-
-  content.add({
-    type = "label",
-    caption = {"gui.squirrel-madness-squirrel-panel-state", localized_squirrel_state(overlay_state.state)}
-  })
-  content.add({
-    type = "label",
-    caption = {"gui.squirrel-madness-squirrel-panel-home", overlay_state.region_x, overlay_state.region_y}
-  })
-  content.add({
-    type = "label",
-    caption = {
-      "gui.squirrel-madness-squirrel-panel-pressure",
-      report.habitat_pressure,
-      {"message.squirrel-madness-band-" .. report.habitat_pressure_band}
-    }
-  })
-
-  if not can_relocate then
-    content.add({
-      type = "label",
-      caption = {"gui.squirrel-madness-squirrel-panel-relocation-locked"}
-    })
-  elseif not destination then
-    content.add({
-      type = "label",
-      caption = {"gui.squirrel-madness-squirrel-panel-relocation-none"}
-    })
-  else
-    content.add({
-      type = "label",
-      caption = {"gui.squirrel-madness-squirrel-panel-relocation-ready", destination.region_x, destination.region_y}
-    })
-    content.add({
-      type = "label",
-      caption = {
-        "gui.squirrel-madness-squirrel-panel-relocation-destination",
-        destination.forest_health,
-        destination.squirrel_trust,
-        destination.habitat_pressure,
-        destination.tree_mass
-      }
-    })
-    content.add({
-      type = "label",
-      caption = {"gui.squirrel-madness-squirrel-panel-relocation-candidates", #candidates}
-    })
-  end
-
-  get_panels()[player.index] = {
-    squirrel_unit_number = squirrel.unit_number,
-    surface_index = squirrel.surface.index,
-    region_x = overlay_state.region_x,
-    region_y = overlay_state.region_y,
-    state = overlay_state.state,
-    habitat_pressure = report.habitat_pressure,
-    habitat_pressure_band = report.habitat_pressure_band,
-    relocation_available = can_relocate and destination ~= nil or false,
-    relocation_locked = not can_relocate,
-    relocation_region_x = destination and destination.region_x or nil,
-    relocation_region_y = destination and destination.region_y or nil,
-    relocation_forest_health = destination and destination.forest_health or nil,
-    relocation_squirrel_trust = destination and destination.squirrel_trust or nil,
-    relocation_habitat_pressure = destination and destination.habitat_pressure or nil,
-    relocation_tree_mass = destination and destination.tree_mass or nil,
-    relocation_candidate_count = candidates and #candidates or 0
-  }
-
-  return get_panels()[player.index]
-end
-
-function squirrel_selection.render_overlay(player, squirrel, tick)
-  squirrel_selection.clear_overlay(player.index)
-
-  if not constants.debug_squirrel_selection_overlay then
-    return nil
-  end
-
-  if not (player and player.valid and squirrel and squirrel.valid) then
-    return nil
-  end
-
-  local overlay_state = squirrels.selection_overlay_state(squirrel, tick)
-  if not overlay_state then
-    return nil
-  end
-
-  local render_ids = {}
-
-  local fill_circle = rendering.draw_circle({
-    color = {r = 0.95, g = 0.49, b = 0.12, a = 0.11},
-    radius = overlay_state.local_radius,
-    filled = true,
-    target = squirrel,
-    surface = squirrel.surface,
-    players = {player.index},
-    draw_on_ground = true
-  })
-  render_ids[#render_ids + 1] = fill_circle.id
-
-  local belt_interest_circle = rendering.draw_circle({
-    color = {r = 0.95, g = 0.18, b = 0.12, a = 0.95},
-    radius = overlay_state.belt_interest_radius,
-    width = 2,
-    filled = false,
-    target = squirrel,
-    surface = squirrel.surface,
-    players = {player.index},
-    draw_on_ground = true
-  })
-  render_ids[#render_ids + 1] = belt_interest_circle.id
-
-  get_overlays()[player.index] = {
-    squirrel_unit_number = squirrel.unit_number,
-    surface_index = squirrel.surface.index,
-    render_ids = render_ids,
-    local_radius = overlay_state.local_radius,
-    belt_interest_radius = overlay_state.belt_interest_radius,
-    state = overlay_state.state,
-    last_refresh_tick = tick or game.tick
-  }
-
-  return overlay_state
-end
-
-function squirrel_selection.refresh_all(tick)
-  if not constants.debug_squirrel_selection_overlay then
-    return
-  end
-
-  local overlays_to_clear = {}
-
-  for player_index, overlay in pairs(get_overlays()) do
-    local player = game.get_player(player_index)
-    local selected_squirrel = player and squirrel_selection.current(player) or nil
-
-    if not selected_squirrel
-      or selected_squirrel.unit_number ~= overlay.squirrel_unit_number
-      or selected_squirrel.surface.index ~= overlay.surface_index
-    then
-      overlays_to_clear[#overlays_to_clear + 1] = player_index
-    else
-      squirrel_selection.render_overlay(player, selected_squirrel, tick)
-    end
-  end
-
-  for _, player_index in ipairs(overlays_to_clear) do
-    squirrel_selection.clear_overlay(player_index)
-    squirrel_selection.clear_panel(player_index)
-  end
-end
-
-function squirrel_selection.panel_state(player_index)
-  return get_panels()[player_index]
-end
-
-function squirrel_selection.overlay_state(player_index)
-  local overlay = get_overlays()[player_index]
-  if not overlay then
-    return nil
-  end
-
-  return {
-    squirrel_unit_number = overlay.squirrel_unit_number,
-    surface_index = overlay.surface_index,
-    local_radius = overlay.local_radius,
-    belt_interest_radius = overlay.belt_interest_radius,
-    state = overlay.state,
-    render_count = #overlay.render_ids
-  }
 end
 
 function squirrel_selection.lock_state(player_index)

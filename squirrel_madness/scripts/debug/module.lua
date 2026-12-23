@@ -89,27 +89,19 @@ function module.install(deps)
         return nil
       end
 
-      local cluster = selection.survey.update_for_player(player, station, game.tick)
-      if not cluster then
-        return nil
-      end
-
-      return {
-        region_count = cluster.region_count,
-        member_regions = cluster.member_regions
-      }
+      return selection.survey.show(player, station, game.tick)
     end,
     debug_get_survey_overlay_state = function(player_index)
       storage_lib.ensure()
-      return selection.survey.overlay_state(player_index)
+      return selection.survey.state(player_index)
     end,
     debug_get_survey_panel_state = function(player_index)
       storage_lib.ensure()
-      return selection.survey.panel_state(player_index)
+      return selection.survey.state(player_index)
     end,
     debug_clear_survey_overlay = function(player_index)
       storage_lib.ensure()
-      return selection.survey.clear_overlay(player_index)
+      return selection.survey.clear(player_index)
     end,
     debug_show_squirrel_overlay = function(player_index, surface_index, x, y)
       storage_lib.ensure()
@@ -132,7 +124,7 @@ function module.install(deps)
         return nil
       end
 
-      return selection.squirrel.render_overlay(player, squirrel, game.tick)
+      return selection.squirrel.show(player, squirrel, game.tick)
     end,
     debug_show_squirrel_panel = function(player_index, surface_index, x, y)
       storage_lib.ensure()
@@ -151,20 +143,20 @@ function module.install(deps)
         return nil
       end
 
-      return selection.squirrel.render_panel(player, squirrel, game.tick)
+      return selection.squirrel.show(player, squirrel, game.tick)
     end,
     debug_get_squirrel_panel_state = function(player_index)
       storage_lib.ensure()
-      return selection.squirrel.panel_state(player_index)
+      return selection.squirrel.state(player_index)
     end,
     debug_get_squirrel_overlay_state = function(player_index)
       storage_lib.ensure()
-      return selection.squirrel.overlay_state(player_index)
+      local state = selection.squirrel.state(player_index)
+      return state and state.render_count > 0 and state or nil
     end,
     debug_clear_squirrel_overlay = function(player_index)
       storage_lib.ensure()
-      selection.squirrel.clear_panel(player_index)
-      return selection.squirrel.clear_overlay(player_index)
+      return selection.squirrel.clear(player_index)
     end,
     debug_sync_feeders = function(surface_index)
       storage_lib.ensure()
@@ -192,15 +184,15 @@ function module.install(deps)
         return nil
       end
 
-      return selection.feeder.render_overlay(player, feeder)
+      return selection.feeder.show(player, feeder, game.tick)
     end,
     debug_get_feeder_overlay_state = function(player_index)
       storage_lib.ensure()
-      return selection.feeder.overlay_state(player_index)
+      return selection.feeder.state(player_index)
     end,
     debug_clear_feeder_overlay = function(player_index)
       storage_lib.ensure()
-      return selection.feeder.clear_overlay(player_index)
+      return selection.feeder.clear(player_index)
     end,
     force_recompute_at_position = function(surface_index, x, y)
       storage_lib.ensure()
