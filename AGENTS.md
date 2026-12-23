@@ -22,7 +22,7 @@
 
 - If the user asks to implement a roadmap milestone, first check that milestone in [docs/planned.md](docs/planned.md) for any `Open questions to settle during implementation` note. If unresolved design questions are listed, stop, surface those questions to the user, and resolve them before implementing the affected part of the milestone.
 - When planning milestones, explicitly note whether a playtest is a hard stop before further milestone work and summarize what that playtest must validate.
-- For each milestone, create a manual playtest document for in-game testing. Before writing or changing a playtest, read [docs/manual-playtests.md](docs/manual-playtests.md).
+- Manual playtests are the last resort: cover a milestone with runtime tests, and write a playtest only for what a human must judge, such as looks, feel, and clarity. Before writing or changing a playtest, read and follow [docs/manual-playtests.md](docs/manual-playtests.md).
 
 ## Testing
 
