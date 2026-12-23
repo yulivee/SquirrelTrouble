@@ -40,6 +40,6 @@ Before you add graphics or sounds from someone else, check that the license allo
 | T-Re(e)plant | No Public Derivatives | Do not copy graphics or code. |
 | Unity Asset Store | standard store license | Do not use without written permission to redistribute rendered sprites. |
 
-Arborist (MIT) and Robot Tree Farm update (CC BY-SA 4.0) are dependencies: the mod works with them but contains nothing of theirs. If you copy code from Arborist, include its copyright and permission notice. Do not copy from Robot Tree Farm, because its license would then apply to the result.
+Robot Tree Farm update (CC BY-SA 4.0) is an optional dependency, and Arborist (MIT) is planned as one ([#47](https://github.com/yulivee/SquirrelTrouble/issues/47)). The mod works with them but contains nothing of theirs. If you copy code from Arborist, include its copyright and permission notice. Do not copy from Robot Tree Farm, because its license would then apply to the result.
 
 The mod portal showed these licenses on 2026-12-23, except those of Hurricane046, the free graphics, and Unity.
