@@ -4,6 +4,7 @@
 
 local constants = require("scripts.constants")
 local selection = require("scripts.selection.module")
+local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3400, y = 3000}
 local SURVEY_PANEL = "squirrel_madness_survey_station_panel"
@@ -100,6 +101,20 @@ describe("selection lifecycle", function()
     assert.is_nil(player().gui.left[SURVEY_PANEL])
     assert.is_nil(selection.survey.state(player().index))
     assert.is_true(all_drawn(selection.feeder.state(player().index).render_ids))
+  end)
+
+  it("replaces the station panel with the squirrel panel when a squirrel is selected", function()
+    select(spawn(constants.names.survey_station, -6))
+    assert.is_not_nil(player().gui.left[SURVEY_PANEL])
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel = squirrels.entity_for_squirrel_id(squirrel_id)
+    assert.is_not_nil(squirrel)
+    spawned[#spawned + 1] = squirrel
+    select(squirrel)
+
+    assert.is_nil(player().gui.left[SURVEY_PANEL])
+    assert.is_not_nil(player().gui.left["squirrel_madness_selected_squirrel_panel"])
   end)
 
   it("removes everything when the player selects nothing", function()

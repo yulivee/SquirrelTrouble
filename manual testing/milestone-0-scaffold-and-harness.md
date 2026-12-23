@@ -60,7 +60,6 @@ Checklist:
 - [X] Open the feeder and confirm the UI feels like a one-slot wildlife container, not a broken chest clone.
 - [X] Place a `Forest Survey Station` nearby.
 - [X] Confirm the survey station uses the animated radio-station art, has a grounded readable shadow, occupies a larger radar-like footprint, and can be selected reliably.
-- [ ] Click the survey station and confirm it does not open a chest inventory. Expected result: it behaves like a selectable survey structure, and selecting it outlines the forest regions it will survey.
 - [X] While the survey station stays selected, confirm a survey information panel appears with exact local forest metrics instead of relying only on chat output.
 - [X] Place the `Solar Panel` and a `Small Electric Pole` so the survey station is powered.
 - [X] Press `ALT+S` while the survey station is selected or while standing nearby.
@@ -84,7 +83,7 @@ Setup:
 
 Checklist:
 - [ ] Locate a mature `Nut Tree` and confirm it uses the custom trunk, leaf, and shadow art rather than the vanilla `tree-05` sprites.
-- [ ] Confirm the nut tree reads as visibly larger than the surrounding vanilla trees, with its selection and collision boxes matching the drawn canopy.
+- [ ] The nut tree stands out from the vanilla trees around it, and its selection box fits the drawn canopy.
 - [ ] Mine the nut tree and confirm the remaining stump uses the custom stump art.
 - [ ] Kill a squirrel and confirm the corpse uses the custom dead-squirrel sprite with a grounded shadow, not a recoloured biter corpse.
 - [ ] Confirm the squirrel corpse sits at the correct scale relative to a live squirrel and does not drift off its death position.

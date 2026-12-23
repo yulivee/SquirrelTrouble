@@ -345,6 +345,12 @@ describe("milestone 0 scaffold", function()
     end
   end)
 
+  it("lets the player repair every feeder variant", function()
+    for _, feeder_name in ipairs(constants.feeder_entity_names) do
+      assert.is_false(prototypes.entity[feeder_name].has_flag("not-repairable"))
+    end
+  end)
+
   it("disables vanilla chest item overlays on feeder variants", function()
     for _, name in ipairs({
       constants.names.feeder,

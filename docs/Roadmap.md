@@ -1,7 +1,10 @@
-# Squirrel Trouble Scenario Spec
+# Squirrel Trouble Roadmap
+
+This is the vision for the mod: what the game should become and why. It also describes parts that are not
+built yet. The open milestones and their order are in the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44).
 
 Version: v1
-Status: Working design spec
+Status: Working vision
 Target: Vanilla Factorio scenario on Nauvis, no Space Age
 
 ## Premise
@@ -208,7 +211,8 @@ Rules:
 - should already inhabit healthy forests before the player arrives
 - population upkeep should refill gradually, not in one burst
 - ignored by normal turret targeting
-- can be stepped on
+- keeps its shy distance from the engineer and flees before contact
+- stepping near or onto a squirrel is not rough handling and costs no standing
 - can be killed by player-caused damage
 
 ### Nut Tree
@@ -260,8 +264,8 @@ Rules:
 - squirrels prefer stocked feeders over theft
 - feeders visibly attract squirrels
 - empty feeders increase disappointment and unrest
-- feeder tiers differ by capacity, durability, uptime, and how much region health a stocked feeder
-  credits, not by separate squirrel rulesets
+- feeder tiers differ by capacity, durability, uptime, and how much a stocked feeder counts toward
+  unrest, trust, and habitat pressure, not by separate squirrel rulesets
 - squirrels read every tier the same way; a steel feeder is a better installation, not a different
   promise to the animals
 
@@ -286,9 +290,11 @@ Rules:
 - stays visible and recoverable
 - should feel like an ecological recovery point, not random clutter
 
-### Relocation Drone
+### Relocation
 
-Midgame nonlethal squirrel management tool.
+Midgame nonlethal squirrel management tool. The player selects a squirrel and relocates it with `ALT+R`.
+This interaction is not final: it reads too much like removing squirrels. Drones are a possible later
+form, and v1 does not need them.
 
 Rules:
 
@@ -463,7 +469,7 @@ Squirrels:
 
 - squirrels can steal from belts during visible nuisance bursts
 - carried item and carried count should be visible
-- squirrels should retreat with loot toward forest stashes or feeders
+- squirrels should retreat with loot toward forest stashes
 
 ### Chest Scavenging
 
@@ -572,6 +578,8 @@ Primary feedback channels:
 - clear death and retaliation messages
 - researched Tips and Tricks entries
 
+Region health is partly visible through researched inspection. It is not fully exposed from the start.
+
 The survey station is the main observation tool and should expose:
 
 - forest health
@@ -619,6 +627,7 @@ Design rule:
 
 - peace zones must stay local
 - they should create ecological safe pockets, not globally switch biters off
+- they should reward coexistence locally, but never replace all military planning
 
 ## Research
 
@@ -628,10 +637,12 @@ The squirrel branch should stay compact and practical.
 
 Unlocks:
 
-- nut harvesting
 - nut planting
 - early nut tree management
 - `Wooden Squirrel Feeder`
+
+Harvesting nuts by hand needs no research. Nut trees are the only source of nuts, and both saplings and
+feeders need them.
 
 The feeder sits here, on automation science alone, so the player can answer early squirrel karma
 before it becomes unrecoverable. Playtesting showed that gating it behind logistic science made the
@@ -671,12 +682,13 @@ Unlocks:
 
 Unlocks:
 
-- relocation drones
+- relocation of a selected squirrel into a healthier forest
 
 ### Ecological Stabilization
 
 Unlocks or improves:
 
+- automated nut harvesting
 - stronger nut-tree pollution absorption
 - stronger peace-zone effects
 - better feeder preference
@@ -750,7 +762,8 @@ Design rule:
 
 ## Nauvis Truce Victory
 
-This is the only intended scenario ending.
+This is the intended long-term ending, planned after v1 because it depends on peace zones. In v1, the
+rocket launch ends the scenario with the ecological evaluation from [Ending](#ending).
 
 On rocket launch, award `Nauvis Truce Victory` only if the player proved that the factory, the forest, and nearby hostile life can exist in sustained regional truce.
 
@@ -808,7 +821,7 @@ First playable version should include:
 - feeders
 - nut trees and nuts
 - minimal squirrel misplanting
-- nut-throw retaliation when stepped on
+- nut-throw retaliation after rough handling
 - squirrel death messaging and biter revenge waves
 - unrest and trust logic tied to deforestation and feeding
 - readable player feedback for forest state
@@ -816,29 +829,33 @@ First playable version should include:
 - squirrel-evolution-driven sabotage
 - final rocket-launch scoring presentation
 
+Out of scope for v1:
+
+- trains, wagons, and rail stations: squirrels target only belts and chests
+
 Deferred from MVP:
 
 - population growth and colony scaling
 - advanced desirability tuning
+- natural spreading of nut trees by healthy colonies
 
-Later design candidates, not fully settled:
+After v1, not fully settled:
 
-- relocation interaction and tooling
-- peace zones
-- chest reordering
+- peace zones, kept local and conservative because they are easy to overtune
+- `Nauvis Truce Victory` as the best ending, based on peace zones
+- stronger biter passivity inside peace zones
+- relocation drones
+- range upgrades for the survey station, at an extra power cost
+- cable chewing on power poles at the forest edge, only if machine infestation is not enough
+- squirrel beacons for relocation, only if tests prove that they cannot trap squirrels in loops
+- multiplayer support
+- dangers for squirrels near trains
+- chest reordering at extreme collapse
 
 ## Open Questions
 
-- Should squirrels enter trains and rail stations, or stay limited to belts and chests?
-- How visible should region health be: explicit UI, map overlays, or mostly inferred from behavior?
-- What exactly counts as a minimum viable forest for squirrel respawn after colony collapse?
-- How should the player be told that squirrel collapse is increasing nearby biter pressure?
-- How should homeless squirrels behave before they successfully join a new colony?
-- What are the exact rules for home-colony reassignment after habitat collapse or restoration?
-- What should the relocation interaction actually be: instant click relocation, lure-based diversion, engineer capture and release, or something else harder and more diegetic?
-- How strong can peace zones become before they feel exploitable?
-- Which deeper sabotage should ship first after infestation, if any?
-- How should the final ecological score be weighted so late cleanup cannot erase bad history?
+Open design questions are in the milestone issue that they block, under the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44). Settled answers that
+are not fully built yet are in [QUESTIONS.md](QUESTIONS.md).
 
 ## Tone And Presentation
 
@@ -852,4 +869,4 @@ Desired player emotions:
 - dread when an evolved population wakes back up after fresh habitat damage
 - satisfaction when factory and forest finally coexist
 
-This spec is the baseline document for future extension.
+This roadmap is the baseline document for future extension.

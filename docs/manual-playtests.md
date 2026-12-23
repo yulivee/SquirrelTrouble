@@ -1,84 +1,34 @@
-# Manual Playtest Authoring Guide
+# Manual Playtest Guide
 
-Use this guide when creating or updating manual playtests for Squirrel Trouble.
+A manual playtest is the last resort. An item belongs in a playtest only if a human must judge it: looks, readability, feel, fairness, or clarity. If a runtime test can check it, write the test and leave the item out.
 
-Manual playtests in this repo exist for checks that need a human eye:
-- whether a structure reads clearly in-world
-- whether a scripted sequence feels fair and legible
-- whether visual transitions, hints, and feedback land at the right moment
-- whether a checkpoint save or manual test surface still demonstrates the intended loop
+## Check every item
 
-They are not a fallback for logic that can be asserted in automated tests.
+Apply these steps to each item before you add it or keep it:
 
-## Purpose
+1. Search `squirrel_madness/tests/` for the behavior. If a test covers it, leave the item out.
+2. If a runtime test could cover it, write that test and leave the item out. Recipes, costs, unlocks, counts, timers, state changes, messages, and the presence of an overlay or sprite variant can all be tested.
+3. Otherwise, name what the human judges. If you cannot name it, the item is a missing test.
 
-Manual playtests should cover the player-facing remainder after automated coverage already proves the deterministic parts.
+| Fact: write a test | Judgment: playtest item |
+| --- | --- |
+| The feeder costs 1 wood and 1 iron plate. | The feeder feels affordable in the early game. |
+| The overlay has the protection radius. | The overlay is readable on grass and in forest. |
+| A squirrel retreats to a stash after a theft. | It is clear to the player where the loot went. |
 
-Good manual targets in this repo include:
-- survey station presentation and survey UX
-- nut-tree readability, harvest feedback, and regrowth visibility
-- sapling placement and maturation legibility
-- feeder art-state swaps and upgrade readability
-- squirrel motion, nuisance behavior, theft, retreat, and stash recovery
-- escalation, grief, and other feedback that must feel understandable in play
+The playtest is ready when every item passes step 3.
 
-## Read These Inputs First
+## Write the document
 
-Before writing or updating a playtest, inspect:
-- the relevant implementation under `squirrel_madness/`
-- the related automated tests under `squirrel_madness/tests/`
-- the existing docs in `manual testing/`
-- any supporting design or milestone notes in `docs/`
+- Write a playtest only for behavior that is already in the mod. Read the implementation first; the roadmap also describes parts that are not built yet.
+- Keep one file per milestone in `manual testing/`. If no item is left for a milestone, it needs no file.
+- Write one observation per checkbox, in the words of a player: "the squirrel is easy to track", not "the render object updates".
+- Set new and changed items to `[ ]`. Only a person who played the build marks an item `[X]`.
+- Start from a checkpoint save or a setup shortcut, so that the tester does not need a full run.
+- List known limitations that must not fail the milestone.
+- If the playtest is a hard stop for the next milestone, add a `Current Status` section with what passed, what failed, and what to test next.
 
-Write from shipped behavior and concrete repo state, not from roadmap memory.
-
-## Split The Work Before Writing
-
-Classify each check before adding it to a manual doc.
-
-Use automated coverage for:
-- deterministic state changes
-- exact inventory, timer, or score math
-- scripted transitions that can be asserted from public state or saved state
-- regressions that should fail fast in CI
-
-Use manual coverage for:
-- sprite readability, animation clarity, and scale
-- in-world presentation of structures, wildlife, stashes, and overlays
-- message timing, hint wording, and perceived fairness
-- sequences where the real question is "does this make sense to a player?"
-
-If a check can be made reliable in an automated test, automate it first and mention that coverage in the manual doc.
-
-## Authoring Workflow
-
-1. Re-read the relevant implementation and existing automated tests.
-2. Identify what is already proven by unit or integration coverage.
-3. Keep only the player-visible remainder in the manual checklist.
-4. Anchor the test in a real checkpoint save or a clearly described setup shortcut.
-5. Phrase each checkbox as an observable action and outcome, not an internal assertion.
-
-## Rules For Milestone Playtest Docs
-
-- Keep one file per milestone or tightly related manual test surface.
-- Store the docs in `manual testing/` with stable, descriptive filenames.
-- Start each file with:
-  - `Default start`
-  - `Recommended checkpoint save`
-  - `Scope`
-  - `Automated coverage already exists for`
-- Use scenario sections with:
-  - `Preconditions`
-  - optional `Setup shortcuts`
-  - `Checklist`
-  - `Pass condition`
-- Keep each checkbox narrow. One observable claim per line.
-- When adding or changing checklist items, default them to `[ ]`. Do not pre-mark new or modified checks as `[X]`; manual revalidation must be explicit.
-- Prefer player-facing wording such as `the squirrel is easy to track` over implementation wording such as `the render object updates correctly`.
-- Call out known limitations explicitly when they should not fail the milestone yet.
-- If a milestone is a retest gate, add a `Current Status` section summarizing validated behavior, failures, and the next target.
-
-## Recommended Structure
+## Template
 
 ```md
 # Milestone N: Short Name
@@ -86,37 +36,18 @@ If a check can be made reliable in an automated test, automate it first and ment
 - Default start: ...
 - Recommended checkpoint save: ...
 - Scope: ...
-- Automated coverage already exists for: ...
 
-## Feature Or Scenario Name
+## Scenario Name
 
 Preconditions:
 - ...
 
 Setup shortcuts:
-- Optional `/c` commands or editor shortcuts.
+- Optional `/c` commands or editor steps.
 
 Checklist:
-- [ ] Observable player-facing outcome.
-- [ ] Observable player-facing outcome.
+- [ ] What the tester judges.
 
 Pass condition:
-- Short statement describing what good enough looks like for this milestone.
+- What the tester must notice for this to be good enough.
 ```
-
-## What To Avoid
-
-- Do not manually verify exact counters, timers, or storage fields that are already covered by tests.
-- Do not duplicate large automated test matrices in prose.
-- Do not require a full fresh run if a checkpoint save or local setup shortcut is enough.
-- Do not mix setup steps and validation into one vague checkbox.
-- Do not write playtests for behavior that does not exist in the repo yet.
-- Do not use pass conditions like `looks fine` without saying what the tester should actually notice.
-
-## Maintenance Rule
-
-When Squirrel Trouble changes a milestone, update both:
-- the automated coverage that proves the deterministic parts
-- the manual playtest doc that proves the player-facing parts
-
-If the checkpoint save, test surface, or visible behavior drifts, fix the prose immediately.

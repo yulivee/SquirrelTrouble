@@ -794,38 +794,40 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_nil(overlay)
   end)
 
-  it("lets squirrels visit stocked feeders, eat nuts, and then leave", function()
-    spawn_forest(18, BELT_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 6, BELT_ORIGIN.y)
-    local feeder = track_entity(surface().create_entity({
-      name = constants.names.feeder,
-      position = {x = BELT_ORIGIN.x + 9, y = BELT_ORIGIN.y + 1},
-      force = game.forces.player
-    }))
+  for _, feeder_name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
+    it("lets squirrels visit a stocked " .. feeder_name .. ", eat nuts, and then leave", function()
+      spawn_forest(18, BELT_ORIGIN)
+      local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 6, BELT_ORIGIN.y)
+      local feeder = track_entity(surface().create_entity({
+        name = feeder_name,
+        position = {x = BELT_ORIGIN.x + 9, y = BELT_ORIGIN.y + 1},
+        force = game.forces.player
+      }))
 
-    local inventory = feeder.get_inventory(defines.inventory.chest)
-    assert.is_not_nil(inventory)
-    assert.equal(constants.stocked_feeder_threshold, inventory.insert({
-      name = constants.names.nut,
-      count = constants.stocked_feeder_threshold
-    }))
+      local inventory = feeder.get_inventory(defines.inventory.chest)
+      assert.is_not_nil(inventory)
+      assert.equal(constants.stocked_feeder_threshold, inventory.insert({
+        name = constants.names.nut,
+        count = constants.stocked_feeder_threshold
+      }))
 
-    player().teleport({x = BELT_ORIGIN.x - 10, y = BELT_ORIGIN.y}, surface())
+      player().teleport({x = BELT_ORIGIN.x - 10, y = BELT_ORIGIN.y}, surface())
 
-    remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      constants.squirrel_idle_pause_max
-        + constants.squirrel_move_timeout
-        + constants.squirrel_feeder_visit_duration
-    )
+      remote.call(
+        constants.mod_name,
+        "debug_advance_squirrel_runtime",
+        constants.squirrel_idle_pause_max
+          + constants.squirrel_move_timeout
+          + constants.squirrel_feeder_visit_duration
+      )
 
-    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+      local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
 
-    assert.is_not_nil(snapshot)
-    assert.is_true(inventory.get_item_count(constants.names.nut) < constants.stocked_feeder_threshold)
-    assert.is_false(snapshot.mode == "blocking" and snapshot.intent == "feed")
-  end)
+      assert.is_not_nil(snapshot)
+      assert.is_true(inventory.get_item_count(constants.names.nut) < constants.stocked_feeder_threshold)
+      assert.is_false(snapshot.mode == "blocking" and snapshot.intent == "feed")
+    end)
+  end
 
   it("lets curious squirrels inspect nearby belts once they have ranged to the forest edge", function()
     local trees = spawn_forest(18, BELT_ORIGIN)
