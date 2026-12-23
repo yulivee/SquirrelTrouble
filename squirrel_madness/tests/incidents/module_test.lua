@@ -282,4 +282,36 @@ describe("incidents", function()
     assert.equal(before.region_x, after.region_x)
     assert.equal(before.region_y, after.region_y)
   end)
+
+  it("gives a kill the mourning message and rough handling the harm warning", function()
+    local _, hurt = spawn_squirrel()
+    assert.is_true(hurt.damage(1, player().force, nil, player().character, player().character) > 0)
+    local _, killed = spawn_squirrel()
+    assert.is_true(killed.die(player().force, player().character))
+
+    local keys = {}
+    for _, incident in ipairs(recorded_incidents()) do
+      keys[incident.kind] = incident.message_key
+    end
+
+    assert.equal("message.squirrel-madness-squirrel-harmed-warning", keys["rough-handling"])
+    assert.equal("message.squirrel-madness-squirrel-killed-warning", keys["death"])
+  end)
+
+  it("charts the destination of a relocation", function()
+    local squirrel_id, squirrel_entity = spawn_squirrel_for_relocation()
+    local force = player().force
+    force.clear_chart(surface())
+
+    local incident = incidents.report(
+      "relocation", surface(), squirrel_entity.position, player(), game.tick, {squirrel_id = squirrel_id}
+    )
+    track_relocated_squirrel(squirrel_id)
+
+    assert.is_table(incident)
+    assert.is_true(force.is_chunk_charted(surface(), {
+      x = math.floor(incident.destination_position.x / 32),
+      y = math.floor(incident.destination_position.y / 32)
+    }))
+  end)
 end)

@@ -178,4 +178,51 @@ describe("selection squirrel panel", function()
     assert.equal(1, while_selected)
     assert.equal(2, searches)
   end)
+
+  it("tells the player whether a relocation is possible and why not", function()
+    local _, entity = spawn_squirrel_in_forest()
+    local find_destination = relocation.find_destination
+
+    local function shows(key)
+      selection.squirrel.clear(player().index)
+      selection.squirrel.show(player(), entity, game.tick)
+      for _, label in ipairs(player().gui.left[PANEL_NAME].children[1].children) do
+        if label.caption[1] == "gui.squirrel-madness-squirrel-panel-relocation-" .. key then
+          return label.caption
+        end
+      end
+      return nil
+    end
+
+    local locked = shows("locked")
+
+    player().force.technologies[constants.technologies.wildlife_relocation].researched = true
+    relocation.find_destination = function()
+      return nil, {}
+    end
+    local none = shows("none")
+
+    local destination = {
+      region_x = 4,
+      region_y = 7,
+      forest_health = 80,
+      squirrel_trust = 70,
+      habitat_pressure = 10,
+      tree_mass = 40
+    }
+    relocation.find_destination = function()
+      return destination, {destination}
+    end
+    local ready = shows("ready")
+    local outlook = shows("destination")
+    relocation.find_destination = find_destination
+
+    assert.is_not_nil(locked)
+    assert.is_not_nil(none)
+    assert.is_not_nil(ready)
+    assert.equal("4", tostring(ready[2]))
+    assert.equal("7", tostring(ready[3]))
+    assert.is_not_nil(outlook)
+    assert.equal("80", tostring(outlook[2]))
+  end)
 end)
