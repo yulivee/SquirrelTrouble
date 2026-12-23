@@ -1,4 +1,4 @@
-# Git Usage — second_engineer
+# Git Usage — squirrel_madness
 
 ## Commit message format
 
@@ -31,16 +31,16 @@ Stage only files directly related to the change. Always review `git status` befo
 
 ## Working directory
 
-The shell is always at the repository root (`C:/Code/FactorioMod`). Run git commands directly — never prefix them with `cd /c/Code/FactorioMod &&` or any other `cd`.
+The shell is always at the repository root. Run git commands directly, without a `cd` prefix.
 
 ## Auto-commit after substantial changes
 
-Commit automatically after each substantial change without waiting for the user to ask. A change is substantial if it:
+Commit automatically after each substantial change without waiting for the user to ask. If you are on `main`, create a branch first; changes reach `main` through pull requests. A change is substantial if it:
 
 - Creates or deletes a file
 - Completes a self-contained piece of work (new feature, refactor, fix, docs update)
 
-Do not commit after every tiny edit. Batch related edits (e.g. file + its locale entry + CLAUDE.md update) into one commit. When in doubt, commit.
+Do not commit after every tiny edit. Batch related edits (e.g. file + its locale entry + AGENTS.md update) into one commit. When in doubt, commit.
 
 ## What not to do
 

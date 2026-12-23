@@ -69,11 +69,11 @@ Large runtime modules are organized as package directories rather than single fi
 
 ## Looking up the API
 
-Sources for the lookup order in [AGENTS.md](../AGENTS.md):
+Use these sources in this order:
 
-- Context7: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`
-- Local HTML docs of the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`
-- Local changelog: `C:/Program Files/Factorio/data/changelog.txt`
+1. Context7, to find the API and what it does: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`. Its snippets are partly rewritten summaries, so exact types and signatures can be wrong.
+2. The local HTML docs, for exact types and signatures. They always match the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`.
+3. The local changelog, to find what changed between Factorio versions: `C:/Program Files/Factorio/data/changelog.txt`.
 
 ## Factorio 2.1 API changes
 
