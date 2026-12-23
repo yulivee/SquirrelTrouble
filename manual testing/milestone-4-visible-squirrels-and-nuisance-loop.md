@@ -101,10 +101,8 @@ Preconditions:
 - Stay near the forest edge long enough to spot where stolen items end up.
 
 Checklist:
-- [ ] Look for a visible squirrel stash in or near the forest.
-- [ ] Confirm the stash is readable as a recovery point, not just random clutter.
-- [ ] Confirm stashes spawned inside forest are actually visible from normal play, not hidden behind a tree canopy.
-- [ ] Confirm you can reach and open a forest stash without felling trees to get at it.
+- [ ] A stash reads as a place to get stolen items back, not as random clutter.
+- [ ] A stash inside a forest is easy to spot and to open, without felling trees first.
 - [X] Retrieve items from the stash if the implementation allows it in this slice.
 - [X] Confirm recovered items feel like they were actually stolen earlier.
 - [X] Confirm an emptied stash is no longer an active recovery target.

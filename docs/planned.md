@@ -289,7 +289,7 @@ Deliverables:
 - keep nut trees on `type = "tree"`; do not convert them to `type = "plant"`, which would break canopy
   counting in `regions/recompute.lua` and seeding in `habitat/seeding.lua`
 - leave the machine itself unraidable and let existing belt theft supply the pressure
-- create and use `manual testing/milestone-6.5-nut-harvesting-automation.md`
+- write a playtest for the judgments listed in [#43](https://github.com/yulivee/SquirrelTrouble/issues/43) once the harvester exists
 
 Exit criteria:
 
