@@ -4,6 +4,8 @@
 -- overlay state.
 
 local constants = require("scripts.constants")
+local regions = require("scripts.regions.module")
+local relocation = require("scripts.relocation")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 
@@ -77,6 +79,7 @@ describe("selection squirrel panel", function()
   after_each(function()
     player().selected = nil
     selection.squirrel.reset()
+    player().teleport({x = 0, y = 0}, surface())
 
     for _, entity in ipairs(spawned_entities) do
       if entity.valid then
@@ -123,5 +126,56 @@ describe("selection squirrel panel", function()
     assert.equal("gui.squirrel-madness-squirrel-panel-home", home_caption[1])
     assert.equal(tostring(snapshot.region_x), tostring(home_caption[2]))
     assert.equal(tostring(snapshot.region_y), tostring(home_caption[3]))
+  end)
+
+  -- Pressure rises while the squirrel stays selected.
+  local function raise_pressure(squirrel_id)
+    local home = squirrels.snapshot(squirrel_id).home_position
+    regions.note_tree_loss(surface().index, home, 8, game.tick)
+  end
+
+  it("updates the panel while the squirrel stays selected", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+    -- Squirrels without a player near them are removed.
+    player().teleport({x = ORIGIN.x + 6, y = ORIGIN.y - 6}, surface())
+    player().selected = entity
+    selection.update_for_player(player(), game.tick)
+    local before = selection.squirrel.state(player().index).habitat_pressure
+
+    raise_pressure(squirrel_id)
+
+    async(constants.survey_overlay_refresh_interval * 3)
+    after_ticks(constants.survey_overlay_refresh_interval + 1, function()
+      local panel = selection.squirrel.state(player().index)
+      assert.is_table(panel)
+      assert.is_true(panel.habitat_pressure > before)
+
+      local labels = player().gui.left[PANEL_NAME].children[1].children
+      assert.equal(tostring(panel.habitat_pressure), tostring(labels[3].caption[2]))
+      done()
+    end)
+  end)
+
+  it("searches a relocation destination only for a new selection", function()
+    player().force.technologies[constants.technologies.wildlife_relocation].researched = true
+    local _, entity = spawn_squirrel_in_forest()
+    local searches = 0
+    local find_destination = relocation.find_destination
+    relocation.find_destination = function(...)
+      searches = searches + 1
+      return find_destination(...)
+    end
+
+    player().selected = entity
+    selection.squirrel.show(player(), entity, game.tick)
+    selection.squirrel.refresh_all(game.tick)
+    selection.squirrel.refresh_all(game.tick)
+    local while_selected = searches
+    selection.squirrel.clear(player().index)
+    selection.squirrel.show(player(), entity, game.tick)
+    relocation.find_destination = find_destination
+
+    assert.equal(1, while_selected)
+    assert.equal(2, searches)
   end)
 end)
