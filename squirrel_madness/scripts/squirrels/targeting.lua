@@ -472,7 +472,6 @@ function M.install(deps)
     note_target_cooldown = note_target_cooldown,
     item_desirability = item_desirability,
     choose_belt_item = choose_belt_item,
-    choose_chest_item = choose_chest_item,
     state_wander_distance = state_wander_distance,
     state_local_target_radius = state_local_target_radius,
     find_local_target = find_local_target,

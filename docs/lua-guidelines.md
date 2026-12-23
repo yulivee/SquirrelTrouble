@@ -88,6 +88,10 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 - `LuaEntity::neighbours` is gone, and reading it crashes. For the other end of an underground belt, read `underground_belt_neighbour`. `belt_neighbours` does not contain that end.
 - `LuaPlayer::add_pin()` returns a `LuaPin`, not a chart tag. A `LuaPin` has `index` and `destroy()`, but no `tag_number`. Chart tags from `LuaForce::add_chart_tag()` still have `tag_number`.
 
+## Type check
+
+- Write `game.forces["player"]`, not `game.forces.player`. Both work in the game, but the type check reports the second one as an undefined field. The same applies to `game.surfaces` and `game.players`.
+
 ## Localised strings
 
 - Localised string tables (arrays starting with a translation key) have a **20-parameter limit** in Factorio. The key does not count. If you need more substitutions, split into nested sub-tables: each sub-table counts as one parameter to the outer table. Tables can be nested up to 20 levels deep.

@@ -260,9 +260,11 @@ function squirrel_selection.refresh_locked(tick)
     local player = game.get_player(player_index)
     if player and player.valid and lock then
       local selected = squirrel_selection.current(player)
-      if selected and selected.unit_number == lock.squirrel_unit_number and selected.surface.index == lock.surface_index then
-        -- Keep lock stable while directly selected, but do not force reselection every tick.
-      elseif tick >= (lock.next_refresh_tick or 0) then
+      local is_selected = selected
+        and selected.unit_number == lock.squirrel_unit_number
+        and selected.surface.index == lock.surface_index
+      -- Keep lock stable while directly selected, but do not force reselection every tick.
+      if not is_selected and tick >= (lock.next_refresh_tick or 0) then
         squirrel_selection.refresh(player, tick, true)
         local refreshed_lock = get_locks()[player_index]
         if refreshed_lock then

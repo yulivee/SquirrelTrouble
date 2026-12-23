@@ -5,7 +5,6 @@
 -- unit_number re-keying when an entity is replaced underneath a record.
 
 local feeders = require("scripts.feeders.module")
-local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1200, y = 1200}

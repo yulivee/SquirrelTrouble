@@ -110,10 +110,6 @@ function M.install(deps)
   end
 
   local function flee_goal_position(record, entity, avoid_position)
-    if not record then
-      return nil
-    end
-
     local current_goal = record.flee_goal_position
     if current_goal and avoid_position then
       if math2d.position.distance_squared(current_goal, avoid_position) >= (constants.squirrel_flee_min_distance_from_player ^ 2) then

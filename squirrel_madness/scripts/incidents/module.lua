@@ -21,7 +21,7 @@ local function next_squirrel_incident_id()
   return incident_id
 end
 
-local function record(surface, position, force, player_index, kind, tick, extra)
+local function record(surface, position, player_index, kind, tick, extra)
   local incident_id = next_squirrel_incident_id()
   local coord = regions.position_to_region_coord(position)
   local incident = {
@@ -91,7 +91,7 @@ local function relocate(surface, position, player, tick, squirrel_id)
 
   regions.note_successful_relocation(surface.index, position, 1, tick, result.position)
 
-  local incident = record(surface, position, player.force, player.index, "relocation", tick, {
+  local incident = record(surface, position, player.index, "relocation", tick, {
     destination_region_x = destination.region_x,
     destination_region_y = destination.region_y,
     destination_position = result.position,
@@ -168,7 +168,7 @@ function module.report(kind, surface, position, player, tick, extra)
     position = active_entity.position
   end
 
-  local incident = record(surface, position, player.force, player_index, kind, tick, {})
+  local incident = record(surface, position, player_index, kind, tick, {})
 
   if kind == "death" then
     local escalation = retaliation.escalate(incident)
@@ -177,7 +177,7 @@ function module.report(kind, surface, position, player, tick, extra)
     incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
   end
 
-  retaliation.notify(surface, position, player.force, player_index, incident)
+  retaliation.notify(surface, player.force, player_index, incident)
   return incident
 end
 

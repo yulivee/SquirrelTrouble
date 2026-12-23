@@ -142,11 +142,10 @@ after_each(function()
 end)
 
 describe("milestone 2 habitat recovery", function()
-  local dense_forest
   local recovery_forest
 
   before_each(function()
-    dense_forest = spawn_forest(24, DENSE_FOREST_ORIGIN)
+    spawn_forest(24, DENSE_FOREST_ORIGIN)
     recovery_forest = spawn_forest(18, RECOVERY_ORIGIN)
   end)
 

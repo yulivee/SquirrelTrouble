@@ -39,7 +39,7 @@ function module.install(deps)
         selected_entity = surface.find_entity(constants.names.survey_station, {x = selected_x, y = selected_y})
       end
 
-      local result = selection.survey.resolve_request(game.forces.player, surface, {x = x, y = y}, selected_entity)
+      local result = selection.survey.resolve_request(game.forces["player"], surface, {x = x, y = y}, selected_entity)
       return {
         mode = result.mode,
         source = result.source,
@@ -300,7 +300,7 @@ function module.install(deps)
       -- notes one death and no incident is recorded. The death then starts
       -- grief through the removal handler.
       incidents.report("death", entity.surface, entity.position, nil, game.tick)
-      return entity.die(game.forces.player)
+      return entity.die(game.forces["player"])
     end,
     debug_clear_surface_squirrels = function(surface_index)
       storage_lib.ensure()

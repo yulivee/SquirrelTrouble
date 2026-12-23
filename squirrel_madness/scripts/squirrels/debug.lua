@@ -6,7 +6,6 @@ local render_ops = require("scripts.squirrels.render")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 
-local region_report = state_ops.region_report
 local squirrel_state_for_region = state_ops.squirrel_state_for_region
 local resolve_entity_reference = target_ops.resolve_entity_reference
 local clone_position = position_ops.clone

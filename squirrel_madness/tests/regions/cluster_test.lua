@@ -7,7 +7,6 @@
 local cluster = require("scripts.regions.cluster")
 local factors = require("scripts.regions.factors")
 local regions = require("scripts.regions.module")
-local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
 
 local SPAN = constants.region_tile_span
