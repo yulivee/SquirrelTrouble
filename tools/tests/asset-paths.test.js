@@ -215,9 +215,7 @@ function collectAssetReferences() {
   return references;
 }
 
-test('all referenced asset paths resolve to real files', () => {
-  const references = collectAssetReferences();
-  const factorioRoot = findFactorioRoot();
+function checkAssetReferences(references, factorioRoot) {
   const unresolvedRoots = [];
   const missingFiles = [];
 
@@ -250,4 +248,18 @@ test('all referenced asset paths resolve to real files', () => {
     0,
     `Missing asset files:\n${missingFiles.join('\n')}`
   );
+}
+
+const isOwnAsset = (reference) => reference.modName === 'squirrel_madness';
+
+test('all referenced assets of this mod resolve to real files', () => {
+  checkAssetReferences(collectAssetReferences().filter(isOwnAsset), null);
+});
+
+// GitHub Actions has no Factorio install. Everywhere else, a missing install is an error.
+const factorioRoot = findFactorioRoot();
+const skip = process.env.CI && !factorioRoot ? 'no Factorio install' : false;
+
+test('all referenced assets of the base game and other mods resolve to real files', {skip}, () => {
+  checkAssetReferences(collectAssetReferences().filter((reference) => !isOwnAsset(reference)), factorioRoot);
 });
