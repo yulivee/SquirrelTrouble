@@ -4,7 +4,9 @@ Rules for prototypes, recipes, crafting machines, and technologies. Nearly all o
 
 ## Data stage
 
-- Factorio ignores unknown prototype fields, so a misspelled field does nothing. Check each field name in the prototype docs. The command line option `--check-unused-prototype-data` makes Factorio check for unused fields.
+- Factorio ignores unknown prototype fields, so a misspelled field does nothing. After a prototype change, let Factorio list the unused fields:
+  `factorio --mod-directory <folder with the mod> --check-unused-prototype-data --create <new save file>`
+  Each unused field gives a line such as `Value ROOT.recipe.nut-feeder.enabeld was not used.` A line about a prototype you changed must be gone before you finish.
 - `data.raw` contains only what is loaded so far. In `data.lua`, a check for another mod's prototype misses everything that mod adds in `data-updates.lua` or `data-final-fixes.lua`. Run the check in a later stage, and list the mod as an optional dependency (`? mod-name`) so that it loads first.
 - `data.raw["some-type"]` can be `nil` if no prototype of that type has been registered yet. Always guard with `data.raw["some-type"] and data.raw["some-type"]["name"]` before indexing.
 - `data.raw.item` does not contain all items. Tools, ammo, capsules, modules, armor, and guns have their own types.
@@ -22,7 +24,7 @@ Rules for prototypes, recipes, crafting machines, and technologies. Nearly all o
 
 ## Recipes
 
-- Set the recipe category with `categories`, a list. The old field `category` is ignored.
+- Set the recipe category with `categories`, a list. Factorio 2.1 replaced the old field `category`.
 - A category of its own already keeps a recipe out of hand crafting, because the character crafts only `crafting` and `hand-crafting`. `hide_from_player_crafting` matters only for those two.
 - Results with a chance use `independent_probability` or `shared_probability`. With `independent_probability`, each result has its own roll, so a craft can give all of them or none. For "either A or B", give the results `shared_probability` ranges that do not overlap.
 - Productivity modules work only if the recipe sets `allow_productivity = true` (the default is `false`) and the machine allows the effect.

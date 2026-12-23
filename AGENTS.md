@@ -9,7 +9,7 @@
 - `squirrel_madness/` is the mod root loaded by Factorio and the source of gameplay code.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
 - [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. The epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44) holds the open milestones, one sub-issue each, and their order.
-- `planning/` is design input, not the operational source of truth.
+- `planning/notes/` holds dated notes and long agent replies. They are snapshots; the code and `docs/` win over them.
 
 ## Working Rules
 
@@ -31,7 +31,7 @@
 - Verify behavior through runtime tests. Static tests are only for external artifacts, such as asset/file existence or similar non-behavioral build outputs.
 - Run the smallest command that covers the change:
   - mod change: `npm test` (Node static tests, then Factorio integration tests through [scripts/test-factorio.sh](scripts/test-factorio.sh))
-  - change to only sprite files or `tools/tests/`: `npm run test:node` (static checks of asset paths, mod metadata, and squirrel sprite sheets)
+  - change to only sprite files, locale files, or `tools/tests/`: `npm run test:node`
   - one group of tests while you work: `bash scripts/test-factorio.sh run "incidents"`, where the text matches the test names
   - watch mode: `npm run test:watch`
 - Check the total passed count, not merely the absence of `FAIL`: a load-time mis-wire makes a test file fail to load, which lowers the test count rather than reporting a failure.
@@ -41,14 +41,14 @@
 ## Rule Files and References
 
 - Before your first file change in a session, and before any git work, read and follow [docs/git.md](docs/git.md). It requires you to commit finished work without being asked.
-- Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md). Checked questions are settled decisions.
+- Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md).
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
 - Before adding or changing a prototype, recipe, crafting machine, or technology, read and follow [docs/prototype-guidelines.md](docs/prototype-guidelines.md).
-- Before adding or changing a window, a player message, a circuit connection, a unit command, or code that creates or removes entities, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
+- Before adding or changing a window, a shortcut name in a message, a circuit connection, or a unit command, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
 - To build a release, follow [docs/release-checklist.md](docs/release-checklist.md).
-- Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md).
-- Before calling a Factorio API that the mod does not call yet, or one the changelog lists as changed, follow the lookup order in [docs/lua-guidelines.md](docs/lua-guidelines.md#looking-up-the-api).
+- Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md) for the style, and [docs/asset-requirements.md](docs/asset-requirements.md) for sizes, folders, and licenses.
+- To inspect or change the state of a running game, for example in a playtest, use the debug commands in [docs/debug-helpers.md](docs/debug-helpers.md).
 
 ## Agent skills
 

@@ -1,17 +1,8 @@
----
-path: squirrel_madness/**/*.lua
----
-
 # Factorio Lua Rules — squirrel_madness
 
 These rules capture hard-won lessons from working with the Factorio 2.1 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
 
 Factorio runs Lua 5.2 with [its own additions](https://lua-api.factorio.com/latest/auxiliary/libraries.html). Syntax from Lua 5.3 and later, such as `//` and bitwise operators, does not load.
-
-Two more files hold rules for special cases:
-
-- [prototype-guidelines.md](prototype-guidelines.md): prototypes, recipes, crafting machines, and technologies.
-- [runtime-api-pitfalls.md](runtime-api-pitfalls.md): windows and messages, circuit networks, unit commands, and entities that a script creates or removes.
 
 ## Runtime vs Data stage
 
@@ -44,17 +35,21 @@ Large runtime modules are organized as package directories rather than single fi
 
 - Prefer event-driven bookkeeping and scheduled region updates over broad scans on every tick.
 - Register each Factorio event or custom input only once, from `control.lua` or the central runtime registration function in `scripts/runtime.lua`. A second `script.on_event` for the same event silently replaces the first handler, even with different filters. `script.on_nth_tick` with the same interval behaves the same way.
-- Treat the registered handler as a dispatcher: validate the event payload, filter by entity name/type/input/context, and then call the relevant subsystem function.
-- Do not register the same event independently from feature modules such as `scripts/squirrels/`, `scripts/habitat/`, `scripts/feeders/`, or `scripts/regions/`.
+- Treat the registered handler as a dispatcher: validate the event payload, filter by entity name/type/input/context, and then call the relevant subsystem function. Feature modules such as `scripts/squirrels/` or `scripts/feeders/` export functions and register nothing themselves.
 - When adding a subsystem reaction to an existing event, extend the existing dispatcher. If its registration has an event filter, extend the filter too: `on_entity_damaged` only fires for the squirrel entities, so a reaction to damage on any other entity never runs until that entity is in the filter.
 
 ## Storage / global state
 
 - Use `storage.*` for all persistent runtime state. `global` was renamed to `storage` in Factorio 2.0 — never write `global`.
-- Add every storage key to `ensure()` in `scripts/storage.lua` with `storage.key = storage.key or default`. `on_init` and `on_configuration_changed` both call it. When you remove a key, set it to `nil` there, so that old saves drop it.
-- `on_configuration_changed` does not run when only Lua code changed. It needs a new mod or game version, a changed mod list, startup setting or prototype set, or a migration. To test a new storage key with an existing save, raise the version in `info.json`.
+- Add every storage key to `ensure()` in `scripts/storage.lua` with `storage.key = storage.key or default`. `on_init`, `on_configuration_changed`, and the periodic refresh all call it. When you remove a key, set it to `nil` there, so that old saves drop it.
+- `on_configuration_changed` does not run when only Lua code changed. It needs a new mod or game version, a changed mod list, startup setting or prototype set, or a migration. To test changed code in that handler with an existing save, raise the version in `info.json`.
 - `on_load` may only read `storage`, never write it, and `game` does not exist there. Use it for one thing in this mod: to register an event handler again that was registered under a condition. A player who joins a multiplayer game runs only `control.lua` and `on_load`, so a missing registration causes a desync.
 - Store the `LuaEntity` itself, not its unit number. `game.get_entity_by_unit_number` returns `nil` unless the prototype has the `get-by-unit-number` flag, and in the base game only the character has it.
+
+## Creating and removing entities
+
+- `surface.create_entity` ignores collisions and can place an entity on top of another. Call `surface.can_place_entity` first.
+- `entity.destroy()` raises no event. Do the cleanup yourself, or pass `{raise_destroy = true}` so that this mod and other mods receive `script_raised_destroy`.
 
 ## Player position
 
@@ -64,14 +59,11 @@ Large runtime modules are organized as package directories rather than single fi
 ## Inventories
 
 - `LuaInventory.get_contents()` returns `ItemWithQualityCount[]` (an array of objects), **not** `{[name] = count}`. Always iterate and read `.name` and `.count` from each element.
-- `entity.get_inventory(defines.inventory.crafter_input)` — assembler input slot.
-- `entity.get_inventory(defines.inventory.crafter_output)` — assembler output slot.
-- `entity.get_inventory(defines.inventory.crafter_trash)` — assembler trash slot.
-- `entity.get_inventory(defines.inventory.lab_input)` — lab input slot.
+- The inventories of crafting machines and labs are in [prototype-guidelines.md](prototype-guidelines.md#crafting-machines).
 
 ## Looking up the API
 
-Use these sources in this order:
+Before you call an API that the mod does not call yet, or one that the changelog lists as changed, look it up. Use these sources in this order:
 
 1. Context7, to find the API and what it does: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`. Its snippets are partly rewritten summaries, so exact types and signatures can be wrong.
 2. The local HTML docs, for exact types and signatures. They always match the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`.
@@ -117,5 +109,5 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 ## Mod compatibility
 
 - Always guard Space Age content with `if mods["space-age"] then … end` in data stage, or `if script.active_mods["space-age"] then … end` in runtime.
-- Guard optional-dependency prototype patches with `data.raw["type"] and data.raw["type"]["name"]` before modifying. The guard sees only what is loaded so far, see [prototype-guidelines.md](prototype-guidelines.md#data-stage).
+- Guard changes to prototypes of optional dependencies as described in [prototype-guidelines.md](prototype-guidelines.md#data-stage).
 - Guard remote interface calls with `remote.interfaces["ModName"] and remote.interfaces["ModName"]["function_name"]` before calling.
