@@ -8,6 +8,10 @@
 local storage_lib = require("scripts.storage")
 
 describe("storage setup", function()
+  it("fails on purpose to prove the merge block", function()
+    assert.are.equal(1, 2)
+  end)
+
   local saved_locks
 
   before_each(function()
