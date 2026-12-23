@@ -34,7 +34,6 @@ local direction_to_orientation
 local note_target_cooldown
 local item_desirability
 local choose_belt_item
-local choose_chest_item
 local state_wander_distance
 local state_local_target_radius
 local find_local_target
@@ -354,8 +353,6 @@ local carrying_ops = carrying_module.install({
   ensure_stash = ensure_stash
 })
 
-local carrying_stack_size = carrying_ops.carrying_stack_size
-local carrying_count = carrying_ops.carrying_count
 local carrying_remaining_capacity = carrying_ops.carrying_remaining_capacity
 local deposit = carrying_ops.deposit
 local spill = carrying_ops.spill
@@ -449,7 +446,6 @@ local targeting_ops = targeting_module.install({
 note_target_cooldown = targeting_ops.note_target_cooldown
 item_desirability = targeting_ops.item_desirability
 choose_belt_item = targeting_ops.choose_belt_item
-choose_chest_item = targeting_ops.choose_chest_item
 state_wander_distance = targeting_ops.state_wander_distance
 state_local_target_radius = targeting_ops.state_local_target_radius
 find_local_target = targeting_ops.find_local_target
@@ -910,7 +906,7 @@ function squirrels.on_tick(tick)
       if entity and entity.valid then
         if record.mode == "idle" and tick >= record.next_decision_tick then
           process_idle_decision(record, entity, tick)
-        elseif record.mode == "roam" and maybe_commit_roam_target(record, entity, tick) then
+        elseif record.mode == "roam" and maybe_commit_roam_target(record, entity, tick) then -- luacheck: ignore 542
           -- Roaming excursions commit to real targets once the squirrel reaches them.
         elseif
           record.mode == "roam"

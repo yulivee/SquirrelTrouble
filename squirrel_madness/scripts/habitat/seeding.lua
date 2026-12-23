@@ -170,7 +170,7 @@ function M.ensure_starting_grove(surface)
     return 0
   end
 
-  local player_force = game.forces.player
+  local player_force = game.forces["player"]
   if not player_force then
     return 0
   end

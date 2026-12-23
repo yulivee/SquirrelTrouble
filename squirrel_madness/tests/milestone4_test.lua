@@ -167,16 +167,6 @@ local function stolen_total(origin, item_name)
   return total
 end
 
-local function find_squirrel(report, squirrel_id)
-  for _, squirrel in ipairs(report.squirrels or {}) do
-    if squirrel.squirrel_id == squirrel_id then
-      return squirrel
-    end
-  end
-
-  return nil
-end
-
 local function fill_region_with_forest(region_x, region_y, spacing)
   local area = regions.region_area(region_x, region_y)
   local trees = {}

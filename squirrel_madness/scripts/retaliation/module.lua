@@ -257,7 +257,7 @@ local function launch_retaliation_wave(state, tick)
     return launched_wave
   end
 
-  local enemy_force = game.forces.enemy
+  local enemy_force = game.forces["enemy"]
   local unit_name = retaliation_wave_unit_name(enemy_force, surface, wave.retaliation_level)
   local member_count = retaliation_wave_member_count(wave)
   launched_wave.unit_name = unit_name
@@ -479,7 +479,7 @@ function module.notify_relocation(player, squirrel_id, incident)
   end
 end
 
-function module.notify(surface, position, force, player_index, incident)
+function module.notify(surface, force, player_index, incident)
   local players = connected_force_players(force)
   local direct_player = player_index and game.get_player(player_index) or nil
   local death_site_tag = nil
