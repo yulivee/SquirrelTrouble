@@ -32,8 +32,10 @@
 - Run the smallest command that covers the change:
   - mod change: `npm test` (Node static tests, then Factorio integration tests through [scripts/test-factorio.sh](scripts/test-factorio.sh))
   - change to only sprite files, locale files, or `tools/tests/`: `npm run test:node`
-  - one group of tests while you work: `bash scripts/test-factorio.sh run "incidents"`, where the text matches the test names
+  - one group of tests while you work: `bash scripts/test-factorio.sh run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space)
   - watch mode: `npm run test:watch`
+  - with a game window: `npm run test:gui`
+- Start Factorio only through these commands, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
 - Check the total passed count, not merely the absence of `FAIL`: a load-time mis-wire makes a test file fail to load, which lowers the test count rather than reporting a failure.
 - Test files live in `squirrel_madness/tests/`. Tests for `scripts/<pkg>/<sub>.lua` go in `tests/<pkg>/<sub>_test.lua`, one focused file per submodule. Cross-cutting tests (smoke, milestone) sit flat in `tests/`. Register each file with a `require` line in `scripts/tests.lua`.
 - On WSL with a Windows `factorio.exe` (`FACTORIO_PATH` points to an `.exe`), Factorio logs and errors show Windows paths (`C:\…`). Convert them with `wslpath -u` before reading the files.

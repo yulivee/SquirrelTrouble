@@ -9,5 +9,8 @@
     "base >= 2.1.0",
     "? robot_tree_farm_update"
   ],
-  "description": "Scenario-first scaffold for squirrel-driven industrial ecology on Nauvis. Includes the forest survey station sprite by Hurricane046 under CC BY."
+  "description": "Scenario-first scaffold for squirrel-driven industrial ecology on Nauvis. Includes the forest survey station sprite by Hurricane046 under CC BY.",
+  "package": {
+    "ignore": ["tests/**", "scripts/tests.lua"]
+  }
 }

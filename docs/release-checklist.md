@@ -11,11 +11,12 @@ Follow these steps in order. `<version>` is the new version, and `<last>` is the
    - no tabs and no spaces at the end of a line
 4. Run `npm test`. Done when all tests pass.
 5. Commit, merge to `main` through a pull request, and check out the merged `main`.
-6. Build the zip from the committed files, without the tests:
+6. Build the zip with FMTK. It leaves out the files listed under `package.ignore` in `info.json`:
 
    ```bash
-   git archive --format=zip --prefix=squirrel_madness/ -o squirrel_madness_<version>.zip HEAD:squirrel_madness ':(exclude)tests' ':(exclude)scripts/tests.lua'
+   (cd squirrel_madness && ../node_modules/.bin/fmtk package --outdir ..)
    ```
 
+   Done when `squirrel_madness_<version>.zip` is in the repo root. Do not commit it.
 7. Ask the user to check the zip in the game, installed in place of the working folder: start a new game, load a save from the previous release, and open the changelog in the mod list. Then read `factorio-current.log`. Done when the user confirms all three and the log has no error about the mod or its changelog.
 8. Ask the user before you publish. Then tag the commit with `v<version>` and push the tag. The user uploads the zip to the mod portal.
