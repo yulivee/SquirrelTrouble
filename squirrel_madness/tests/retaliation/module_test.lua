@@ -78,6 +78,17 @@ local function clear_chart_tags()
   end
 end
 
+local function custom_alert_count()
+  local count = 0
+  for _, alerts_by_type in pairs(player().get_alerts({type = defines.alert_type.custom})) do
+    for _, alerts in pairs(alerts_by_type) do
+      count = count + #alerts
+    end
+  end
+
+  return count
+end
+
 describe("retaliation", function()
   before_each(function()
     spawned_entities = {}
@@ -141,5 +152,24 @@ describe("retaliation", function()
     removed_pin.destroy()
     assert.equal(1, retaliation.process_feedback_expiry(entries[1].expires_tick))
     assert.is_true(kept_pin.valid)
+  end)
+
+  it("removes the revenge-source alert when its entry expires", function()
+    player().remove_alert({type = defines.alert_type.custom})
+    spawn_forest()
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+    assert.is_not_nil(squirrel_entity)
+    track_entity(surface().create_entity({
+      name = "biter-spawner",
+      position = {x = squirrel_entity.position.x + 18, y = squirrel_entity.position.y},
+      force = game.forces.enemy
+    }))
+
+    assert.is_true(squirrel_entity.die(player().force, player().character))
+    assert.equal(1, custom_alert_count())
+
+    retaliation.process_feedback_expiry(game.tick + constants.retaliation_feedback_duration)
+    assert.equal(0, custom_alert_count())
   end)
 end)

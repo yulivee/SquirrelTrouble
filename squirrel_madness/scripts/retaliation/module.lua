@@ -389,8 +389,8 @@ function module.process_feedback_expiry(tick)
       if player and player.valid then
         if entry.kind == "death-site-pin" or entry.kind == "relocation-destination-pin" then
           destroy_feedback_pin(entry, player)
-        elseif entry.kind == "revenge-source-alert" and entry.entity_unit_number then
-          local entity = game.get_entity_by_unit_number(entry.entity_unit_number)
+        elseif entry.kind == "revenge-source-alert" then
+          local entity = entry.entity
           if entity and entity.valid then
             player.remove_alert({
               entity = entity,
@@ -544,6 +544,7 @@ function module.notify(surface, position, force, player_index, incident)
           player_index = player.index,
           incident_id = incident.incident_id,
           expires_tick = game.tick + constants.retaliation_feedback_duration,
+          entity = spawner,
           entity_unit_number = spawner.unit_number,
           message = message
         }

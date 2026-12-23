@@ -253,11 +253,12 @@ end
 
 local function on_player_changed_position(event)
   local player = game.get_player(event.player_index)
-  if not (player and player.valid and player.surface) then
+  if not (player and player.valid) then
     return
   end
 
-  local squirrel = find_squirrel_at_position(player.surface, player.position)
+  -- In remote view, position and surface are those of the map view.
+  local squirrel = find_squirrel_at_position(player.physical_surface, player.physical_position)
   if squirrel then
     -- Stepping still reports rough handling until the planned F2 change removes
     -- this path. GLOSSARY.md already describes the state after F2.

@@ -115,6 +115,54 @@ describe("squirrels.belt submodule", function()
     assert.is_nil(record.belt_ride)
   end)
 
+  describe("on an underground belt", function()
+    local entrance
+    local exit
+
+    before_each(function()
+      belt_entity.destroy()
+      entrance = surface().create_entity({
+        name = "underground-belt",
+        position = BELT_POS,
+        force = game.forces.player,
+        direction = defines.direction.east,
+        type = "input"
+      })
+      exit = surface().create_entity({
+        name = "underground-belt",
+        position = {x = BELT_POS.x + 4, y = BELT_POS.y},
+        force = game.forces.player,
+        direction = defines.direction.east,
+        type = "output"
+      })
+      assert.is_not_nil(entrance)
+      assert.is_not_nil(exit)
+    end)
+
+    after_each(function()
+      entrance.destroy()
+      exit.destroy()
+    end)
+
+    it("carries the rider from the entrance to the exit", function()
+      local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+      belt.begin_belt_ride(record, rider, entrance, 100)
+
+      belt.advance_belt_ride(record, rider, 130)
+
+      assert.equal(exit, record.belt_ride.belt.entity)
+    end)
+
+    it("keeps the rider at an exit that leads nowhere", function()
+      local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+      belt.begin_belt_ride(record, rider, exit, 100)
+
+      belt.advance_belt_ride(record, rider, 130)
+
+      assert.equal(exit, record.belt_ride.belt.entity)
+    end)
+  end)
+
   it("prunes active-rider entries that no longer have a record", function()
     storage.squirrel_active_belt_riders[999] = true
 
