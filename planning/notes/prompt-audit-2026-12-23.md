@@ -1,6 +1,8 @@
 # Prompt audit for Claude Opus 5.6, 2026-12-23
 
-Project root: `/mnt/c/Code/SquirrelTrouble`, branch `docs/lua-rules`. Nothing in this report is applied.
+Project root: `/mnt/c/Code/SquirrelTrouble`, branch `docs/lua-rules`.
+
+**Status:** all edits except F11 are applied, and so are the points about `docs/git.md`, `README.md`, and `skill-creator/SKILL.md:122`. `find-docs` stays unchanged. The line numbers below are from before the edits.
 
 ## Assumptions
 

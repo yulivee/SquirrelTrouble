@@ -31,7 +31,7 @@ Stage only files directly related to the change. Always review `git status` befo
 
 ## Working directory
 
-The shell is always at the repository root. Run git commands directly, without a `cd` prefix.
+Run git commands from the repository root, without a `cd` prefix.
 
 ## Auto-commit after substantial changes
 

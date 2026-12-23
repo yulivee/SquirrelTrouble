@@ -1,6 +1,6 @@
 # Factorio Lua Rules — squirrel_madness
 
-These rules capture hard-won lessons from working with the Factorio 2.1 Lua API. Follow them exactly; violating them causes silent data loss or crashes that are difficult to debug.
+Rules for Factorio 2.1 Lua in this mod. Many of these mistakes raise no error when the mod loads: they lose data silently, or crash only when the code runs.
 
 Factorio runs Lua 5.2 with [its own additions](https://lua-api.factorio.com/latest/auxiliary/libraries.html). Syntax from Lua 5.3 and later, such as `//` and bitwise operators, does not load.
 

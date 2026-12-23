@@ -24,7 +24,7 @@ Install these first:
 The repo already includes:
 
 - `.vscode/launch.json` with Factorio debug launch entries
-- `.vscode/settings.json` with Factorio version entries
+- `.vscode/settings.json.example` with Factorio version entries, to copy to your personal `.vscode/settings.json`
 - `scripts/test-factorio.sh` for WSL-friendly Factorio test runs
 - `scripts/factorio-debug-wrapper.sh` for Windows `factorio.exe` launch compatibility
 
@@ -89,7 +89,7 @@ If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The
 1. Start **Windows VS Code**, not WSL VS Code.
 2. Open the repo at `C:\Code\SquirrelTrouble`.
 3. Install the recommended extension `justarandomgeek.factoriomod-debug` if VS Code has not already done so.
-4. Check `.vscode/settings.json` and update the hardcoded paths if your local install differs:
+4. Copy `.vscode/settings.json.example` to `.vscode/settings.json` (git ignores the copy) and set the paths for your machine:
    - `factorioPath`
    - `configPath`
    - optional `docsPath` and `protosPath`
