@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
 local world = require("scripts.habitat.world")
 
@@ -16,19 +17,10 @@ local function get_seeded_chunks(surface_index)
 end
 
 local function collect_seed_candidates(surface, area)
-  local trees = surface.find_entities_filtered({
-    area = area,
-    type = "tree"
-  })
   local candidates = {}
 
-  for _, tree in ipairs(trees) do
-    if
-      tree.valid
-      and tree.name ~= constants.names.nut_tree
-      and tree.name ~= constants.names.nut_tree_harvested
-      and tree.name ~= constants.names.nut_sapling
-    then
+  for _, tree in ipairs(living_trees.find(surface, area)) do
+    if tree.name ~= constants.names.nut_tree and tree.name ~= constants.names.nut_tree_harvested then
       candidates[#candidates + 1] = tree
     end
   end

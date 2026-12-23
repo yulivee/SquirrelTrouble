@@ -85,6 +85,26 @@ describe("habitat.seeding submodule", function()
     }))
   end)
 
+  it("does not turn dead trunks into nut trees", function()
+    local area = area_around(ORIGIN, 32)
+    for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
+      tree.destroy()
+    end
+    for column, name in ipairs(constants.dead_tree_entity_names) do
+      local trunk = surface().create_entity({
+        name = name,
+        position = {x = ORIGIN.x + (column * 4), y = ORIGIN.y}
+      })
+      assert.is_not_nil(trunk)
+      spawned[#spawned + 1] = trunk
+    end
+
+    assert.equal(0, seeding.seed_nut_trees_in_area(surface(), area, 2, true))
+    for _, trunk in ipairs(spawned) do
+      assert.is_true(trunk.valid)
+    end
+  end)
+
   it("marks a chunk seeded even when sparse forest yields no nut trees", function()
     local chunk_position = {x = 47, y = 47}
     local area = {

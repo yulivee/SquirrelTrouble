@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
@@ -160,10 +161,7 @@ function M.install(deps)
   end
 
   local function eligible_spawn_position_in_area(surface, area, existing_count, force)
-    local trees = surface.find_entities_filtered({
-      area = area,
-      type = "tree"
-    })
+    local trees = living_trees.find(surface, area)
     local minimum_distances = {
       constants.squirrel_spawn_player_buffer,
       constants.squirrel_spawn_relaxed_player_buffer
@@ -308,10 +306,7 @@ function M.install(deps)
     end
 
     local target_area = area or chunk_area(chunk_position)
-    local tree_count = surface.count_entities_filtered({
-      area = target_area,
-      type = "tree"
-    })
+    local tree_count = living_trees.count(surface, target_area)
 
     if tree_count < constants.squirrel_chunk_seed_min_tree_count then
       return 0

@@ -1,15 +1,15 @@
 local constants = require("scripts.constants")
+local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
 
 local relocation = {}
 
 local function candidate_score(report, origin_region_x, origin_region_y)
-  local tree_mass = (report.tree_count or 0) + (report.sapling_count or 0) + (report.nut_tree_count or 0)
   local distance = math.abs(report.region_x - origin_region_x) + math.abs(report.region_y - origin_region_y)
 
   return (report.forest_health * 2.0)
     + (report.squirrel_trust * 1.25)
-    + math.min(tree_mass, 32)
+    + math.min(living_trees.forest_mass(report), 32)
     - (report.habitat_pressure * 1.5)
     - (distance * 6)
 end
@@ -24,7 +24,7 @@ function relocation.find_destination(surface, origin_position, tick)
         local region_x = origin_coord.x + dx
         local region_y = origin_coord.y + dy
         local report = regions.get_region_report_by_coord(surface, region_x, region_y, {fresh = true, tick = tick})
-        local tree_mass = (report.tree_count or 0) + (report.sapling_count or 0) + (report.nut_tree_count or 0)
+        local tree_mass = living_trees.forest_mass(report)
 
         if report.forest_health >= constants.relocation_min_forest_health
           and report.habitat_pressure <= constants.relocation_max_habitat_pressure

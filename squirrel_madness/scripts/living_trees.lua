@@ -25,6 +25,16 @@ function living_trees.count(surface, area)
     - surface.count_entities_filtered({area = area, name = not_living_names})
 end
 
+function living_trees.find(surface, area)
+  local trees = {}
+  for _, entity in ipairs(surface.find_entities_filtered({area = area, type = "tree"})) do
+    if living_trees.is_living(entity) then
+      trees[#trees + 1] = entity
+    end
+  end
+  return trees
+end
+
 -- The forest mass of a region or a region report: its living trees, which
 -- include the nut trees, and its saplings.
 function living_trees.forest_mass(report)
