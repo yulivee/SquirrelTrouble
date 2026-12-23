@@ -1,11 +1,10 @@
--- Behavioral tests for scripts/squirrels/belt.lua. Installs the belt mechanics
--- with round-tripping target stubs and exercises them against a live transport
+-- Behavioral tests for scripts/squirrels/belt.lua. Exercises the
+-- belt mechanics against a live transport
 -- belt and rider entity plus real storage, so the ongoing decomposition of the
 -- squirrel runtime cannot silently change belt riding, blocking or theft.
 
 local constants = require("scripts.constants")
-local belt_module = require("scripts.squirrels.belt")
-local render_ops = require("scripts.squirrels.render")
+local belt = require("scripts.squirrels.belt")
 
 local BELT_POS = {x = 220, y = 220}
 
@@ -20,7 +19,6 @@ local function reset_belt_storage()
 end
 
 describe("squirrels.belt submodule", function()
-  local belt
   local belt_entity
   local rider
 
@@ -50,23 +48,6 @@ describe("squirrels.belt submodule", function()
       force = squirrel_force
     })
     assert.is_not_nil(rider)
-
-    belt = belt_module.install({
-      BELT_TYPES = {["transport-belt"] = true, ["underground-belt"] = true, splitter = true},
-      serialize_target = function(entity, target_type, item_name, count)
-        return {entity = entity, target_type = target_type, item_name = item_name, count = count}
-      end,
-      resolve_target_reference = function(_, target)
-        if not target then
-          return nil
-        end
-        return target.entity or belt_entity
-      end,
-      resolve_entity_reference = function(reference)
-        return reference
-      end,
-      direction_to_orientation = render_ops.direction_to_orientation
-    })
   end)
 
   after_each(function()

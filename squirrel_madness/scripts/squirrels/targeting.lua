@@ -4,29 +4,21 @@ local math2d = require("math2d")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 
+local BELT_TYPES = target_ops.BELT_TYPES
 local serialize_target = target_ops.serialize_target
+local target_key = target_ops.target_key
 local resolve_target_reference = target_ops.resolve_target_reference
 local squirrel_state_for_region = state_ops.squirrel_state_for_region
 
 local M = {}
 
 function M.install(deps)
-  local BELT_TYPES = deps.BELT_TYPES
   local CHEST_TYPES = deps.CHEST_TYPES
-  local round_position_key = deps.round_position_key
   local get_target_cooldowns = deps.get_target_cooldowns
   local theft_is_available = deps.theft_is_available
   local start_target_run = deps.start_target_run
   local reached_position = deps.reached_position
   local set_excursion_focus = deps.set_excursion_focus
-
-  local function target_key(entity)
-    if entity.unit_number then
-      return tostring(entity.unit_number)
-    end
-
-    return entity.surface.index .. ":" .. entity.name .. ":" .. round_position_key(entity.position)
-  end
 
   local function target_is_on_cooldown(entity, tick)
     local until_tick = get_target_cooldowns()[target_key(entity)]
@@ -477,7 +469,6 @@ function M.install(deps)
   end
 
   return {
-    target_key = target_key,
     note_target_cooldown = note_target_cooldown,
     item_desirability = item_desirability,
     choose_belt_item = choose_belt_item,

@@ -36,6 +36,16 @@ describe("squirrels.target submodule", function()
     assert.is_nil(target_ops.resolve_entity_by_unit_number(unit_number))
   end)
 
+  it("keys a target by its unit number, or by its place when it has none", function()
+    assert.equal(tostring(entity.unit_number), target_ops.target_key(entity))
+
+    local tree = surface().create_entity({name = "tree-01", position = {x = 226.5, y = 220.5}})
+    assert.is_nil(tree.unit_number)
+    local key = target_ops.target_key(tree)
+    tree.destroy()
+    assert.is_truthy(string.find(key, surface().index .. ":tree-01:", 1, true))
+  end)
+
   it("returns nil from a unit-number lookup with no unit number", function()
     assert.is_nil(target_ops.resolve_entity_by_unit_number(nil))
   end)

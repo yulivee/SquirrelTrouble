@@ -7,8 +7,8 @@ local storage_ops = require("scripts.squirrels.storage")
 local targeting_module = require("scripts.squirrels.targeting")
 local render_ops = require("scripts.squirrels.render")
 local carrying_module = require("scripts.squirrels.carrying")
-local stash_module = require("scripts.squirrels.stash")
-local belt_module = require("scripts.squirrels.belt")
+local stash_ops = require("scripts.squirrels.stash")
+local belt_ops = require("scripts.squirrels.belt")
 local debug_module = require("scripts.squirrels.debug")
 local view_module = require("scripts.squirrels.view")
 local population_module = require("scripts.squirrels.population")
@@ -19,12 +19,6 @@ local roam_ops = require("scripts.squirrels.roam")
 local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
-local BELT_TYPES = {
-  ["transport-belt"] = true,
-  ["underground-belt"] = true,
-  splitter = true
-}
-
 local CHEST_TYPES = {
   container = true,
   ["logistic-container"] = true
@@ -34,7 +28,6 @@ local stop_entity
 local process_idle_decision
 local theft_is_available
 local start_target_run
-local target_key
 local destroy_render
 local sync_render
 local direction_to_orientation
@@ -59,7 +52,6 @@ local function is_squirrel_entity(entity)
 end
 
 local clone_position = position_ops.clone
-local round_position_key = position_ops.round_key
 local player_position_for_index = position_ops.player_position_for_index
 local position_with_offset = position_ops.with_offset
 local reached_position = position_ops.reached_position
@@ -166,11 +158,6 @@ local function resolve_target(record)
   return resolve_target_reference(record.surface_index, record.target)
 end
 
-local belt_ops = belt_module.install({
-  BELT_TYPES = BELT_TYPES,
-  direction_to_orientation = direction_to_orientation
-})
-
 clear_belt_ride = belt_ops.clear_belt_ride
 local begin_belt_ride = belt_ops.begin_belt_ride
 local advance_belt_ride = belt_ops.advance_belt_ride
@@ -193,8 +180,6 @@ end
 destroy_render = render_ops.destroy_render
 
 sync_render = render_ops.sync_render
-
-local stash_ops = stash_module.install({})
 
 local set_record_stash = stash_ops.set_record_stash
 local inventory_total_count = stash_ops.inventory_total_count
@@ -453,9 +438,7 @@ start_target_run = function(record, entity, target, intent, tick)
 end
 
 local targeting_ops = targeting_module.install({
-  BELT_TYPES = BELT_TYPES,
   CHEST_TYPES = CHEST_TYPES,
-  round_position_key = round_position_key,
   get_target_cooldowns = get_target_cooldowns,
   theft_is_available = theft_is_available,
   start_target_run = start_target_run,
@@ -463,7 +446,6 @@ local targeting_ops = targeting_module.install({
   set_excursion_focus = set_excursion_focus
 })
 
-target_key = targeting_ops.target_key
 note_target_cooldown = targeting_ops.note_target_cooldown
 item_desirability = targeting_ops.item_desirability
 choose_belt_item = targeting_ops.choose_belt_item
@@ -1149,7 +1131,6 @@ local debug_ops = debug_module.install({
   find_excursion_target = find_excursion_target,
   inventory_total_count = inventory_total_count,
   item_desirability = item_desirability,
-  target_key = target_key,
   on_tick = squirrels.on_tick,
   snapshot = view_ops.snapshot
 })

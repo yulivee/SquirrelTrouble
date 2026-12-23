@@ -27,10 +27,10 @@ Large runtime modules are organized as package directories rather than single fi
 - Split a module by cohesive subsystem, ordering extractions by inbound coupling (smallest, least-depended-on first). Keep the most entangled core (state machine, tick loop) in `module.lua`.
 - Dependency direction (see the `require()` rules above):
   - A submodule may directly `require` only leaf modules it does not cycle with (e.g. `constants`, `scripts.<pkg>.position`, `scripts.<pkg>.storage`, `scripts.regions.module`). Never directly require a sibling subsystem you also call back into.
-  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`flee`, `targeting`, `carrying`, `stash`).
-  - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`) are plain tables required directly — no `install`.
+  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`flee`, `targeting`, `carrying`).
+  - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`, `stash`, `belt`) are plain tables required directly — no `install`.
 - Preserve forward-declared-local upvalues when extracting. Leave the `local X` declaration and its assignment site in place; only swap the inline body for `X = ops.X`. Moving a declaration below a closure that captures it produces a nil upvalue that no grep or parse check will catch.
-- Test submodules behaviorally at runtime: `install` the submodule with controllable stubs and exercise the real logic against real prototypes, entities, inventories, and `storage`.
+- Test submodules behaviorally at runtime: if the submodule has an `install`, call it with controllable stubs, and exercise the real logic against real prototypes, entities, inventories, and `storage`.
 - Every extraction must keep the full suite green, checked by the total passed count (see `## Testing` in [AGENTS.md](../AGENTS.md)).
 
 ## Runtime event registration
