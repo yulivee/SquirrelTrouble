@@ -72,7 +72,10 @@ local function print_cluster_report(player, cluster)
     cluster.reforestation_bonus,
     cluster.empty_feeder_penalty,
     cluster.recent_tree_loss_penalty,
-    cluster.rolling_pollution_penalty
+    cluster.rolling_pollution_penalty,
+    cluster.squirrel_death_penalty,
+    cluster.rough_handling_penalty,
+    cluster.relocation_bonus
   })
 end
 
