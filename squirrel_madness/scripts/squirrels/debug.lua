@@ -29,7 +29,7 @@ function M.install(deps)
   local perform_belt_theft = deps.perform_belt_theft
   local process_arrival = deps.process_arrival
   local ensure_stash = deps.ensure_stash
-  local deposit_or_spill = deps.deposit_or_spill
+  local deposit = deps.deposit
   local send_home = deps.send_home
   local perform_chest_scavenge = deps.perform_chest_scavenge
   local find_local_target = deps.find_local_target
@@ -140,7 +140,7 @@ function M.install(deps)
     end
 
     entity = resolve_entity_reference(record.entity) or entity
-    deposit_or_spill(record, entity)
+    deposit(record, entity)
     send_home(record, entity, current_tick)
 
     return {
@@ -263,7 +263,7 @@ function M.install(deps)
       entity.teleport(stash.position)
     end
 
-    deposit_or_spill(record, entity)
+    deposit(record, entity)
     send_home(record, entity, tick or game.tick)
 
     return {

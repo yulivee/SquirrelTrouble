@@ -26,7 +26,9 @@ function M.install(deps)
     return math.max(0, carrying_stack_size(item_name) - carrying_count(record, item_name))
   end
 
-  local function deposit_or_spill(record, entity)
+  -- Puts the cargo into the stash. Returns false and keeps the cargo when no
+  -- stash can take it.
+  local function deposit(record, entity)
     if not record.carrying then
       return true
     end
@@ -49,6 +51,29 @@ function M.install(deps)
     return false
   end
 
+  -- Drops the cargo on the ground. Call it when a squirrel leaves the place
+  -- where it carries the cargo, so that stolen items are never lost.
+  local function spill(record, surface, position)
+    if not record.carrying then
+      return
+    end
+
+    surface.spill_item_stack({
+      position = position,
+      stack = record.carrying,
+      enable_looted = true,
+      force = nil,
+      allow_belts = false
+    })
+    clear_carrying(record, nil)
+  end
+
+  local function deposit_or_spill(record, entity)
+    if not deposit(record, entity) then
+      spill(record, entity.surface, entity.position)
+    end
+  end
+
   local function set_carrying(record, entity, item_name, count)
     local total = count
 
@@ -62,10 +87,11 @@ function M.install(deps)
   end
 
   return {
-    clear_carrying = clear_carrying,
     carrying_stack_size = carrying_stack_size,
     carrying_count = carrying_count,
     carrying_remaining_capacity = carrying_remaining_capacity,
+    deposit = deposit,
+    spill = spill,
     deposit_or_spill = deposit_or_spill,
     set_carrying = set_carrying
   }

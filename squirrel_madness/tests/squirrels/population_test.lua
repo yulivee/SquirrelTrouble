@@ -41,8 +41,7 @@ describe("squirrels.population submodule", function()
         removed_ids[squirrel_id] = true
         storage.squirrels[squirrel_id] = nil
       end,
-      deposit_or_spill = function() return true end,
-      clear_carrying = function() end
+      deposit_or_spill = function() end
     }
     for key, value in pairs(overrides or {}) do
       deps[key] = value

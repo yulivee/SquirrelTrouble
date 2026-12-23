@@ -82,7 +82,7 @@ describe("squirrels.carrying submodule", function()
   it("treats an empty squirrel as already deposited", function()
     local record = {surface_index = surface().index}
 
-    assert.is_true(carrying.deposit_or_spill(record, {position = {x = 200, y = 200}}))
+    assert.is_true(carrying.deposit(record, {position = {x = 200, y = 200}}))
   end)
 
   it("deposits carried loot into the stash and clears it", function()
@@ -91,7 +91,7 @@ describe("squirrels.carrying submodule", function()
       carrying = {name = constants.names.nut, count = 4}
     }
 
-    local ok = carrying.deposit_or_spill(record, {position = {x = 200, y = 200}})
+    local ok = carrying.deposit(record, {position = {x = 200, y = 200}})
 
     assert.is_true(ok)
     assert.is_nil(record.carrying)
@@ -106,17 +106,30 @@ describe("squirrels.carrying submodule", function()
       carrying = {name = constants.names.nut, count = 4}
     }
 
-    local ok = without_stash.deposit_or_spill(record, {position = {x = 200, y = 200}})
+    local ok = without_stash.deposit(record, {position = {x = 200, y = 200}})
 
     assert.is_false(ok)
     assert.equal(4, record.carrying.count)
   end)
 
-  it("clears carried loot and refreshes the render", function()
-    local record = {carrying = {name = constants.names.nut, count = 2}}
+  it("spills carried loot on the ground when no stash is available", function()
+    local without_stash = install_with_stash(nil)
+    local position = {x = 206, y = 206}
+    local record = {
+      surface_index = surface().index,
+      carrying = {name = constants.names.nut, count = 4}
+    }
 
-    carrying.clear_carrying(record, nil)
+    without_stash.deposit_or_spill(record, {surface = surface(), position = position})
 
+    local spilled = 0
+    for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = position, radius = 8})) do
+      if item.stack.name == constants.names.nut then
+        spilled = spilled + item.stack.count
+        item.destroy()
+      end
+    end
+    assert.equal(4, spilled)
     assert.is_nil(record.carrying)
     assert.is_true(sync_calls >= 1)
   end)
