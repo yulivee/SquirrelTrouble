@@ -8,7 +8,7 @@
 
 - `squirrel_madness/` is the mod root loaded by Factorio and the source of gameplay code.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
-- `planning/` and `docs/brainstorm-*.md` are design input, not the operational source of truth.
+- `planning/` is design input, not the operational source of truth.
 
 ## Working Rules
 
