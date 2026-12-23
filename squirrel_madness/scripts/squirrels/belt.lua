@@ -104,8 +104,8 @@ local function belt_output_entity(belt_entity)
     return outputs[1]
   end
 
-  if belt_entity.type == "underground-belt" and belt_entity.neighbours and belt_entity.neighbours.valid then
-    return belt_entity.neighbours
+  if belt_entity.type == "underground-belt" and belt_entity.belt_to_ground_type == "input" then
+    return belt_entity.underground_belt_neighbour
   end
 
   return nil
