@@ -209,16 +209,19 @@ local function advance_belt_ride(record, entity, tick)
   return true
 end
 
-local function remove_belt_item(belt_entity, item_name, count)
+-- Takes items of one quality: the given one, or else the first that it finds.
+-- Returns the count and the quality.
+local function remove_belt_item(belt_entity, item_name, count, quality)
   local max_line_index = math.min(belt_entity.get_max_transport_line_index(), constants.squirrel_transport_line_scan_limit)
 
   for line_index = 1, max_line_index do
     local line = belt_entity.get_transport_line(line_index)
 
     if line and line.valid then
-      local removed = line.remove_item({name = item_name, count = count or 1})
-      if removed > 0 then
-        return removed
+      for _, item in ipairs(line.get_contents()) do
+        if item.name == item_name and (not quality or item.quality == quality) then
+          return line.remove_item({name = item_name, count = count or 1, quality = item.quality}), item.quality
+        end
       end
     end
   end

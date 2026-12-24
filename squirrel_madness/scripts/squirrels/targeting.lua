@@ -79,7 +79,7 @@ function M.install(deps)
     return score
   end
 
-  local function choose_belt_item(entity, preferred_item_name, allow_empty)
+  local function choose_belt_item(entity, preferred_item_name, allow_empty, quality)
     if not BELT_TYPES[entity.type] then
       return nil
     end
@@ -92,7 +92,7 @@ function M.install(deps)
 
       if line and line.valid then
         for _, detail in ipairs(line.get_detailed_contents()) do
-          if detail.stack and detail.stack.valid_for_read then
+          if detail.stack and detail.stack.valid_for_read and (not quality or detail.stack.quality.name == quality) then
             local item_name = detail.stack.name
             local score = item_desirability(item_name)
             if preferred_item_name and preferred_item_name == item_name then
@@ -379,7 +379,7 @@ function M.install(deps)
     return scan_targets_near_position(record, state, report, tick, origin_position, home_limit, nil, home_limit)
   end
 
-  local function find_nearby_belt_target(record, state, report, tick, origin_position, item_name)
+  local function find_nearby_belt_target(record, state, report, tick, origin_position, item_name, quality)
     local surface = game.surfaces[record.surface_index]
     if not surface then
       return nil
@@ -393,7 +393,7 @@ function M.install(deps)
         and not target_is_on_cooldown(entity, tick)
         and not belt_is_protected(record.surface_index, entity.position)
       then
-        local opportunity = choose_belt_item(entity, item_name)
+        local opportunity = choose_belt_item(entity, item_name, false, quality)
         if opportunity and opportunity.item_name == item_name then
           local candidate = build_squirrel_target(record, opportunity, origin_position, tick, constants.squirrel_belt_handoff_radius, home_limit)
           if candidate and (not best or candidate.score > best.score) then
