@@ -583,14 +583,17 @@ local function perform_belt_theft(record, entity, tick)
     return true
   end
 
-  local removed = remove_belt_item(
+  -- Cargo from a save of an older version has no quality and is normal.
+  local cargo_quality = record.carrying and (record.carrying.quality or "normal") or nil
+  local removed, quality = remove_belt_item(
     belt_entity,
     item_name,
-    math.min(constants.squirrel_belt_grab_amount, remaining_capacity)
+    math.min(constants.squirrel_belt_grab_amount, remaining_capacity),
+    cargo_quality
   )
   if removed <= 0 then
     local report = region_report(record.surface_index, record.region_x, record.region_y, tick)
-    local replacement = find_nearby_belt_target(record, record.state, report, tick, entity.position, item_name)
+    local replacement = find_nearby_belt_target(record, record.state, report, tick, entity.position, item_name, cargo_quality)
     if replacement then
       record.target = replacement
       record.mode = "blocking"
@@ -612,7 +615,7 @@ local function perform_belt_theft(record, entity, tick)
   end
 
   local started_empty_handed = not record.carrying
-  set_carrying(record, entity, item_name, removed)
+  set_carrying(record, entity, item_name, removed, quality)
 
   if started_empty_handed then
     record.last_action_tick = tick
@@ -656,13 +659,20 @@ local function perform_chest_scavenge(record, entity, tick)
     return false
   end
 
-  local removed = inventory.remove({name = item_name, count = count})
+  local removed, quality = 0, nil
+  for _, item in ipairs(inventory.get_contents()) do
+    if item.name == item_name then
+      quality = item.quality
+      removed = inventory.remove({name = item_name, count = count, quality = quality})
+      break
+    end
+  end
   if removed <= 0 then
     send_home(record, entity, tick)
     return false
   end
 
-  set_carrying(record, entity, item_name, removed)
+  set_carrying(record, entity, item_name, removed, quality)
   record.last_action_tick = tick
   note_target_cooldown(chest, tick)
   local activity = region_from_record(record)

@@ -926,6 +926,40 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_true(snapshot.render_count)
   end)
 
+  describe("with items of another quality", function()
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    local QUALITY = "quality-unknown"
+
+    local function spawn_beside_belt(item_name, count, quality)
+      local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_ORIGIN.x + 6, y = BELT_ORIGIN.y}, game.tick)
+      local belt = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 1, item_name, 0)[1]
+      for _ = 1, count do
+        assert.is_true(belt.get_transport_line(1).insert_at_back({name = item_name, count = 1, quality = quality}))
+      end
+      return squirrel_id, belt
+    end
+
+    it("keeps the quality of an item that it takes from a belt", function()
+      local squirrel_id, belt = spawn_beside_belt("iron-plate", 1, QUALITY)
+
+      squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, belt.position, game.tick)
+
+      assert.same({name = "iron-plate", count = 1, quality = QUALITY}, storage.squirrels[squirrel_id].carrying)
+      assert.equal(0, total_belt_item_count({belt}, "iron-plate"))
+    end)
+
+    it("does not mix qualities, and goes home when the belt has only another quality", function()
+      local squirrel_id, belt = spawn_beside_belt("iron-plate", 1, "normal")
+      storage.squirrels[squirrel_id].carrying = {name = "iron-plate", count = 1, quality = QUALITY}
+
+      local snapshot = squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, belt.position, game.tick)
+
+      assert.same({name = "iron-plate", count = 1, quality = QUALITY}, storage.squirrels[squirrel_id].carrying)
+      assert.equal(1, total_belt_item_count({belt}, "iron-plate"))
+      assert.equal("retreat", snapshot.mode)
+    end)
+  end)
+
   it("diverts nearby belt theft into feeder visits once a stocked feeder pacifies that belt area", function()
     local trees = spawn_forest(18, BELT_ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 6, BELT_ORIGIN.y)
@@ -1268,7 +1302,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     expect_rate_limited_thefts()
   end)
 
-  local function start_chest_scenario(trees_to_fell, on_finished)
+  local function start_chest_scenario(trees_to_fell, on_finished, quality)
     local trees = spawn_forest(18, CHEST_ORIGIN)
     remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
     player().teleport({x = CHEST_ORIGIN.x - 12, y = CHEST_ORIGIN.y}, surface())
@@ -1278,7 +1312,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
       force = game.forces.player
     }))
     local inventory = chest.get_inventory(defines.inventory.chest)
-    assert.equal(80, inventory.insert({name = "iron-gear-wheel", count = 80}))
+    assert.equal(80, inventory.insert({name = "iron-gear-wheel", count = 80, quality = quality}))
     fell_trees(trees, trees_to_fell)
 
     run_real_ticks(function()
@@ -1297,6 +1331,17 @@ describe("milestone 4 squirrel nuisance runtime", function()
       assert.equal(0, remaining)
       assert.equal(80, stolen_total(CHEST_ORIGIN, "iron-gear-wheel"))
     end)
+  end)
+
+  it("keeps the quality of loot from a chest until it is in the stash", function()
+    local quality = "quality-unknown"
+    start_chest_scenario(8, function()
+      local stashed = 0
+      for _, stash in ipairs(surface().find_entities_filtered({area = square_area(CHEST_ORIGIN, 64), name = constants.names.stash})) do
+        stashed = stashed + stash.get_inventory(defines.inventory.chest).get_item_count({name = "iron-gear-wheel", quality = quality})
+      end
+      assert.equal(80, stashed)
+    end, quality)
   end)
 
   it("does not treat feeders as chest-scavenge targets", function()

@@ -74,14 +74,16 @@ function M.install(deps)
     end
   end
 
-  local function set_carrying(record, entity, item_name, count)
+  -- A squirrel carries one quality at a time, so more of the same item must
+  -- have the quality of the cargo.
+  local function set_carrying(record, entity, item_name, count, quality)
     local total = count
 
     if record.carrying and record.carrying.name == item_name then
       total = record.carrying.count + count
     end
 
-    record.carrying = {name = item_name, count = total}
+    record.carrying = {name = item_name, count = total, quality = quality}
     record.last_loot_name = item_name
     sync_render(record, entity)
   end
