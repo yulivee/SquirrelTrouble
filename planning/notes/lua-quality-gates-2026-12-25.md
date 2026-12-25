@@ -2,6 +2,11 @@
 
 Question: which tools give this mod mutation testing and a CRAP gate?
 
+Update, same day: coverage, the CRAP check, and a mutation test script are now in the repository, see `## Testing` in [AGENTS.md](../../AGENTS.md). The trial of `lmut` corrected two points below:
+
+- The tests take most of the time, not the start of Factorio. With only the matching tests, 212 mutants of `scripts/regions/math.lua` took 89 s with 6 workers. 202 were killed and 10 survived.
+- Parallel workers do work: the script gives each run its own data directory.
+
 ## Result
 
 - **Mutation testing:** [lua-mutation-test](https://github.com/lua-mutation-test/lua-mutation-test) (`lmut`) is the best match for Stryker.NET. It is young and needs a wrapper to work with Factorio.

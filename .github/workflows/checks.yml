@@ -69,6 +69,11 @@ jobs:
       - run: bash scripts/test-factorio.sh run
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
+      - name: Check complexity and coverage (CRAP)
+        run: npm run check:crap
+        env:
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - name: Show the Factorio log
         if: ${{ failure() }}
         run: cat ../.factorio-test/factorio-current.log

@@ -1,0 +1,49 @@
+name: Mutation tests
+
+# Slow, and its score includes changes that no test can notice. So a person starts it, and it blocks nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: Lua file to change
+        required: true
+        default: squirrel_madness/scripts/regions/math.lua
+      filter:
+        description: Tests to run for each change (Lua pattern without spaces)
+        required: true
+        default: regions.math
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Mutation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Keep both values the same as in checks.yml.
+      FACTORIO_VERSION: 2.1.28
+      FACTORIO_SHA256: 5f207455970c4cfb9eee40c258c08122c7544a2b1f2bcf9d02bb94d901c33cbb
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the headless Factorio server
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/factorio.tar.xz" \
+            "https://factorio.com/get-download/$FACTORIO_VERSION/headless/linux64"
+          echo "$FACTORIO_SHA256  $RUNNER_TEMP/factorio.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/factorio.tar.xz" -C "$RUNNER_TEMP"
+      - run: npm run test:mutation -- "$FILE" "$FILTER"
+        env:
+          FILE: ${{ inputs.file }}
+          FILTER: ${{ inputs.filter }}
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mutation-report
+          path: mutation-report.html

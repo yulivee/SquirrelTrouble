@@ -1,0 +1,7 @@
+{
+  "squirrel_madness/scripts/runtime.lua:on_entity_created": 54,
+  "squirrel_madness/scripts/selection/squirrel.lua:squirrel_selection.refresh": 60.9,
+  "squirrel_madness/scripts/squirrels/targeting.lua:maybe_commit_roam_target": 51.1,
+  "squirrel_madness/scripts/squirrels/targeting.lua:refresh_target_from_entity": 56,
+  "squirrel_madness/scripts/storage.lua:storage_lib.ensure": 38
+}

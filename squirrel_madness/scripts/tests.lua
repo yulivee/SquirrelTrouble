@@ -1,5 +1,8 @@
 -- Test coordinator: require all FactorioTest files here.
 
+-- First, so that it sees all tests.
+require("tests.coverage")
+
 require("tests.smoke_test")
 require("tests.storage_test")
 require("tests.living_trees_test")
