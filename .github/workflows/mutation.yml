@@ -1,10 +1,11 @@
 name: Mutation tests
 
-# Every night, for the Lua files that changed since the last successful night.
+# With the schedule, it tests the Lua files that changed since the last successful night.
 # The score includes changes that no test can notice, so a low score fails nothing.
 on:
-  schedule:
-    - cron: "17 2 * * *"
+  # Off until the large modules are split: a file without its own test file can take hours.
+  # schedule:
+  #   - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       file:

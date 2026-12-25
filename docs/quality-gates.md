@@ -58,6 +58,6 @@ The script changes one Lua file in many small ways. For each change it runs the 
 
 - **Local:** `npm run test:mutation -- <lua file>` writes `mutation-report.html`.
 - **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The report is an artifact of the run.
-- **Every night:** the same workflow tests each script on `main` that changed, or whose test file changed, since the last successful night.
+- **Every night, not active yet:** with its schedule turned on, the same workflow tests each script on `main` that changed, or whose test file changed, since the last successful night. The schedule stays off until the large modules are split.
 
 Go through every survivor. If the change makes the mod behave differently, add a test that fails with it. If the behavior stays the same, no test can notice it, so leave it: a score below 100 % is normal.
