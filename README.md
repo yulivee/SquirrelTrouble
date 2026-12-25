@@ -112,28 +112,30 @@ Important:
 
 The checked-in VS Code debug setup does **not** use your normal `%AppData%\Factorio` profile.
 
-It uses the repo-local test/debug profile instead:
+It uses the test profile instead, in the folder `.factorio-test` next to the repo:
 
-- `.vscode/settings.json` points `configPath` at `C:\Code\SquirrelTrouble\.factorio-test\config.ini`
-- that config sets Factorio `write-data` to `C:\Code\SquirrelTrouble\.factorio-test`
-- the active debug mod directory is therefore `C:\Code\SquirrelTrouble\.factorio-test\mods`
+- `.vscode/settings.json` points `configPath` at `C:\Code\.factorio-test\config.ini`
+- that config sets Factorio `write-data` to `C:\Code\.factorio-test`
+- the active debug mod directory is therefore `C:\Code\.factorio-test\mods`
+
+If you also run the tests in WSL with a Linux Factorio, give the debugger its own folder and `config.ini`, because those test runs write Linux paths into this one.
 
 That means:
 
 - the debugger will not load `squirrel_madness` from `%AppData%\Factorio\mods`
 - seeing no `squirrel_madness` in `%AppData%\Factorio\mods` is expected during this workflow
-- the live debug copy of the mod is the folder at `.factorio-test/mods/squirrel_madness`
+- the live debug copy of the mod is the folder at `../.factorio-test/mods/squirrel_madness`
 
 Why that works:
 
 - `.vscode/launch.json` uses `manageMod: true`
-- the `factoriomod-debug` extension copies or manages the repo mod into `.factorio-test/mods`
+- the `factoriomod-debug` extension copies or manages the repo mod into `../.factorio-test/mods`
 - launching the checked-in debug configs runs Factorio against that isolated profile
 
 Practical consequence:
 
-- if you are debugging and want to verify what the game is actually loading, inspect `.factorio-test/mods/squirrel_madness`
-- if behavior in the debug game does not match the repo, compare the repo files to the copy in `.factorio-test/mods/squirrel_madness`
+- if you are debugging and want to verify what the game is actually loading, inspect `../.factorio-test/mods/squirrel_madness`
+- if behavior in the debug game does not match the repo, compare the repo files to the copy in `../.factorio-test/mods/squirrel_madness`
 
 ### Repository Paths
 

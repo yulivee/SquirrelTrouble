@@ -7,19 +7,19 @@
         {
             "name": "Factorio (standalone, Windows)",
             "factorioPath": "C:/Program Files/Factorio/bin/x64/factorio.exe",
-            "configPath": "C:/path/to/SquirrelTrouble/.factorio-test/config.ini"
+            "configPath": "C:/path/to/.factorio-test/config.ini"
         },
         {
             "name": "Factorio (WSL wrapper)",
             "factorioPath": "/mnt/c/path/to/SquirrelTrouble/scripts/factorio-debug-wrapper.sh",
-            "configPath": "/mnt/c/path/to/SquirrelTrouble/.factorio-test/config.ini",
+            "configPath": "/mnt/c/path/to/.factorio-test/config.ini",
             "docsPath": "../../../../Program Files/Factorio/doc-html/runtime-api.json",
             "protosPath": "../../../../Program Files/Factorio/doc-html/prototype-api.json"
         },
         {
             "name": "Factorio (Steam, Windows)",
             "factorioPath": "C:/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe",
-            "configPath": "C:/path/to/SquirrelTrouble/.factorio-test/config.ini"
+            "configPath": "C:/path/to/.factorio-test/config.ini"
         }
     ],
 
