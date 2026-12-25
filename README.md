@@ -6,17 +6,17 @@ Factorio 2.1 mod workspace for `squirrel_madness`.
 
 This repo uses a split workflow:
 
-- do coding, scripting, and test runs from **WSL**
+- do coding, scripting, and test runs from **WSL**, or from **Windows** without WSL
 - do in-game debugging from **Windows VS Code**
 
-That split is intentional. The test wrapper is built to run well from WSL, while the `factoriomod-debug` VS Code extension needs to launch the Windows `factorio.exe`.
+The tests run on both systems, while the `factoriomod-debug` VS Code extension needs to launch the Windows `factorio.exe`. Without WSL, the Lua checks and the mutation tests run only on GitHub: see [docs/quality-gates.md](docs/quality-gates.md#setup).
 
 ### Prerequisites
 
 Install these first:
 
-- **WSL** with this repo checked out on the Windows filesystem, typically at `C:\Code\SquirrelTrouble` and visible in WSL as `/mnt/c/Code/SquirrelTrouble`
-- **Node.js + npm** available in WSL
+- optional: **WSL** with this repo checked out on the Windows filesystem, typically at `C:\Code\SquirrelTrouble` and visible in WSL as `/mnt/c/Code/SquirrelTrouble`
+- **Node.js + npm**, in WSL or on Windows, where you run the tests
 - **Factorio 2.1** installed on Windows
 - **VS Code on Windows**
 - the VS Code extension `justarandomgeek.factoriomod-debug`
@@ -30,13 +30,13 @@ The repo already includes:
 
 ### Contributor Workflow
 
-- Use WSL terminals for `git`, editing support tools, `npm install`, and `npm test`.
+- Use WSL or Windows terminals for `git`, editing support tools, `npm install`, and `npm test`.
 - Use Windows VS Code for live in-game debugging.
 - If you open VS Code from WSL, the debugger path handling will break on Windows-vs-WSL path translation for `config.ini`, `modsPath`, and related debug arguments.
 
 ### Install Dependencies
 
-From WSL in the repo root:
+In the repo root:
 
 ```bash
 npm install
@@ -44,7 +44,7 @@ npm install
 
 This installs the local Node dependencies. `factorio-test-cli` finds the local `factoriomod-debug` (fmtk) by itself; no patch is needed.
 
-### Configure Factorio Test Runs In WSL
+### Configure Factorio Test Runs
 
 Create a local `.env.local` in the repo root with your Factorio path.
 
@@ -54,7 +54,7 @@ Typical WSL setup:
 FACTORIO_PATH="/mnt/c/Program Files/Factorio/bin/x64/factorio.exe"
 ```
 
-If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `factorio.exe`.
+If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `factorio.exe`. The lines for Windows without WSL and for Linux are in [docs/quality-gates.md](docs/quality-gates.md#setup).
 
 Notes:
 
@@ -78,9 +78,9 @@ npm run test:gui
 ### Get The Factorio Tests Running
 
 1. Install Windows Factorio.
-2. Install WSL Node.js dependencies with `npm install`.
+2. Install the Node.js dependencies with `npm install`.
 3. Set `FACTORIO_PATH` in `.env.local`.
-4. Run `npm test` from WSL.
+4. Run `npm test`.
 
 If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The test wrapper already handles the WSL-to-Windows launch path once the executable path is correct.
 
