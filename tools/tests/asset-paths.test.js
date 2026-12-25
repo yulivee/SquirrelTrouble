@@ -106,6 +106,7 @@ function factorioPathCandidates(rawCandidate) {
   return candidates;
 }
 
+// The headless build has no images, so its folder does not count.
 function findFactorioRoot() {
   const envValues = parseEnvFile(path.join(rootDir, '.env.local'));
   const localConfigPath = path.join(rootDir, '.factorio-test.local.json');
@@ -140,7 +141,7 @@ function findFactorioRoot() {
       }
 
       while (true) {
-        if (fs.existsSync(path.join(current, 'data', 'base'))) {
+        if (fs.existsSync(path.join(current, 'data', 'base', 'graphics', 'icons', 'iron-plate.png'))) {
           return current;
         }
 
