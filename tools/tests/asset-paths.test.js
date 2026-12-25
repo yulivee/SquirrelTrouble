@@ -127,7 +127,8 @@ function findFactorioRoot() {
     }
   }
 
-  candidates.push('/mnt/c/Program Files/Factorio/bin/x64/factorio.exe');
+  candidates.push('C:\\Program Files (x86)\\Steam\\steamapps\\common\\Factorio\\bin\\x64\\factorio.exe');
+  candidates.push('C:\\Program Files\\Factorio\\bin\\x64\\factorio.exe');
 
   for (const rawCandidate of candidates) {
     for (const candidate of factorioPathCandidates(rawCandidate)) {
