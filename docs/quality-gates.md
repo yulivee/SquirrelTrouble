@@ -10,7 +10,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 | `npm run lint:lua`, `npm run check:types` | runs on the pull request | yes | yes |
 | `npm run test:mutation` | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
 
-1. Install Node.js 22 and run `npm ci` in the root of the repository.
+1. Install Node.js 22 and run `npm ci` in the root of the repository. In WSL, `npm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
 
    ```bash

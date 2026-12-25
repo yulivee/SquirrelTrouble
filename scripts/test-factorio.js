@@ -2,6 +2,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { parseEnv } = require("node:util");
 
 const ROOT = path.join(__dirname, "..");
 const LOG = path.join(ROOT, "../.factorio-test/factorio-current.log");
@@ -12,7 +13,8 @@ function command(args) {
   }
   // On Windows, `bash` can be the one of WSL, which cannot use this Node installation.
   const envFile = path.join(ROOT, ".env.local");
-  if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+  // The file wins over a system variable, as in test-factorio.sh. process.loadEnvFile does the opposite.
+  if (fs.existsSync(envFile)) Object.assign(process.env, parseEnv(fs.readFileSync(envFile, "utf8")));
   // Without a path, factorio-test-cli searches for Factorio.
   const factorio = process.env.FACTORIO_PATH ? ["--factorio-path", process.env.FACTORIO_PATH] : [];
   // The path comes first, because an option such as --factorio-args takes all values after it.
