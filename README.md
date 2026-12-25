@@ -25,7 +25,7 @@ The repo already includes:
 
 - `.vscode/launch.json` with Factorio debug launch entries
 - `.vscode/settings.json.example` with Factorio version entries, to copy to your personal `.vscode/settings.json`
-- `scripts/test-factorio.sh` for WSL-friendly Factorio test runs
+- `scripts/test-factorio.js` for Factorio test runs on Windows, WSL, and Linux
 - `scripts/factorio-debug-wrapper.sh` for Windows `factorio.exe` launch compatibility
 
 ### Contributor Workflow
@@ -58,7 +58,7 @@ If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `fac
 
 Notes:
 
-- `npm test` calls `scripts/test-factorio.sh`
+- `npm test` calls `scripts/test-factorio.js`, which uses `scripts/test-factorio.sh` on WSL and Linux
 - when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the wrapper switches to Windows path semantics automatically
 - the Factorio test scratch directory is `../.factorio-test`
 
@@ -83,6 +83,10 @@ npm run test:gui
 4. Run `npm test` from WSL.
 
 If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The test wrapper already handles the WSL-to-Windows launch path once the executable path is correct.
+
+### Quality Gates
+
+Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-gates.md).
 
 ### Get The Factorio Debugger Running
 

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const rootDir = path.resolve(__dirname, '..', '..');
@@ -106,6 +107,7 @@ function factorioPathCandidates(rawCandidate) {
   return candidates;
 }
 
+// The headless build has no images, so its folder does not count.
 function findFactorioRoot() {
   const envValues = parseEnvFile(path.join(rootDir, '.env.local'));
   const localConfigPath = path.join(rootDir, '.factorio-test.local.json');
@@ -126,7 +128,14 @@ function findFactorioRoot() {
     }
   }
 
-  candidates.push('/mnt/c/Program Files/Factorio/bin/x64/factorio.exe');
+  // Default folders on Windows, WSL, and Linux.
+  candidates.push(
+    'C:\\Program Files\\Factorio\\bin\\x64\\factorio.exe',
+    'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Factorio\\bin\\x64\\factorio.exe',
+    '/mnt/c/Program Files/Factorio/bin/x64/factorio.exe',
+    '/mnt/c/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe',
+    path.join(os.homedir(), '.local/share/Steam/steamapps/common/Factorio/bin/x64/factorio')
+  );
 
   for (const rawCandidate of candidates) {
     for (const candidate of factorioPathCandidates(rawCandidate)) {
@@ -140,7 +149,7 @@ function findFactorioRoot() {
       }
 
       while (true) {
-        if (fs.existsSync(path.join(current, 'data', 'base'))) {
+        if (fs.existsSync(path.join(current, 'data', 'base', 'graphics', 'icons', 'iron-plate.png'))) {
           return current;
         }
 

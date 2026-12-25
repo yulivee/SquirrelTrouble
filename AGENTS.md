@@ -30,13 +30,14 @@
 - Every new behavior gets a runtime test that goes red without the change. Report missing tests you notice; add them when the task touches that feature.
 - Verify behavior through runtime tests. Static tests are only for external artifacts, such as asset/file existence or similar non-behavioral build outputs.
 - Run the smallest command that covers the change:
-  - mod change: `npm test` (Node static tests, then Factorio integration tests through [scripts/test-factorio.sh](scripts/test-factorio.sh))
+  - mod change: `npm test` (Node static tests, then Factorio integration tests through [scripts/test-factorio.js](scripts/test-factorio.js))
   - change to only sprite files, locale files, or `tools/tests/`: `npm run test:node`
-  - one group of tests while you work: `bash scripts/test-factorio.sh run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space)
+  - one group of tests while you work: `node scripts/test-factorio.js run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space)
   - watch mode: `npm run test:watch`
   - with a game window: `npm run test:gui`
 - After a change to Lua code, also run `npm run lint:lua` (2 s) and `npm run check:types` (about 30 s), and fix every finding. They need no game ([scripts/check-lua.sh](scripts/check-lua.sh)).
-- GitHub Actions runs the Node tests, both Lua checks, and all runtime tests on every pull request ([.github/workflows/checks.yml](.github/workflows/checks.yml)). A failure blocks the merge into `main`. Keep the zip in `tools/factorio-test/`: it is the FactorioTest mod that this job installs, not a release of our mod, and [its README](tools/factorio-test/README.md) says why it is committed.
+- After a change to Lua code in `scripts/`, also run `npm run check:crap` (about 1 minute). It fails when a function is complex and badly tested. When it fails, before you change `tools/crap-baseline.json`, to set up a new machine (Windows, WSL, or Linux), and to find weak tests with mutation tests, read and follow [docs/quality-gates.md](docs/quality-gates.md).
+- GitHub Actions runs the Node tests, both Lua checks, all runtime tests, and the CRAP check on every pull request ([.github/workflows/checks.yml](.github/workflows/checks.yml)). A failure blocks the merge into `main`. Keep the zip in `tools/factorio-test/`: it is the FactorioTest mod that this job installs, not a release of our mod, and [its README](tools/factorio-test/README.md) says why it is committed.
 - Start Factorio only through these commands, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
 - Check the total passed count, not merely the absence of `FAIL`: a load-time mis-wire makes a test file fail to load, which lowers the test count rather than reporting a failure.
 - Test files live in `squirrel_madness/tests/`. Tests for `scripts/<pkg>/<sub>.lua` go in `tests/<pkg>/<sub>_test.lua`, one focused file per submodule. Cross-cutting tests (smoke, milestone) sit flat in `tests/`. Register each file with a `require` line in `scripts/tests.lua`.

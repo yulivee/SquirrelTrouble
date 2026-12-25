@@ -54,8 +54,9 @@ lint() {
   chmod +x "$luacheck"
 
   # Exit code 1 means findings only; 2 and higher mean syntax errors or a failed run.
+  # A binary that cannot start, for example because of an old glibc, also exits with 1, but prints no findings.
   output="$("$luacheck" squirrel_madness --formatter plain --codes)" || status=$?
-  if [[ $status -gt 1 ]]; then
+  if [[ $status -gt 1 || ($status -eq 1 && -z "$output") ]]; then
     echo "$output" >&2
     exit "$status"
   fi

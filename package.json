@@ -1,16 +1,20 @@
 {
   "scripts": {
-    "test": "npm run test:node && bash scripts/test-factorio.sh run",
-    "test:watch": "bash scripts/test-factorio.sh run -w",
-    "test:gui": "bash scripts/test-factorio.sh run -g",
+    "test": "npm run test:node && node scripts/test-factorio.js run",
+    "test:watch": "node scripts/test-factorio.js run -w",
+    "test:gui": "node scripts/test-factorio.js run -g",
     "test:node": "node --test tools/tests/*.test.js",
     "lint:lua": "bash scripts/check-lua.sh lint",
-    "check:types": "bash scripts/check-lua.sh types"
+    "check:types": "bash scripts/check-lua.sh types",
+    "test:coverage": "node scripts/test-coverage.js",
+    "test:mutation": "bash scripts/test-mutation.sh",
+    "check:crap": "npm run test:coverage && node scripts/check-crap.js ../.factorio-test/script-output/lcov.info"
   },
   "dependencies": {
     "factoriomod-debug": "^2.1.9"
   },
   "devDependencies": {
-    "factorio-test-cli": "^3.9.0"
+    "factorio-test-cli": "^3.9.0",
+    "luaparse": "^0.3.1"
   }
 }
