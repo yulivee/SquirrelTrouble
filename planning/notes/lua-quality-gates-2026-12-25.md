@@ -2,9 +2,11 @@
 
 Question: which tools give this mod mutation testing and a CRAP gate?
 
-Update, same day: coverage, the CRAP check, and a mutation test script are now in the repository, see `## Testing` in [AGENTS.md](../../AGENTS.md). The trial of `lmut` corrected two points below:
+Update, same day: coverage, the CRAP check, and a mutation test script are now in the repository, see [docs/quality-gates.md](../../docs/quality-gates.md). The trial of `lmut` corrected two points below:
 
 - The tests take most of the time, not the start of Factorio. With only the matching tests, 212 mutants of `scripts/regions/math.lua` took 89 s with 6 workers. 202 were killed and 10 survived.
+- The CRAP limit is 15, not 30 as proposed below.
+- The CRAP check does not use lizard, because that needs Python. It counts the complexity itself with `luaparse`, with the same result for all 458 functions.
 - Parallel workers do work: the script gives each run its own data directory.
 
 ## Result

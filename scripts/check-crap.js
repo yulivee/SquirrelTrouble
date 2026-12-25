@@ -3,15 +3,21 @@
 // CRAP = complexity² × (1 − coverage)³ + complexity
 //
 // `check-crap.js <lcov file>` compares the scores with tools/crap-baseline.json.
-// `--update-baseline` writes the current scores above the limit into that file.
-const { execFileSync } = require("node:child_process");
+// `--update-baseline` writes lower scores into that file and removes functions
+// that are no longer above the limit. It refuses when a function is new or worse.
 const fs = require("node:fs");
 const path = require("node:path");
+const luaparse = require("luaparse");
 
-const LIZARD = "lizard==1.26.2";
-const LIMIT = 30;
+const LIMIT = 15;
 const ROOT = path.join(__dirname, "..");
+const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "crap-baseline.json");
+
+const BRANCHES = new Set([
+  "IfClause", "ElseifClause", "WhileStatement", "RepeatStatement",
+  "ForNumericStatement", "ForGenericStatement", "LogicalExpression",
+]);
 
 // Returns {file: Map(line -> hits)}.
 function parseLcov(text) {
@@ -28,17 +34,42 @@ function parseLcov(text) {
   return files;
 }
 
-function parseLizardCsv(text) {
+// "M.run" for `M.run`, and undefined for anything without a plain name.
+function nameOf(node) {
+  if (node?.type === "Identifier") return node.name;
+  if (node?.type === "MemberExpression") return `${nameOf(node.base)}${node.indexer}${node.identifier.name}`;
+}
+
+// Returns the functions in the code with their cyclomatic complexity.
+function measureFunctions(file, code) {
   const functions = [];
-  for (const row of text.split("\n")) {
-    const match = row.match(/^\d+,(\d+),\d+,\d+,\d+,"[^"]*","([^"]*)","([^"]*)","[^"]*",(\d+),(\d+)/);
-    if (match) {
-      const [, complexity, file, name, start, end] = match;
-      functions.push({ file, name, complexity: +complexity, start: +start, end: +end });
-    } else if (row.trim() !== "") {
-      throw new Error(`Unknown lizard output: ${row}`);
+
+  function visit(node, current, name) {
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child, current);
+      return;
+    }
+    if (!node?.type) return;
+
+    if (node.type === "FunctionDeclaration") {
+      const { start, end } = node.loc;
+      current = { file, name: nameOf(node.identifier) ?? name ?? "(anonymous)", complexity: 1, start: start.line, end: end.line };
+      functions.push(current);
+    } else if (BRANCHES.has(node.type) && current) {
+      current.complexity += 1;
+    }
+
+    if (node.type === "AssignmentStatement" || node.type === "LocalStatement") {
+      node.init.forEach((value, index) => visit(value, current, nameOf(node.variables[index])));
+      visit(node.variables, current);
+    } else if (node.type === "TableKeyString") {
+      visit(node.value, current, node.key.name);
+    } else {
+      for (const child of Object.values(node)) if (typeof child === "object") visit(child, current);
     }
   }
+
+  visit(luaparse.parse(code, { luaVersion: "5.2", locations: true, comments: false }), undefined);
   return functions;
 }
 
@@ -73,13 +104,14 @@ function main(args) {
   const coverage = parseLcov(fs.readFileSync(lcovPath, "utf8"));
   if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcovPath}`);
 
-  const csv = execFileSync(
-    "pipx",
-    ["run", "--spec", LIZARD, "lizard", "-l", "lua", "--csv", "-x", "*/scripts/tests.lua", "squirrel_madness/scripts"],
-    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }
-  );
-  const functions = scoreFunctions(parseLizardCsv(csv), coverage).sort((a, b) => b.crap - a.crap);
-  if (functions.length === 0) throw new Error("lizard found no functions");
+  const files = fs
+    .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
+    .map((name) => name.replaceAll("\\", "/"))
+    .filter((name) => name.endsWith(".lua") && name !== "tests.lua")
+    .map((name) => `${SCRIPTS}/${name}`);
+  const measured = files.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(ROOT, file), "utf8")));
+  const functions = scoreFunctions(measured, coverage).sort((a, b) => b.crap - a.crap);
+  if (functions.length === 0) throw new Error("Found no functions");
 
   console.log("  CRAP   CC   Cov  Function");
   for (const fn of functions.slice(0, 15)) {
@@ -87,15 +119,6 @@ function main(args) {
     console.log(
       `${fn.crap.toFixed(1).padStart(6)} ${String(fn.complexity).padStart(4)} ${percent.padStart(5)}  ${fn.name} (${fn.file}:${fn.start})`
     );
-  }
-
-  if (update) {
-    const above = functions.filter((fn) => fn.crap > LIMIT).reverse();
-    // Functions can share a key. The last one, with the highest score, wins.
-    const entries = Object.fromEntries(above.map((fn) => [fn.key, fn.crap]));
-    fs.writeFileSync(BASELINE, JSON.stringify(entries, Object.keys(entries).sort(), 2) + "\n");
-    console.log(`Wrote ${Object.keys(entries).length} function(s) to ${path.relative(ROOT, BASELINE)}`);
-    return;
   }
 
   const regressions = findRegressions(functions, JSON.parse(fs.readFileSync(BASELINE, "utf8")));
@@ -108,9 +131,22 @@ function main(args) {
     );
   }
   console.log(`CRAP check: ${functions.length} functions, ${regressions.length} new or worse above ${LIMIT}`);
-  if (regressions.length > 0) process.exitCode = 1;
+  if (regressions.length > 0) {
+    console.log("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
+    if (update) console.log("The baseline was not changed.");
+    process.exitCode = 1;
+    return;
+  }
+
+  if (update) {
+    const above = functions.filter((fn) => fn.crap > LIMIT).reverse();
+    // Functions can share a key. The last one, with the highest score, wins.
+    const entries = Object.fromEntries(above.map((fn) => [fn.key, fn.crap]));
+    fs.writeFileSync(BASELINE, JSON.stringify(entries, Object.keys(entries).sort(), 2) + "\n");
+    console.log(`Wrote ${Object.keys(entries).length} function(s) to ${path.relative(ROOT, BASELINE)}`);
+  }
 }
 
-module.exports = { parseLcov, parseLizardCsv, scoreFunctions, findRegressions };
+module.exports = { parseLcov, measureFunctions, scoreFunctions, findRegressions };
 
 if (require.main === module) main(process.argv.slice(2));
