@@ -1,0 +1,432 @@
+-- Behavioral tests for scripts/squirrels/flee.lua. Installs the submodule with
+-- controllable stubs and lets a real squirrel choose its way on the real surface:
+-- how long the fear lasts, where the squirrel runs, and when it is stuck.
+
+local constants = require("scripts.constants")
+local flee_module = require("scripts.squirrels.flee")
+local position_ops = require("scripts.squirrels.position")
+
+-- The squirrel stands in the middle of a tile. The tests give all other places in tiles from there.
+local START = {x = 5200.5, y = 5200.5}
+local FIELD_RADIUS = 8
+
+local squirrel
+local flee
+local player_position
+local player_lookup
+local replacement
+local replacement_name
+local moved_entity, moved_to
+local stopped_entity
+local rendered_entity
+local belt_ride_cleared
+local focus_cleared
+
+local function surface()
+  return game.surfaces["nauvis"] or game.surfaces[1]
+end
+
+local function at(dx, dy)
+  return {x = START.x + dx, y = START.y + dy}
+end
+
+local function clear_field()
+  local corner, opposite = at(-FIELD_RADIUS, -FIELD_RADIUS), at(FIELD_RADIUS, FIELD_RADIUS)
+  for _, entity in ipairs(surface().find_entities({corner, opposite})) do
+    entity.destroy()
+  end
+end
+
+-- Fills the field with walls and leaves only the given tiles free.
+local function wall_in(free_tiles)
+  local free = {["0:0"] = true}
+  for _, tile in ipairs(free_tiles) do
+    free[tile[1] .. ":" .. tile[2]] = true
+  end
+
+  for dx = -6, 6 do
+    for dy = -6, 6 do
+      if not free[dx .. ":" .. dy] then
+        surface().create_entity({name = "stone-wall", position = at(dx, dy), force = "player"})
+      end
+    end
+  end
+end
+
+local function set_up()
+  surface().request_to_generate_chunks(START, 1)
+  surface().force_generate_chunk_requests()
+
+  local tiles = {}
+  for dx = -FIELD_RADIUS, FIELD_RADIUS do
+    for dy = -FIELD_RADIUS, FIELD_RADIUS do
+      tiles[#tiles + 1] = {name = "grass-1", position = at(dx, dy)}
+    end
+  end
+  surface().set_tiles(tiles, true)
+  clear_field()
+
+  squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"})
+  assert.is_not_nil(squirrel)
+
+  player_position, player_lookup = nil, nil
+  replacement, replacement_name = nil, nil
+  moved_entity, moved_to = nil, nil
+  stopped_entity, rendered_entity = nil, nil
+  belt_ride_cleared, focus_cleared = false, false
+
+  flee = flee_module.install({
+    clone_position = position_ops.clone,
+    position_with_offset = position_ops.with_offset,
+    player_position_for_index = function(surface_index, player_index)
+      player_lookup = {surface_index, player_index}
+      return player_position
+    end,
+    ensure_entity_variant = function(_, name)
+      replacement_name = name
+      return replacement
+    end,
+    clear_belt_ride = function()
+      belt_ride_cleared = true
+    end,
+    set_excursion_focus = function(_, position, target)
+      focus_cleared = position == nil and target == nil
+    end,
+    stop_entity = function(entity)
+      stopped_entity = entity
+    end,
+    sync_render = function(_, entity)
+      rendered_entity = entity
+    end,
+    move_entity = function(entity, destination)
+      moved_entity, moved_to = entity, destination
+    end
+  })
+end
+
+local function new_record(home)
+  return {
+    squirrel_id = 10,
+    surface_index = surface().index,
+    home_position = home or at(0, 0),
+    mode = "idle"
+  }
+end
+
+local function assert_position(expected, actual)
+  assert.is_not_nil(actual)
+  assert.is_true(
+    math.abs(expected.x - actual.x) < 0.01 and math.abs(expected.y - actual.y) < 0.01,
+    ("expected %.2f, %.2f but got %.2f, %.2f"):format(
+      expected.x - START.x, expected.y - START.y, actual.x - START.x, actual.y - START.y
+    )
+  )
+end
+
+describe("squirrels.flee fear", function()
+  before_each(set_up)
+  after_each(clear_field)
+
+  -- In remote view, position is the place on the map, and physical_position is the engineer.
+  local function engineer()
+    return {valid = true, index = 3, position = at(50, 50), physical_position = at(-2, 1)}
+  end
+
+  it("lasts 30 seconds and then leaves no trace", function()
+    local record = new_record()
+
+    assert.equal(2800, flee.set_squirrel_fear(record, engineer(), 1000))
+    assert_position(at(-2, 1), flee.current_fear_position(record, 2799))
+
+    record.flee_goal_position = at(32, 0)
+    assert.is_nil(flee.current_fear_position(record, 2800))
+    assert.is_nil(record.feared_player_index)
+    assert.is_nil(record.fear_until_tick)
+    assert.is_nil(record.fear_position)
+    assert.is_nil(record.flee_goal_position)
+  end)
+
+  it("is over when nobody looked at the squirrel in the moment it ended", function()
+    local record = new_record()
+    flee.set_squirrel_fear(record, engineer(), 1000)
+
+    assert.is_nil(flee.current_fear_position(record, 2900))
+  end)
+
+  it("starts the 30 seconds again when the engineer scares the squirrel again", function()
+    local record = new_record()
+    flee.set_squirrel_fear(record, engineer(), 1000)
+
+    assert.equal(4500, flee.set_squirrel_fear(record, engineer(), 2700))
+    assert_position(at(-2, 1), flee.current_fear_position(record, 4499))
+  end)
+
+  it("follows the engineer and remembers the last place it saw", function()
+    local record = new_record()
+    flee.set_squirrel_fear(record, engineer(), 1000)
+
+    player_position = at(4, 6)
+    assert_position(at(4, 6), flee.current_fear_position(record, 1100))
+    assert.same({surface().index, 3}, player_lookup)
+
+    player_position = nil
+    assert_position(at(4, 6), flee.current_fear_position(record, 1200))
+  end)
+
+  it("needs an engineer who exists", function()
+    local record = new_record()
+    local gone = engineer()
+    gone.valid = false
+
+    assert.is_nil(flee.set_squirrel_fear(record, nil, 1000))
+    assert.is_nil(flee.set_squirrel_fear(record, gone, 1000))
+    assert.is_nil(flee.set_squirrel_fear(nil, engineer(), 1000))
+    assert.is_nil(record.fear_until_tick)
+    assert.is_nil(flee.current_fear_position(record, 1000))
+    assert.is_nil(flee.current_fear_position(nil, 1000))
+  end)
+end)
+
+describe("squirrels.flee flight", function()
+  before_each(set_up)
+  after_each(clear_field)
+
+  it("runs toward home, one step at a time", function()
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(-3, 0))
+
+    assert_position(at(32, 0), record.flee_goal_position)
+    assert_position(at(4, 0), record.destination)
+    assert_position(at(4, 0), moved_to)
+    assert.equal(squirrel, moved_entity)
+    assert.equal(squirrel, rendered_entity)
+    assert.is_nil(stopped_entity)
+  end)
+
+  it("runs straight away from the engineer when it is at home", function()
+    local record = new_record()
+    flee.start_flee(record, squirrel, 1000, at(-3, -4))
+
+    assert_position(at(19.2, 25.6), record.flee_goal_position)
+    assert_position(at(2, 3), record.destination)
+  end)
+
+  it("picks a direction from its number and step when the engineer stands on it at home", function()
+    local record = new_record()
+    record.roam_step = 4
+    flee.start_flee(record, squirrel, 1000, at(0, 0))
+
+    -- 10 * 67 + 5 * 31 = 825, which is 105 degrees.
+    assert_position(at(-8.28, 30.91), record.flee_goal_position)
+  end)
+
+  it("runs past an engineer who blocks the way home, and gets no closer", function()
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(2, -1))
+
+    -- Two tiles straight ahead are nearer to home, but not farther from the engineer.
+    assert_position(at(3, 2), record.destination)
+  end)
+
+  it("dodges to its right when the engineer stands exactly in its way", function()
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(2, 0))
+
+    -- The tile at 3, -2 is just as good.
+    assert_position(at(3, 2), record.destination)
+  end)
+
+  it("aims for a place 16 tiles from the engineer when the way home ends near him", function()
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(32, 16))
+    assert_position(at(32, 0), record.flee_goal_position)
+
+    record.flee_goal_position = nil
+    flee.start_flee(record, squirrel, 1000, at(24, 10))
+    assert_position(at(9.23, 3.85), record.flee_goal_position)
+  end)
+
+  it("keeps its goal until the engineer comes closer than 16 tiles to it", function()
+    local record = new_record()
+    flee.start_flee(record, squirrel, 1000, at(-3, 0))
+    assert_position(at(32, 0), record.flee_goal_position)
+
+    flee.start_flee(record, squirrel, 1008, at(32, 16))
+    assert_position(at(32, 0), record.flee_goal_position)
+
+    flee.start_flee(record, squirrel, 1016, at(0, -3))
+    assert_position(at(32, 0), record.flee_goal_position)
+
+    flee.start_flee(record, squirrel, 1024, at(20, 0))
+    assert_position(at(-32, 0), record.flee_goal_position)
+  end)
+
+  it("takes a side way when walls block the straight one", function()
+    -- Each free tile is in reach of only one of the directions that the squirrel tries.
+    -- The engineer stands on the other side, so that each tile is farther away from him.
+    for _, tile in ipairs({{5, 3}, {4, 4}, {3, 5}, {-1, 4}}) do
+      for _, side in ipairs({1, -1}) do
+        clear_field()
+        squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"})
+        wall_in({{tile[1], tile[2] * side}})
+
+        local record = new_record(at(20, 0))
+        flee.start_flee(record, squirrel, 1000, at(0, -5 * side))
+        assert_position(at(tile[1], tile[2] * side), record.destination)
+      end
+    end
+  end)
+
+  it("takes the free tile that is nearest to its goal", function()
+    wall_in({{2, 3}, {5, -3}, {3, -5}})
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(-5, 0))
+
+    assert_position(at(5, -3), record.destination)
+  end)
+
+  it("stands still when no way is free", function()
+    wall_in({})
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(-3, 0))
+
+    assert.is_nil(record.destination)
+    assert.is_nil(moved_entity)
+    assert.equal(squirrel, stopped_entity)
+    assert.equal(squirrel, rendered_entity)
+    assert.equal("flee", record.mode)
+  end)
+
+  it("does not take a step shorter than 0.9 tiles", function()
+    wall_in({{1, 1}})
+    local record = new_record(at(20, 20))
+
+    -- The free tile is 1.06 tiles away, then 0.78 tiles.
+    squirrel.teleport(at(0.25, 0.25))
+    flee.start_flee(record, squirrel, 1000, at(-3, -3))
+    assert_position(at(1, 1), record.destination)
+
+    squirrel.teleport(at(0.45, 0.45))
+    flee.start_flee(record, squirrel, 1008, at(-3, -3))
+    assert.is_nil(record.destination)
+  end)
+
+  it("stands still when it has reached its goal", function()
+    local record = new_record()
+    record.flee_goal_position = at(0, 0)
+    flee.start_flee(record, squirrel, 1000, at(-20, 0))
+
+    assert.is_nil(record.destination)
+    assert.equal(squirrel, stopped_entity)
+  end)
+
+  it("drops what it was doing", function()
+    local record = new_record(at(20, 0))
+    record.roam_step = 4
+    record.intent = "steal"
+    record.target = {kind = "belt"}
+    record.feeder_nibbles_remaining = 2
+    record.blocking_until_tick = 5000
+    flee.start_flee(record, squirrel, 1000, at(-3, 0))
+
+    assert.equal("flee", record.mode)
+    assert.equal(5, record.roam_step)
+    assert.is_nil(record.intent)
+    assert.is_nil(record.target)
+    assert.is_nil(record.feeder_nibbles_remaining)
+    assert.is_nil(record.blocking_until_tick)
+    assert.is_true(belt_ride_cleared)
+    assert.is_true(focus_cleared)
+  end)
+
+  it("plans the next step after 8 ticks, or earlier when the fear ends", function()
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(-3, 0))
+    assert.equal(1008, record.action_due_tick)
+    assert.equal(1008, record.next_decision_tick)
+
+    record.fear_until_tick = 1500
+    flee.start_flee(record, squirrel, 1008, at(-3, 0))
+    assert.equal(1016, record.action_due_tick)
+
+    record.fear_until_tick = 1019
+    flee.start_flee(record, squirrel, 1016, at(-3, 0))
+    assert.equal(1019, record.action_due_tick)
+    assert.equal(1019, record.next_decision_tick)
+  end)
+
+  it("flees with the entity that replaces a squirrel of another variant", function()
+    replacement = surface().create_entity({
+      name = constants.names.squirrel, position = at(0, 3), force = "neutral"
+    })
+    local record = new_record(at(20, 3))
+    flee.start_flee(record, squirrel, 1000, at(-3, 3))
+
+    assert.equal(constants.names.squirrel, replacement_name)
+    assert.equal(replacement, moved_entity)
+    assert.equal(replacement, rendered_entity)
+    assert_position(at(4, 3), record.destination)
+  end)
+end)
+
+describe("squirrels.flee stuck squirrel", function()
+  before_each(set_up)
+  after_each(clear_field)
+
+  local function fleeing_record()
+    local record = new_record(at(20, 0))
+    flee.start_flee(record, squirrel, 1000, at(-3, 0))
+    return record
+  end
+
+  it("is stuck after 8 ticks without progress", function()
+    local record = fleeing_record()
+
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1007))
+    assert.is_true(flee.flee_is_stuck(record, squirrel, 1008))
+    assert.is_true(flee.flee_is_stuck(record, squirrel, 1020))
+  end)
+
+  it("is stuck when it only moves less than 0.2 tiles", function()
+    local record = fleeing_record()
+    squirrel.teleport(at(0.19, 0))
+
+    assert.is_true(flee.flee_is_stuck(record, squirrel, 1008))
+  end)
+
+  it("gets another 8 ticks after each move of 0.2 tiles", function()
+    local record = fleeing_record()
+
+    squirrel.teleport(at(0.21, 0))
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1008))
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1015))
+
+    squirrel.teleport(at(0.42, 0))
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1016))
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1023))
+    assert.is_true(flee.flee_is_stuck(record, squirrel, 1024))
+  end)
+
+  it("starts to measure when a fleeing squirrel has no last place", function()
+    local record = new_record()
+    record.mode = "flee"
+
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1000))
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 1007))
+    assert.is_true(flee.flee_is_stuck(record, squirrel, 1008))
+  end)
+
+  it("is never stuck when it does not flee or no longer exists", function()
+    local record = fleeing_record()
+    for _, mode in ipairs({"approach", "roam"}) do
+      record.mode = mode
+      assert.is_false(flee.flee_is_stuck(record, squirrel, 2000))
+    end
+
+    record.mode = "flee"
+    assert.is_false(flee.flee_is_stuck(nil, squirrel, 2000))
+    assert.is_false(flee.flee_is_stuck(record, nil, 2000))
+    squirrel.destroy()
+    assert.is_false(flee.flee_is_stuck(record, squirrel, 2000))
+  end)
+end)
