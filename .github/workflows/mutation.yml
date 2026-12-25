@@ -1,26 +1,58 @@
 name: Mutation tests
 
-# Slow, and its score includes changes that no test can notice. So a person starts it, and it blocks nothing.
+# Every night, for the Lua files that changed since the last successful night.
+# The score includes changes that no test can notice, so a low score fails nothing.
 on:
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       file:
         description: Lua file to change
         required: true
         default: squirrel_madness/scripts/regions/math.lua
-      filter:
-        description: Tests to run for each change (Lua pattern without spaces)
-        required: true
-        default: regions.math
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  mutation:
-    name: Mutation tests
+  files:
+    name: Find changed files
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      files: ${{ steps.find.outputs.files }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ inputs.file }}
+        run: |
+          if [[ -n "$FILE" ]]; then
+            files="$(jq -cn '[env.FILE]')"
+          else
+            base="$(gh run list --workflow mutation.yml --event schedule --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // ""')"
+            files="$(bash scripts/changed-scripts.sh "$base")"
+          fi
+          echo "$files"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+  mutation:
+    name: ${{ matrix.file }}
+    needs: files
+    if: ${{ needs.files.outputs.files != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.files.outputs.files) }}
+    runs-on: ubuntu-latest
+    # Large files without their own test file need hours. GitHub stops a job after 6 hours.
+    timeout-minutes: 350
     env:
       # Keep both values the same as in checks.yml.
       FACTORIO_VERSION: 2.1.28
@@ -38,12 +70,16 @@ jobs:
             "https://factorio.com/get-download/$FACTORIO_VERSION/headless/linux64"
           echo "$FACTORIO_SHA256  $RUNNER_TEMP/factorio.tar.xz" | sha256sum --check
           tar -xJf "$RUNNER_TEMP/factorio.tar.xz" -C "$RUNNER_TEMP"
-      - run: npm run test:mutation -- "$FILE" "$FILTER"
+      - name: Run the mutation tests
+        run: |
+          npm run test:mutation -- "$FILE" | tee mutation.log
+          echo "\`$FILE\`: $(grep '^Mutation score' mutation.log)" >> "$GITHUB_STEP_SUMMARY"
+          echo "REPORT=mutation-$(echo "${FILE#squirrel_madness/scripts/}" | tr / -)" >> "$GITHUB_ENV"
+        shell: bash
         env:
-          FILE: ${{ inputs.file }}
-          FILTER: ${{ inputs.filter }}
+          FILE: ${{ matrix.file }}
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - uses: actions/upload-artifact@v6
         with:
-          name: mutation-report
+          name: ${{ env.REPORT }}
           path: mutation-report.html
