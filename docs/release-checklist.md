@@ -14,7 +14,7 @@ Follow these steps in order. `<version>` is the new version, and `<last>` is the
 6. Build the zip with FMTK. It leaves out the files listed under `package.ignore` in `info.json`:
 
    ```bash
-   (cd squirrel_madness && ../node_modules/.bin/fmtk package --outdir ..)
+   (cd squirrel_madness && node ../node_modules/factoriomod-debug/dist/fmtk-cli.js package --outdir ..)
    ```
 
    Done when `squirrel_madness_<version>.zip` is in the repo root. Do not commit it.

@@ -82,7 +82,7 @@ types() {
 
   work="$(mktemp -d)"
   trap "rm -rf '$work'" EXIT
-  node_modules/.bin/fmtk luals-addon -d "$api/runtime-api.json" -p "$api/prototype-api.json" \
+  node node_modules/factoriomod-debug/dist/fmtk-cli.js luals-addon -d "$api/runtime-api.json" -p "$api/prototype-api.json" \
     "$work/addon" > "$work/fmtk.log" || { cat "$work/fmtk.log" >&2; exit 1; }
 
   # missing-fields and need-check-nil mostly report code that is correct in this mod.

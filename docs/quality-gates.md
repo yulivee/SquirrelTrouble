@@ -22,6 +22,8 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
    FACTORIO_PATH="/home/me/factorio/bin/x64/factorio"
    ```
 
+   If you use one checkout on Windows and in WSL, leave `FACTORIO_PATH` out of this file, because both systems read it but write paths differently. Set it as an environment variable in each system instead. Do not run the tests on both systems at the same time: they share `../.factorio-test/`.
+
 3. If `../.factorio-test/mods/` contains no `factorio-test_*.zip`, create the folder and copy the zip from `tools/factorio-test/` into it. The automatic download needs a Factorio login.
 4. Run `npm run check:crap`. The setup is done when the output contains `Tests: <n> passed (<n> total)` with two equal numbers, and `CRAP check: <n> functions, 0 new or worse`.
 

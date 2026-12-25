@@ -80,4 +80,5 @@ if [[ $is_wsl -eq 1 && -n "${FACTORIO_PATH:-}" && "${FACTORIO_PATH##*.}" == "exe
   exit
 fi
 
-npx factorio-test "$@" "${extra_args[@]}"
+# Not through npx: after `npm ci` on Windows, its launchers start the Node of Windows in WSL.
+node node_modules/factorio-test-cli/cli.js "$@" "${extra_args[@]}"
