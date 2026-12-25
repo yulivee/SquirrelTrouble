@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const rootDir = path.resolve(__dirname, '..', '..');
@@ -127,8 +128,14 @@ function findFactorioRoot() {
     }
   }
 
-  candidates.push('C:\\Program Files (x86)\\Steam\\steamapps\\common\\Factorio\\bin\\x64\\factorio.exe');
-  candidates.push('C:\\Program Files\\Factorio\\bin\\x64\\factorio.exe');
+  // Default folders on Windows, WSL, and Linux.
+  candidates.push(
+    'C:\\Program Files\\Factorio\\bin\\x64\\factorio.exe',
+    'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Factorio\\bin\\x64\\factorio.exe',
+    '/mnt/c/Program Files/Factorio/bin/x64/factorio.exe',
+    '/mnt/c/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe',
+    path.join(os.homedir(), '.local/share/Steam/steamapps/common/Factorio/bin/x64/factorio')
+  );
 
   for (const rawCandidate of candidates) {
     for (const candidate of factorioPathCandidates(rawCandidate)) {
