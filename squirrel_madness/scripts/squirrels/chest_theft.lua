@@ -13,47 +13,39 @@ local send_home = modes.send_home
 local start_retreat = modes.start_retreat
 local resolve_target_reference = target_ops.resolve_target_reference
 
+-- Takes items of one quality: the first that it finds. Returns the count and the quality.
+local function take_item(inventory, item_name, count)
+  for _, item in ipairs(inventory.get_contents()) do
+    if item.name == item_name then
+      return inventory.remove({name = item_name, count = count, quality = item.quality}), item.quality
+    end
+  end
+
+  return 0
+end
+
 -- The whole theft in one call. Afterwards the squirrel retreats with its loot, or it goes home.
 -- Can replace the entity, so callers must read record.entity afterwards.
 local function perform_chest_theft(record, entity, tick)
   local chest = resolve_target_reference(record.surface_index, record.target)
-  local item_name = record.target and record.target.item_name
-  local count = (record.target and record.target.count) or 1
-  if not (chest and chest.valid and item_name) then
-    send_home(record, entity, tick)
-    return false
-  end
-
-  local inventory = chest.get_inventory(defines.inventory.chest)
-  if not (inventory and inventory.valid) then
-    send_home(record, entity, tick)
-    return false
-  end
-
+  local inventory = chest and chest.get_inventory(defines.inventory.chest)
   -- Another squirrel of the region can have stolen since this one set out.
-  if not theft_is_available(record, tick) then
+  if not (inventory and theft_is_available(record, tick)) then
     send_home(record, entity, tick)
-    return false
+    return
   end
 
-  local removed, quality = 0, nil
-  for _, item in ipairs(inventory.get_contents()) do
-    if item.name == item_name then
-      quality = item.quality
-      removed = inventory.remove({name = item_name, count = count, quality = quality})
-      break
-    end
-  end
+  local item_name = record.target.item_name
+  local removed, quality = take_item(inventory, item_name, record.target.count or 1)
   if removed <= 0 then
     send_home(record, entity, tick)
-    return false
+    return
   end
 
   set_carrying(record, entity, item_name, removed, quality)
   note_theft(record, tick)
   note_target_cooldown(chest, tick)
   start_retreat(record, entity, tick)
-  return true
 end
 
 return {
