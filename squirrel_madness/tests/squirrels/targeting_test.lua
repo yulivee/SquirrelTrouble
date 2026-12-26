@@ -8,6 +8,7 @@ local field = require("tests.squirrels.field")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local targeting = require("scripts.squirrels.targeting")
+local theft_scene = require("tests.squirrels.theft_scene")
 
 local TICK = field.TICK
 local at = field.at
@@ -89,6 +90,37 @@ describe("squirrels.targeting search", function()
   end)
 end)
 
+describe("squirrels.targeting in the game loop", function()
+  before_each(theft_scene.set_up)
+  after_each(theft_scene.tear_down)
+
+  local function place_belt_with(item_name, position)
+    local belt = theft_scene.place("transport-belt", position)
+    assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = item_name, count = 1}))
+    return belt
+  end
+
+  it("sends a squirrel to science packs, not to stone bricks that are one tile closer", function()
+    scene.spawn_forest(18, scene.BELT_ORIGIN)
+    local _, record = theft_scene.spawn_squirrel()
+    -- It decides at the next update, before other squirrels come and use the belts.
+    record.next_decision_tick = game.tick
+    local start = record.entity.position
+    place_belt_with("stone-brick", {x = start.x, y = start.y - 3})
+    local science = place_belt_with("automation-science-pack", {x = start.x, y = start.y - 4})
+
+    async(2 * constants.squirrel_update_interval)
+    on_tick(function()
+      if record.mode ~= "approach" then
+        return
+      end
+
+      assert.equal(science, record.target.entity)
+      done()
+    end)
+  end)
+end)
+
 -- The squirrel stands at its home, the center of the field.
 describe("squirrels.targeting search among several targets", function()
   before_each(field.set_up)
@@ -161,7 +193,7 @@ describe("squirrels.targeting search among several targets", function()
 
   -- One nut does not make the feeder stocked, so the feeder protects no belt here.
   it("goes to the closer one of a belt and a feeder, but on an excursion it prefers the feeder", function()
-    local belt = belt_at(-1, 0)
+    local belt = belt_at(-1, 0, "automation-science-pack")
     local far_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(-8, 8))
     local record = resident()
 
@@ -169,10 +201,51 @@ describe("squirrels.targeting search among several targets", function()
     assert.equal(far_feeder, targeting.find_excursion_target(record, "calm", field.report(0), TICK, at(0, 0)).entity)
 
     belt.destroy()
-    belt_at(-7, -7)
-    local near_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(4, 0))
+    belt_at(-9, -9, "automation-science-pack")
+    local near_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(1, 0))
 
     assert.equal(near_feeder, local_target(record, "calm").entity)
+  end)
+
+  it("prefers a farther feeder with a nut to an empty belt", function()
+    belt_at(-1, 0)
+    local feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(-8, 8))
+
+    assert.equal(feeder, local_target(resident(), "calm").entity)
+  end)
+
+  it("prefers a farther belt with any item to an empty belt", function()
+    belt_at(1, 0)
+    local bricks = belt_at(-6, 0, "stone-brick")
+
+    assert.equal(bricks, local_target(resident(), "calm").entity)
+  end)
+
+  it("prefers a farther chest with science packs to a belt with iron plates", function()
+    belt_at(1, 0, "iron-plate")
+    local chest = place_filled("wooden-chest", "automation-science-pack", 5, at(-9, 0))
+
+    assert.equal(chest, local_target(resident(), "agitated", HIGH).entity)
+  end)
+
+  it("prefers a feeder to science packs on a belt, and accepts a longer way to it under habitat pressure", function()
+    local belt = belt_at(1, 0, "automation-science-pack")
+    local feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(-1, 0))
+    assert.equal(feeder, local_target(resident(), "agitated").entity)
+
+    feeder.destroy()
+    local far_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(-9, -9))
+    assert.equal(belt, local_target(resident(), "agitated").entity)
+    assert.equal(far_feeder, local_target(resident(), "agitated", HIGH).entity)
+  end)
+
+  it("counts the bonus for the item that it stole last only once", function()
+    belt_at(3, 0, "copper-plate")
+    local gears = belt_at(-3, 0, "iron-gear-wheel")
+    local record = resident()
+    record.last_loot_name = "copper-plate"
+
+    assert.equal(gears, local_target(record, "calm").entity)
   end)
 
   it("prefers a farther belt with the item that it stole last", function()
