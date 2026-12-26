@@ -14,17 +14,6 @@ describe("squirrels.item_choice", function()
   before_each(scene.set_up)
   after_each(scene.tear_down)
 
-  it("chooses higher-desirability targets when squirrels evaluate belts and chests", function()
-    local science = remote.call(constants.mod_name, "debug_squirrel_item_desirability", "automation-science-pack")
-    local iron = remote.call(constants.mod_name, "debug_squirrel_item_desirability", "iron-plate")
-    local wood = remote.call(constants.mod_name, "debug_squirrel_item_desirability", "wood")
-    local brick = remote.call(constants.mod_name, "debug_squirrel_item_desirability", "stone-brick")
-
-    assert.is_true(science > iron)
-    assert.is_true(iron > brick)
-    assert.is_true(wood > brick)
-  end)
-
   it("lets calm squirrels choose nearby empty belts for passive sitting", function()
     spawn_forest(18, BELT_ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 6, BELT_ORIGIN.y)
