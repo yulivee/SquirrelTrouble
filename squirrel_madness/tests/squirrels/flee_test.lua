@@ -236,14 +236,48 @@ describe("squirrels.flee flight", function()
     assert_position(at(3, 2), record.destination)
   end)
 
-  it("aims for a place 16 tiles from the engineer when the way home ends near him", function()
+  it("runs straight away when the engineer stands between it and its home", function()
+    for _, distance in ipairs({5, 10, 16, 18, 40}) do
+      local record = new_record(at(20, 0))
+      stopped_entity = nil
+      flee.start_flee(record, squirrel, 1000, at(distance, 0))
+
+      assert_position(at(-32, 0), record.flee_goal_position)
+      assert_position(at(-3, 0), record.destination)
+      assert.is_nil(stopped_entity)
+    end
+  end)
+
+  it("keeps running away from an engineer who stays between it and its home", function()
+    local record = new_record(at(20, 0))
+    for step, place in ipairs({at(-3, 0), at(-6, 0)}) do
+      flee.start_flee(record, squirrel, 1000 + (step * 8), at(10, 0))
+      assert_position(place, record.destination)
+      squirrel.teleport(record.destination)
+    end
+  end)
+
+  it("rests when its goal is less than one step away and the next step leads to the engineer", function()
+    local record = new_record()
+    record.flee_goal_position = at(3, 0)
+    flee.start_flee(record, squirrel, 1000, at(20, 0))
+    assert.is_nil(record.destination)
+    assert.equal(squirrel, stopped_entity)
+    assert_position(at(3, 0), record.flee_goal_position)
+
+    record.flee_goal_position = at(4, 0)
+    flee.start_flee(record, squirrel, 1008, at(20, 0))
+    assert_position(at(-3, 0), record.destination)
+  end)
+
+  it("runs straight away when the way home ends less than 16 tiles from the engineer", function()
     local record = new_record(at(20, 0))
     flee.start_flee(record, squirrel, 1000, at(32, 16))
     assert_position(at(32, 0), record.flee_goal_position)
 
     record.flee_goal_position = nil
     flee.start_flee(record, squirrel, 1000, at(24, 10))
-    assert_position(at(9.23, 3.85), record.flee_goal_position)
+    assert_position(at(-29.54, -12.31), record.flee_goal_position)
   end)
 
   it("keeps its goal until the engineer comes closer than 16 tiles to it", function()
@@ -257,8 +291,9 @@ describe("squirrels.flee flight", function()
     flee.start_flee(record, squirrel, 1016, at(0, -3))
     assert_position(at(32, 0), record.flee_goal_position)
 
-    flee.start_flee(record, squirrel, 1024, at(20, 0))
-    assert_position(at(-32, 0), record.flee_goal_position)
+    -- A step toward the old goal would still get away from the engineer here.
+    flee.start_flee(record, squirrel, 1024, at(20, 6))
+    assert_position(at(-30.65, -9.2), record.flee_goal_position)
   end)
 
   it("takes a side way when walls block the straight one", function()
