@@ -3,7 +3,11 @@
 
 local constants = require("scripts.constants")
 
+---@alias SquirrelIntent "feed"|"inspect"|"steal"|"deposit"
+
+---@param state SquirrelState
 ---@param report RegionReport?
+---@return number
 local function state_wander_distance(state, report)
   local base = constants.squirrel_home_wander_distance
 
@@ -24,6 +28,8 @@ local function state_wander_distance(state, report)
   return base
 end
 
+---@param state SquirrelState
+---@return number?
 local function state_local_target_radius(state)
   if state == "calm" then
     return constants.squirrel_calm_local_target_radius
@@ -43,7 +49,11 @@ end
 -- What the squirrel does with the target ("feed", "inspect", or "steal"), or nil when it leaves the
 -- target alone. theft_available is the answer of cooldowns.theft_is_available; the state and the
 -- habitat pressure are checked here.
+---@param state SquirrelState
 ---@param report RegionReport?
+---@param target_type SquirrelTargetType
+---@param theft_available boolean
+---@return SquirrelIntent?
 local function local_target_intent(state, report, target_type, theft_available)
   if target_type == "feeder" then
     return "feed"

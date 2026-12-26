@@ -149,3 +149,100 @@ describe("squirrels.module game loop", function()
     assert.is_nil(storage.squirrels[squirrel_id])
   end)
 end)
+
+describe("squirrels.module relocation", function()
+  local squirrel_id ---@type integer
+  local record ---@type SquirrelRecord
+
+  before_each(function()
+    theft_scene.set_up()
+    -- The game loop removes a squirrel that is more than one region away from every player.
+    player().teleport({x = BELT_ORIGIN.x + 3, y = BELT_ORIGIN.y}, surface())
+    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, game.tick) --[[@as integer]]
+    record = storage.squirrels[squirrel_id]
+    assert.is_not_nil(record)
+  end)
+
+  after_each(function()
+    squirrels.debug_clear_surface(surface().index)
+    theft_scene.tear_down()
+  end)
+
+  local function scare_and_relocate()
+    squirrels.on_hurt(record.entity, game.tick, player())
+    assert.equal("flee", record.mode)
+    -- Only a squirrel that rests during its flight has this value.
+    record.flee_goal_min_distance_squared = 1
+
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, game.tick))
+  end
+
+  it("lets a scared squirrel forget its fear and its flight", function()
+    scare_and_relocate()
+
+    assert.is_nil(record.feared_player_index)
+    assert.is_nil(record.fear_until_tick)
+    assert.is_nil(record.fear_position)
+    assert.is_nil(record.flee_goal_position)
+    assert.is_nil(record.flee_nearest_goal_distance)
+    assert.is_nil(record.flee_nearest_goal_tick)
+    assert.is_nil(record.flee_goal_min_distance_squared)
+  end)
+
+  it("lets a scared squirrel stay calm at its first decision in the new home", function()
+    scare_and_relocate()
+
+    -- Shorter than the fear.
+    squirrels.debug_advance_runtime(constants.squirrel_decision_interval + constants.squirrel_update_interval)
+
+    assert.equal(record, storage.squirrels[squirrel_id])
+    assert.are_not.equal("idle", record.mode)
+    assert.are_not.equal("flee", record.mode)
+  end)
+
+  -- Farther away than the regions around the player in which other squirrels live.
+  local DISTANT_REGIONS = 3
+
+  ---@return integer region_x
+  ---@return integer region_y
+  local function relocate_far_away()
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    local region_x = coord.x + DISTANT_REGIONS
+    surface().request_to_generate_chunks(regions.region_area(region_x, coord.y).left_top, 3)
+    surface().force_generate_chunk_requests()
+    assert.is_table(squirrels.relocate_squirrel(squirrel_id, region_x, coord.y, game.tick))
+    return region_x, coord.y
+  end
+
+  it("keeps a relocated squirrel although no player is near, and still removes an ordinary one", function()
+    relocate_far_away()
+    local home = record.home_position
+    local ordinary_id = squirrels.debug_spawn_squirrel(surface().index, {x = home.x + 4, y = home.y}, game.tick)
+    assert.is_not_nil(storage.squirrels[ordinary_id])
+
+    squirrels.debug_advance_runtime(constants.squirrel_update_interval)
+
+    assert.equal(record, storage.squirrels[squirrel_id])
+    assert.is_true(record.entity.valid)
+    assert.is_nil(storage.squirrels[ordinary_id])
+  end)
+
+  it("counts a relocated squirrel in its new region when a player comes and goes", function()
+    local region_x, region_y = relocate_far_away()
+    local entry = storage.squirrel_region_index[surface().index][region_x .. "," .. region_y]
+    assert.is_true(entry.ids[squirrel_id])
+    local near = {x = record.home_position.x + 3, y = record.home_position.y}
+    local far = {x = BELT_ORIGIN.x + 3, y = BELT_ORIGIN.y}
+
+    for _, place in ipairs({near, far}) do
+      player().teleport(place, surface())
+      squirrels.debug_advance_runtime(constants.squirrel_update_interval)
+      assert.equal(record, storage.squirrels[squirrel_id])
+      assert.equal(entry, storage.squirrel_region_index[surface().index][region_x .. "," .. region_y])
+      assert.equal(table_size(entry.ids), entry.count)
+    end
+
+    assert.same({[squirrel_id] = true}, entry.ids)
+  end)
+end)

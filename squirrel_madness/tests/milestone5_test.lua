@@ -3,8 +3,9 @@ local regions = require("scripts.regions.module")
 
 local ORIGIN = {x = 1568, y = 144}
 local TREE_NAME = "tree-01"
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -13,6 +14,8 @@ local function player()
   return game.players[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -21,6 +24,9 @@ local function track_entity(entity)
   return entity
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -28,6 +34,7 @@ local function square_area(origin, radius)
   }
 end
 
+---@param origin MapPosition
 local function prepare_origin(origin)
   surface().request_to_generate_chunks(origin, 3)
   surface().force_generate_chunk_requests()
@@ -50,6 +57,10 @@ local function prepare_origin(origin)
   end
 end
 
+---@param count integer
+---@param origin MapPosition
+---@param spacing number?
+---@return LuaEntity[]
 local function spawn_forest(count, origin, spacing)
   local trees = {}
   local step = spacing or 4
@@ -66,6 +77,10 @@ local function spawn_forest(count, origin, spacing)
   return trees
 end
 
+---@param region_x integer
+---@param region_y integer
+---@param spacing number?
+---@return LuaEntity[]
 local function fill_region_with_forest(region_x, region_y, spacing)
   local area = regions.region_area(region_x, region_y)
   local trees = {}
@@ -83,6 +98,9 @@ local function fill_region_with_forest(region_x, region_y, spacing)
   return trees
 end
 
+---@param report SquirrelDebugReport
+---@param squirrel_id integer
+---@return SquirrelReportEntry?
 local function find_squirrel(report, squirrel_id)
   for _, squirrel in ipairs(report.squirrels or {}) do
     if squirrel.squirrel_id == squirrel_id then
@@ -93,8 +111,11 @@ local function find_squirrel(report, squirrel_id)
   return nil
 end
 
+---@param squirrel_id integer
+---@return LuaEntity?
+---@return SquirrelReportEntry?
 local function find_squirrel_entity(squirrel_id)
-  local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+  local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index) --[[@as SquirrelDebugReport]]
   local squirrel = find_squirrel(report, squirrel_id)
   if not squirrel then
     return nil, nil
@@ -109,6 +130,8 @@ local function find_squirrel_entity(squirrel_id)
   return entity, squirrel
 end
 
+---@param state RetaliationState?
+---@return LuaEntity[]
 local function launched_wave_units(state)
   local units = {}
   local wave = state and state.last_wave or nil
@@ -242,7 +265,7 @@ end)
 describe("milestone 5 retaliation and relocation foundation", function()
   it("keeps squirrels damageable by the player force", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity = find_squirrel_entity(squirrel_id)
     local squirrel_force = game.forces[constants.squirrel_force_name]
 
@@ -276,8 +299,8 @@ describe("milestone 5 retaliation and relocation foundation", function()
     local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, ORIGIN.x, ORIGIN.y)
     local destination = remote.call(constants.mod_name, "debug_find_relocation_destination", surface().index, ORIGIN.x, ORIGIN.y)
     local incident = remote.call(constants.mod_name, "debug_relocate_squirrel", squirrel_id, player().index)
-    local squirrel_report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local relocated = find_squirrel(squirrel_report, squirrel_id)
+    local squirrel_report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index) --[[@as SquirrelDebugReport]]
+    local relocated = find_squirrel(squirrel_report, squirrel_id --[[@as integer]])
     local after = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, ORIGIN.x, ORIGIN.y)
     local feedback = remote.call(constants.mod_name, "debug_get_retaliation_feedback", player().index)
 
@@ -333,7 +356,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
 
   it("attributes player rough handling without launching retaliation", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity, squirrel = find_squirrel_entity(squirrel_id)
     local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, squirrel.position.x, squirrel.position.y)
     local before_snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
@@ -366,7 +389,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
 
   it("clears squirrel selection lock after rough handling so fleeing squirrels lose the player marker", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity = select(1, find_squirrel_entity(squirrel_id))
 
     assert.is_not_nil(squirrel_entity)
@@ -384,7 +407,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
   it("repaths fleeing squirrels away from the player for thirty seconds after rough handling", function()
     spawn_forest(18, ORIGIN)
     player().teleport(ORIGIN, surface())
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity = select(1, find_squirrel_entity(squirrel_id))
     local initial = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
 
@@ -427,7 +450,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
   it("keeps the same squirrel entity variant while entering flee after rough handling", function()
     spawn_forest(18, ORIGIN)
     player().teleport(ORIGIN, surface())
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity = select(1, find_squirrel_entity(squirrel_id))
     local before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
 
@@ -445,7 +468,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
 
   it("attributes squirrel deaths and escalates revenge-wave selection", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity, squirrel = find_squirrel_entity(squirrel_id)
     local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, squirrel.position.x, squirrel.position.y)
 
@@ -475,7 +498,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
 
   it("creates temporary death-site and revenge-source feedback for squirrel deaths", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity, squirrel = find_squirrel_entity(squirrel_id)
 
     track_entity(surface().create_entity({
@@ -519,7 +542,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
 
   it("clears death-site pins even when the stored tag handle is stale", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity, squirrel = find_squirrel_entity(squirrel_id)
 
     track_entity(surface().create_entity({
@@ -549,7 +572,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
 
   it("launches a bounded revenge wave at the incident hotspot", function()
     spawn_forest(18, ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity, squirrel = find_squirrel_entity(squirrel_id)
 
     track_entity(surface().create_entity({
@@ -568,7 +591,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
     assert.is_not_nil(before_state.pending_wave)
 
     local launched = remote.call(constants.mod_name, "debug_process_retaliation_waves", game.tick + constants.retaliation_wave_delay)
-    local after_state = remote.call(constants.mod_name, "debug_get_retaliation_state", surface().index, player().index)
+    local after_state = remote.call(constants.mod_name, "debug_get_retaliation_state", surface().index, player().index) --[[@as RetaliationState]]
     local units = launched_wave_units(after_state)
 
     assert.equal(1, launched.launched)

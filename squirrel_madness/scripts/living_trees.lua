@@ -16,15 +16,23 @@ for _, name in ipairs(not_living_names) do
   is_not_living_name[name] = true
 end
 
+---@param entity LuaEntity
+---@return boolean
 function living_trees.is_living(entity)
   return entity.type == "tree" and not is_not_living_name[entity.name]
 end
 
+---@param surface LuaSurface
+---@param area BoundingBox
+---@return integer
 function living_trees.count(surface, area)
   return surface.count_entities_filtered({area = area, type = "tree"})
     - surface.count_entities_filtered({area = area, name = not_living_names})
 end
 
+---@param surface LuaSurface
+---@param area BoundingBox
+---@return LuaEntity[]
 function living_trees.find(surface, area)
   local trees = {}
   for _, entity in ipairs(surface.find_entities_filtered({area = area, type = "tree"})) do
@@ -37,6 +45,8 @@ end
 
 -- The forest mass of a region or a region report: its living trees, which
 -- include the nut trees, and its saplings.
+---@param report {tree_count: number?, sapling_count: number?}
+---@return number
 function living_trees.forest_mass(report)
   return (report.tree_count or 0) + (report.sapling_count or 0)
 end

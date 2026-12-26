@@ -8,12 +8,15 @@ local constants = require("scripts.constants")
 
 -- Origin placed well clear of milestone tests and the other package tests.
 local ORIGIN = {x = 1400, y = 1400}
-local spawned
+local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param entries table?
+---@return integer
 local function count(entries)
   local total = 0
   for _ in pairs(entries or {}) do
@@ -65,6 +68,9 @@ describe("habitat.lifecycle submodule", function()
     reset_lifecycle_storage()
   end)
 
+  ---@param name string
+  ---@param position MapPosition?
+  ---@return LuaEntity
   local function new_entity(name, position)
     local entity = surface().create_entity({
       name = name,
@@ -72,6 +78,7 @@ describe("habitat.lifecycle submodule", function()
       force = "neutral"
     })
     assert.is_not_nil(entity)
+    ---@cast entity -?
     spawned[#spawned + 1] = entity
     return entity
   end

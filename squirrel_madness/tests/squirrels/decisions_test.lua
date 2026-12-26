@@ -24,6 +24,8 @@ local function spawn_squirrel()
   return field.spawn_squirrel(at(0, 0), HOME)
 end
 
+---@param position MapPosition
+---@return LuaEntity
 local function place_belt(position)
   local belt = field.place("transport-belt", position)
   for index = 1, 3 do
@@ -32,10 +34,13 @@ local function place_belt(position)
   return belt
 end
 
+---@param record SquirrelRecord
+---@param tick integer?
 local function update(record, tick)
   decisions.update_squirrel(record, record.entity, tick or TICK)
 end
 
+---@param record SquirrelRecord
 local function assert_went_home(record)
   assert.equal("roam", record.mode)
   assert.is_nil(record.target)
@@ -49,6 +54,7 @@ describe("squirrels.decisions of an idle squirrel", function()
   end)
   after_each(field.tear_down)
 
+  ---@param record SquirrelRecord
   local function decide(record)
     decisions.process_idle_decision(record, record.entity, TICK)
   end
@@ -107,14 +113,21 @@ describe("squirrels.decisions of a squirrel that waits or walks", function()
   end)
   after_each(field.tear_down)
 
+  ---@param record SquirrelRecord
+  ---@param mode SquirrelMode
+  ---@param destination MapPosition
   local function walk(record, mode, destination)
     record.mode = mode
-    record.destination = destination
+    record.destination = destination --[[@as MapPosition.struct]]
     record.arrival_distance = 0.8
     record.action_due_tick = TICK + 100
     movement_ops.move_entity(record.entity, destination)
   end
 
+  ---@param target_type SquirrelTargetType
+  ---@param entity LuaEntity
+  ---@param intent SquirrelIntent
+  ---@return SquirrelRecord
   local function approach(target_type, entity, intent)
     local record = spawn_squirrel()
     walk(record, "approach", entity.position)
@@ -123,8 +136,9 @@ describe("squirrels.decisions of a squirrel that waits or walks", function()
     return record
   end
 
+  ---@param record SquirrelRecord
   local function arrive(record)
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     update(record)
   end
 
@@ -252,6 +266,10 @@ describe("squirrels.decisions of a squirrel at its target", function()
   end)
   after_each(field.tear_down)
 
+  ---@param target_type SquirrelTargetType
+  ---@param entity LuaEntity
+  ---@param intent SquirrelIntent?
+  ---@return SquirrelRecord
   local function sit_at(target_type, entity, intent)
     local record = spawn_squirrel()
     record.mode = "blocking"
@@ -293,6 +311,7 @@ describe("squirrels.decisions of a squirrel at its target", function()
     assert_went_home(record)
   end)
 
+  ---@param intent SquirrelIntent?
   local function assert_steals_with_intent(intent)
     local record = sit_at("belt", place_belt(at(0, 0)), intent)
 
@@ -324,7 +343,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
   it("sends it home after it has put its cargo into the stash", function()
     local record = retreat()
     local stash = record.target.entity ---@type LuaEntity
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
 
     update(record)
 
@@ -333,10 +352,14 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     assert_went_home(record)
   end)
 
+  ---@param stash LuaEntity
+  ---@return integer
   local function stashed_plates(stash)
     return stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate")
   end
 
+  ---@param position MapPosition
+  ---@return integer
   local function plates_on_ground(position)
     local total = 0
     for _, item in ipairs(field.surface().find_entities_filtered({name = "item-on-ground", position = position, radius = 2})) do
@@ -366,7 +389,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
   it("lets it use the stash from as far away as the game ends its walk", function()
     local record = retreat()
     local stash = record.target.entity
-    assert.is_true(record.entity.teleport({x = stash.position.x + 1, y = stash.position.y}))
+    assert.is_true(record.entity.teleport({x = stash.position.x + 1, y = stash.position.y --[[@as number]]}))
 
     update(record)
 
@@ -380,7 +403,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     full_stash.get_inventory(defines.inventory.chest).insert({name = "copper-plate", count = 10000})
     local other_stash = field.place(constants.names.stash, at(8, 0))
     stash_ops.register_stash(other_stash, record.region_x, record.region_y)
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
 
     update(record)
 
@@ -392,7 +415,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
 
   it("lets it rest with its cargo when no stash can take it", function()
     local record = retreat()
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     -- There is no stash on a surface that does not exist.
     record.surface_index = 9999
 
@@ -404,7 +427,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
 end)
 
 describe("squirrels.decisions of a fleeing squirrel", function()
-  local record ---@type table?
+  local record ---@type SquirrelRecord
 
   before_each(function()
     field.set_up()
@@ -422,10 +445,14 @@ describe("squirrels.decisions of a fleeing squirrel", function()
   end
 
   -- With each step of its flight, the squirrel counts one more.
+  ---@param tick integer
+  ---@return boolean
   local function takes_step(tick)
     local steps = record.roam_step
     decisions.update_fleeing_squirrel(record, record.entity, tick)
     assert.equal("flee", record.mode)
+    -- The update may have changed the record.
+    ---@diagnostic disable-next-line: preferred-local-alias
     return record.roam_step == steps + 1
   end
 
@@ -442,9 +469,9 @@ describe("squirrels.decisions of a fleeing squirrel", function()
   it("lets it take the next step when it arrives", function()
     spawn_fleeing_squirrel()
     assert.is_false(takes_step(TICK + 1))
-    assert.is_true(math2d.position.distance(record.entity.position, record.destination) > 1)
+    assert.is_true(math2d.position.distance(record.entity.position, record.destination --[[@as MapPosition.struct]]) > 1)
 
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     assert.is_true(takes_step(TICK + 1))
   end)
 
@@ -471,6 +498,8 @@ describe("squirrels.decisions of a fleeing squirrel", function()
     update(record)
 
     assert.equal("flee", record.mode)
+    -- The update may have changed the record.
+    ---@diagnostic disable-next-line: preferred-local-alias
     assert.equal(steps, record.roam_step)
   end)
 
@@ -483,6 +512,8 @@ describe("squirrels.decisions of a fleeing squirrel", function()
     decisions.update_fleeing_squirrel(record, record.entity, TICK + 100)
 
     assert.equal("roam", record.mode)
+    -- The update may have changed the record.
+    ---@diagnostic disable-next-line: preferred-local-alias
     assert.equal(destination, record.destination)
   end)
 end)
@@ -515,7 +546,7 @@ describe("squirrels.decisions in the game loop", function()
   it("makes a roaming squirrel approach the belt that it set out for", function()
     local _, record = theft_scene.spawn_squirrel()
     local belt = theft_scene.place("transport-belt", {x = scene.BELT_ORIGIN.x + 8, y = scene.BELT_ORIGIN.y})
-    assert.is_true(record.entity.teleport({x = belt.position.x + 1, y = belt.position.y}))
+    assert.is_true(record.entity.teleport({x = belt.position.x + 1, y = belt.position.y --[[@as number]]}))
     assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = "iron-plate", count = 1}))
     record.mode = "roam"
     record.action_due_tick = LOOP_TICK + 1

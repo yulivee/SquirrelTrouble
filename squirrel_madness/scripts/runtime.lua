@@ -13,10 +13,10 @@ local storage_lib = require("scripts.storage")
 
 local runtime = {}
 
-local function get_created_entity(event)
-  return event.entity or event.created_entity or event.destination
-end
+---@alias EntityCreatedEvent EventData.on_built_entity|EventData.on_robot_built_entity|EventData.script_raised_built|EventData.script_raised_revive
+---@alias EntityRemovedEvent EventData.on_player_mined_entity|EventData.on_robot_mined_entity|EventData.on_entity_died|EventData.script_raised_destroy
 
+---@param event EventData.on_selected_entity_changed
 local function on_selected_entity_changed(event)
   local player = game.get_player(event.player_index)
   if not player then
@@ -26,10 +26,13 @@ local function on_selected_entity_changed(event)
   selection.update_for_player(player, event.tick)
 end
 
+---@param player LuaPlayer
 local function survey_region_for_player(player)
   selection.survey.run_for_player(player)
 end
 
+---@param actor LuaEntity?
+---@return integer?
 local function player_index_from_actor(actor)
   if not (actor and actor.valid) then
     return nil
@@ -70,9 +73,15 @@ local function on_periodic_refresh()
   habitat.resolve_pending_replacements(game.tick)
   habitat.recover_ready_harvested_nut_trees(game.tick)
   habitat.mature_ready_saplings(game.tick)
+  squirrels.forget_expired_targets(game.tick)
+  incidents.forget_expired_rough_handling(game.tick)
+  incidents.forget_expired_incidents(game.tick)
+  regions.forget_expired_events(game.tick)
+  squirrels.forget_unused_belt_blocks()
   regions.refresh_active_regions(true)
 end
 
+---@param event EventData.on_tick
 local function on_tick(event)
   if storage and storage.pending_entity_replacements and #storage.pending_entity_replacements > 0 then
     habitat.resolve_pending_replacements(event.tick)
@@ -94,6 +103,7 @@ local function on_tick(event)
   squirrels.on_tick(event.tick)
 end
 
+---@param event EntityRemovedEvent
 local function on_entity_removed(event)
   local entity = event.entity
   if not (entity and entity.valid) then
@@ -110,7 +120,7 @@ local function on_entity_removed(event)
     selection.squirrel.clear_entity(entity)
 
     if event.name == defines.events.on_entity_died then
-      local player_index = player_index_from_actor(event.cause) or player_index_from_actor(event.source)
+      local player_index = player_index_from_actor(event.cause)
       if player_index then
         incidents.report("death", entity.surface, entity.position, game.get_player(player_index), game.tick)
       end
@@ -152,8 +162,9 @@ local function on_entity_removed(event)
   end
 end
 
+---@param event EntityCreatedEvent
 local function on_entity_created(event)
-  local entity = get_created_entity(event)
+  local entity = event.entity
   if not (entity and entity.valid) then
     return
   end
@@ -187,17 +198,22 @@ local function on_entity_created(event)
   end
 end
 
+---@param event EventData.on_chunk_generated
 local function on_chunk_generated(event)
   storage_lib.ensure()
   habitat.seed_chunk(event.surface, event.position, event.area)
   squirrels.seed_chunk_population(event.surface, event.position, event.area, game.tick)
 end
 
+---@param event EventData.on_research_finished
 local function on_research_finished(event)
   storage_lib.ensure()
   habitat.on_research_finished(event.research)
 end
 
+---@param surface LuaSurface
+---@param position MapPosition
+---@return LuaEntity?
 local function find_squirrel_at_position(surface, position)
   local nearest
   local nearest_distance
@@ -223,6 +239,7 @@ local function find_squirrel_at_position(surface, position)
   return nearest
 end
 
+---@param event EventData.on_entity_damaged
 local function on_squirrel_damaged(event)
   local entity = event.entity
   if not squirrels.is_squirrel_entity(entity) then
@@ -246,6 +263,7 @@ local function on_squirrel_damaged(event)
   incidents.report("rough-handling", entity.surface, entity.position, player, event.tick, {entity = entity})
 end
 
+---@param event EventData.on_player_changed_position
 local function on_player_changed_position(event)
   local player = game.get_player(event.player_index)
   if not (player and player.valid) then
@@ -261,6 +279,7 @@ local function on_player_changed_position(event)
   end
 end
 
+---@param event EventData.CustomInputEvent
 local function on_custom_input(event)
   local player = game.get_player(event.player_index)
   if not player then
@@ -275,6 +294,8 @@ local function on_custom_input(event)
 end
 
 
+---@param events defines.events[]
+---@param handler fun(event: EntityCreatedEvent)|fun(event: EntityRemovedEvent)
 local function register_events(events, handler)
   for _, event_id in ipairs(events) do
     script.on_event(event_id, handler)

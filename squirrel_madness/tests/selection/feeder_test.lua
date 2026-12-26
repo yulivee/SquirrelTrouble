@@ -6,8 +6,9 @@ local selection = require("scripts.selection.module")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1500, y = 1500}
-local spawned
+local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -48,6 +49,7 @@ describe("selection feeder overlay", function()
       force = game.forces.player
     })
     assert.is_not_nil(feeder)
+    ---@cast feeder -?
     spawned[#spawned + 1] = feeder
     assert.equal(20, feeder.get_inventory(defines.inventory.chest).insert({
       name = constants.names.nut,

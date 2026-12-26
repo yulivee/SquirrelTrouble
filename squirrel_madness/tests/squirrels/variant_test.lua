@@ -46,17 +46,24 @@ local function clean_up()
   reset_squirrel_storage()
 end
 
+---@param name string
+---@return LuaEntity
 local function spawn(name)
   local entity = surface().create_entity({name = name, position = ORIGIN, force = "neutral"})
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return entity
 end
 
 -- Call this inside a test, not in before_each: the squirrel must not get a tick to walk or turn.
+---@param name string
+---@return SquirrelRecord
+---@return LuaEntity
 local function spawn_tracked(name)
   local entity = spawn(name)
   local record = record_ops.create_record(entity, ORIGIN, REGION_X, REGION_Y, game.tick)
   assert.is_not_nil(record)
+  ---@cast record -?
   return record, entity
 end
 
@@ -100,15 +107,16 @@ describe("squirrels.variant swap", function()
 
   it("keeps the record and points it and the entity index to the new entity", function()
     local record = spawn_tracked(WALKING)
+    -- Without the casts below, EmmyLua suggests comparing squirrel_id with itself.
     local squirrel_id = record.squirrel_id
 
     local sitting = variant.ensure_entity_variant(record, SITTING)
-    assert.equal(squirrel_id, record.squirrel_id)
+    assert.equal(squirrel_id, (record --[[@as SquirrelRecord]]).squirrel_id)
     assert.equal(sitting, record.entity)
     assert.same({[sitting.unit_number] = squirrel_id}, storage.squirrel_entity_index)
 
     local walking = variant.ensure_entity_variant(record, WALKING)
-    assert.equal(squirrel_id, record.squirrel_id)
+    assert.equal(squirrel_id, (record --[[@as SquirrelRecord]]).squirrel_id)
     assert.equal(walking, record.entity)
     assert.same({[walking.unit_number] = squirrel_id}, storage.squirrel_entity_index)
   end)

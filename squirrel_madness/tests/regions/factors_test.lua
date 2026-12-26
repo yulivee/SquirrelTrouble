@@ -47,7 +47,12 @@ local DRIVERS = {
   {field = "rolling_pollution_penalty", driver = "rolling-pollution", at = 10}
 }
 
+---@class WeightedRegion : Region
+---@field weight number
+
 -- A region in which every measured value is the same.
+---@param value number
+---@return WeightedRegion
 local function region_with(value)
   local region = {pollution = value, instant_pollution = value}
   for _, names in ipairs({SUMMED, AVERAGED}) do
@@ -55,7 +60,7 @@ local function region_with(value)
       region[name] = value
     end
   end
-  return region
+  return region --[[@as WeightedRegion]]
 end
 
 describe("regions.factors submodule", function()
@@ -103,7 +108,7 @@ describe("regions.factors submodule", function()
     region.region_x = 3
 
     -- The report calls the pollution of a region its rolling pollution.
-    local expected = region_with(7)
+    local expected = region_with(7) ---@type table<string, number|string>
     expected.pollution = nil
     expected.rolling_pollution = 7
     expected.forest_health_band = "fragile"
@@ -144,6 +149,7 @@ describe("regions.factors submodule", function()
     heavy.weight = 3
 
     local report = {}
+    ---@param region WeightedRegion
     factors.combine({light, heavy}, function(region)
       return region.weight
     end, report)

@@ -5,8 +5,14 @@
 
 local M = {}
 
+---@class ActivePlace
+---@field key integer|string
+---@field surface LuaSurface
+---@field position MapPosition
+
 -- Returns every active place of the connected players. The key of a place is
 -- stable for the player, so callers can store what they last saw there.
+---@return ActivePlace[]
 function M.active()
   local places = {}
 

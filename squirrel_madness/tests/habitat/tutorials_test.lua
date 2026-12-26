@@ -48,12 +48,12 @@ describe("habitat.tutorials submodule", function()
   it("ignores invalid research payloads", function()
     -- must not raise on a payload missing a valid force
     tutorials.on_research_finished(nil)
-    tutorials.on_research_finished({name = "arboriculture", valid = false})
+    tutorials.on_research_finished(({name = "arboriculture", valid = false}) --[[@as LuaTechnology]])
     assert.is_nil(force_flags())
   end)
 
   it("only flags recognized mitigation technologies", function()
-    tutorials.on_research_finished({name = "unrelated-tech", force = player().force, valid = true})
+    tutorials.on_research_finished(({name = "unrelated-tech", force = player().force, valid = true}) --[[@as LuaTechnology]])
     -- an unrelated tech creates the force bucket but sets no known hint flag
     local flags = force_flags() or {}
     assert.is_nil(flags.arboriculture_hint)

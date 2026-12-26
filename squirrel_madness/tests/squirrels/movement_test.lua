@@ -109,6 +109,9 @@ describe("squirrels.movement in the game", function()
   before_each(field.set_up)
   after_each(field.tear_down)
 
+  ---@param from MapPosition
+  ---@param to MapPosition
+  ---@return number
   local function distance(from, to)
     return math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2)
   end

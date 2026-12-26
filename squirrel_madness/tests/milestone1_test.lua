@@ -25,6 +25,7 @@ local function reset_progression()
   end
 end
 
+---@param player LuaPlayer
 local function clear_inventory(player)
   local inventory = player.get_main_inventory()
   if inventory then
@@ -32,6 +33,7 @@ local function clear_inventory(player)
   end
 end
 
+---@param area BoundingBox
 local function clear_area(area)
   for _, entity in ipairs(surface().find_entities_filtered({area = area})) do
     if entity.valid and entity.name ~= "character" then
@@ -40,6 +42,9 @@ local function clear_area(area)
   end
 end
 
+---@param count integer
+---@param origin MapPosition
+---@return LuaEntity[]
 local function spawn_trees(count, origin)
   local trees = {}
 

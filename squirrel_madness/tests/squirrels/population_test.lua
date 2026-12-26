@@ -26,6 +26,7 @@ local function reset_population_storage()
   storage.squirrel_stashes = {}
 end
 
+---@param area BoundingBox
 local function clear_trees(area)
   for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
     tree.destroy()
@@ -34,10 +35,12 @@ end
 
 describe("squirrels.population submodule", function()
   local population ---@type table<string, function>
-  local removed_ids
+  local removed_ids ---@type table<integer, boolean>
   local spawned_trees ---@type LuaEntity[]
   local squirrel_entities ---@type LuaEntity[]
 
+  ---@param overrides table<string, function>?
+  ---@return SquirrelPopulation
   local function install_population(overrides)
     local deps = {
       create_record = function() end,
@@ -45,7 +48,10 @@ describe("squirrels.population submodule", function()
       ensure_squirrel_force = function() return game.forces.player end,
       region_report = function() return nil end,
       chunk_area = function() return nil end,
+      ---@param reference LuaEntity
+      ---@return LuaEntity
       resolve_entity_reference = function(reference) return reference end,
+      ---@param squirrel_id integer
       remove_record = function(squirrel_id)
         removed_ids[squirrel_id] = true
         storage.squirrels[squirrel_id] = nil
@@ -105,6 +111,8 @@ describe("squirrels.population submodule", function()
     assert.is_not_nil(position)
   end)
 
+  ---@param name string
+  ---@param position MapPosition
   local function place_tree(name, position)
     local tree = surface().create_entity({name = name, position = position})
     assert.is_not_nil(tree)
@@ -234,6 +242,7 @@ describe("squirrels.population in the game", function()
   end
 
   -- The scene clears only the middle of the region, and natural trees count too.
+  ---@param position MapPosition
   local function clear_region_trees(position)
     local coord = regions.position_to_region_coord(position)
     clear_trees(regions.region_area(coord.x, coord.y))

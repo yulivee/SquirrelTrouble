@@ -58,6 +58,8 @@ describe("squirrels.record submodule", function()
     return entity
   end
 
+  ---@param entity LuaEntity?
+  ---@return SquirrelRecord?
   local function new_record(entity)
     return record_ops.create_record(entity or new_entity(), ORIGIN, REGION_X, REGION_Y, SPAWN_TICK)
   end

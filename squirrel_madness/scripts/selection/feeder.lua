@@ -1,9 +1,20 @@
 local feeders = require("scripts.feeders.module")
 local lifecycle = require("scripts.selection.lifecycle")
 
+---@class FeederSelectionState : SelectionState
+---@field stocked boolean
+---@field radius number
+
+---@class FeederSelection : SelectionView
+---@field state fun(player_index: integer): FeederSelectionState?
+---@field show fun(player: LuaPlayer, entity: LuaEntity, tick: integer): FeederSelectionState?
+
 return lifecycle.new({
   storage_key = "feeder_selection_overlays",
   matches = feeders.is_feeder_entity,
+  ---@param _ LuaPlayer
+  ---@param feeder LuaEntity
+  ---@return SelectionContent?
   describe = function(_, feeder)
     local feeder_state = feeders.debug_state(feeder.surface.index, feeder.position)
     if not feeder_state then
@@ -27,4 +38,4 @@ return lifecycle.new({
       state = {stocked = stocked, radius = radius}
     }
   end
-})
+}) --[[@as FeederSelection]]

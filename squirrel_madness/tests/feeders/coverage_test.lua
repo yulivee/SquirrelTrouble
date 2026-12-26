@@ -5,12 +5,17 @@ local feeders = require("scripts.feeders.module")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1500, y = 1500}
-local spawned
+local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param name string
+---@param position MapPosition
+---@param nuts integer
+---@return LuaEntity
 local function spawn_feeder(name, position, nuts)
   local feeder = surface().create_entity({
     name = name,
@@ -18,6 +23,7 @@ local function spawn_feeder(name, position, nuts)
     force = game.forces.player
   })
   assert.is_not_nil(feeder)
+  ---@cast feeder -?
   spawned[#spawned + 1] = feeder
 
   if nuts > 0 then

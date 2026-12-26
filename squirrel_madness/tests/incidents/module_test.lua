@@ -10,6 +10,7 @@ local squirrels = require("scripts.squirrels.module")
 local ORIGIN = {x = 2600, y = 2400}
 local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -18,6 +19,8 @@ local function player()
   return game.players[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -26,6 +29,9 @@ local function track_entity(entity)
   return entity
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -86,13 +92,16 @@ end
 
 local function spawn_squirrel()
   spawn_forest()
-  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(squirrel_entity)
+  ---@cast squirrel_entity -?
   assert.equal(constants.names.squirrel, squirrel_entity.name)
   return squirrel_id, squirrel_entity
 end
 
+---@param region_x integer
+---@param region_y integer
 local function fill_region_with_forest(region_x, region_y)
   local area = regions.region_area(region_x, region_y)
   surface().request_to_generate_chunks({
@@ -110,6 +119,8 @@ end
 
 -- Spawns a squirrel in a damaged origin forest with a healthy forest two
 -- regions east, so a relocation has a destination and raises origin trust.
+---@return integer
+---@return LuaEntity
 local function spawn_squirrel_for_relocation()
   local origin_trees = spawn_forest()
   local origin_coord = regions.position_to_region_coord(ORIGIN)
@@ -120,12 +131,14 @@ local function spawn_squirrel_for_relocation()
     origin_trees[index].destroy()
   end
 
-  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(squirrel_entity)
+  ---@cast squirrel_entity -?
   return squirrel_id, squirrel_entity
 end
 
+---@param squirrel_id integer
 local function track_relocated_squirrel(squirrel_id)
   track_entity(squirrels.entity_for_squirrel_id(squirrel_id))
 end
@@ -136,6 +149,8 @@ local function recorded_incidents()
   return recorded
 end
 
+---@param position MapPosition
+---@return RegionReport
 local function fresh_region_report(position)
   return regions.get_region_report_at_position(surface(), position, {fresh = true})
 end
@@ -195,6 +210,20 @@ describe("incidents", function()
     assert.equal(1, fresh_region_report(position).recent_rough_handling)
   end)
 
+  it("forgets the rough handling of a squirrel when the cooldown window is over", function()
+    local _, squirrel_entity = spawn_squirrel()
+    local tick = game.tick
+    assert.is_table(incidents.report("rough-handling", surface(), squirrel_entity.position, player(), tick, {
+      entity = squirrel_entity
+    }))
+
+    incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown - 1)
+    assert.equal(1, table_size(storage.squirrel_damage_attribution))
+
+    incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown)
+    assert.equal(0, table_size(storage.squirrel_damage_attribution))
+  end)
+
   it("records one kill incident when a character kills a squirrel", function()
     local _, squirrel_entity = spawn_squirrel()
     local position = squirrel_entity.position
@@ -206,6 +235,21 @@ describe("incidents", function()
     assert.equal("death", all[1].kind)
     assert.equal(player().index, all[1].player_index)
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
+  end)
+
+  it("forgets a kill after the retaliation window and leaves the retaliation as it is", function()
+    local _, squirrel_entity = spawn_squirrel()
+    assert.is_true(squirrel_entity.die(player().force, player().character))
+    local tick = recorded_incidents()[1].tick
+
+    incidents.forget_expired_incidents(tick + constants.retaliation_window)
+    assert.equal(1, #recorded_incidents())
+
+    incidents.forget_expired_incidents(tick + constants.retaliation_window + 1)
+    assert.equal(0, #recorded_incidents())
+    local state = remote.call(constants.mod_name, "debug_get_retaliation_state", surface().index, player().index)
+    assert.equal(1, #state.recent_incidents)
+    assert.equal(constants.retaliation_death_severity, state.total_severity)
   end)
 
   it("returns the incident from the entry point and makes the hurt squirrel flee", function()
@@ -265,7 +309,7 @@ describe("incidents", function()
   end)
 
   it("notes the squirrel death in the region but records no incident when the killer has no player", function()
-    local position = {x = ORIGIN.x + 6, y = ORIGIN.y}
+    local position = {x = ORIGIN.x + 6, y = ORIGIN.y} --[[@as MapPosition]]
 
     assert.is_nil(incidents.report("death", surface(), position, nil, game.tick))
 
@@ -339,11 +383,12 @@ describe("incidents", function()
     local engineer = map_player.character
     local engineer_position = map_player.physical_position
 
+    ---@param position MapPosition
     local function view_from(position)
       map_player.set_controller({type = defines.controllers.remote, surface = surface(), position = position})
     end
 
-    view_from({x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y})
+    view_from({x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y --[[@as number]]})
 
     after_ticks(2, function()
       view_from(squirrel_entity.position)
@@ -372,7 +417,7 @@ describe("incidents", function()
     map_player.set_controller({
       type = defines.controllers.remote,
       surface = surface(),
-      position = {x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y}
+      position = {x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y --[[@as number]]}
     })
 
     after_ticks(constants.squirrel_flee_repath_interval * 2, function()

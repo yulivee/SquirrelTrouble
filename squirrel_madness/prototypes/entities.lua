@@ -4,6 +4,7 @@ local constants = require("scripts.constants")
 
 -- Shows the feeder's protection radius while the item is in the cursor and while a placed feeder is
 -- selected, so belt coverage can be planned before committing to a position.
+---@return data.RadiusVisualisationSpecification
 local function feeder_radius_visualisation()
   return {
     sprite = {
@@ -18,6 +19,9 @@ local function feeder_radius_visualisation()
   }
 end
 
+---@param source_name string
+---@param name string
+---@return data.ContainerPrototype
 local function clone_container(source_name, name)
   local source = data.raw.container[source_name]
   if not source then
@@ -26,11 +30,14 @@ local function clone_container(source_name, name)
 
   local prototype = table.deepcopy(source)
   prototype.name = name
-  prototype.minable = prototype.minable or {}
+  prototype.minable = prototype.minable or {} --[[@as data.MinableProperties]]
   prototype.minable.result = name
   return prototype
 end
 
+---@param flags data.EntityPrototypeFlags?
+---@param flag_name string
+---@return data.EntityPrototypeFlags
 local function remove_flag(flags, flag_name)
   if not flags then
     return {}
@@ -47,12 +54,24 @@ local function remove_flag(flags, flag_name)
   return filtered
 end
 
+---@param prototype data.ContainerPrototype
+---@param max_health number
+---@return data.ContainerPrototype
 local function make_feeder_repairable(prototype, max_health)
   prototype.flags = remove_flag(prototype.flags, "not-repairable")
   prototype.max_health = max_health
   return prototype
 end
 
+---@param filename string
+---@param shadow_filename string
+---@param width integer
+---@param height integer
+---@param shadow_width integer
+---@param shadow_height integer
+---@param shadow_shift_x number
+---@param shadow_shift_y number
+---@return data.Sprite
 local function feeder_picture(filename, shadow_filename, width, height, shadow_width, shadow_height, shadow_shift_x, shadow_shift_y)
   return {
     layers = {
@@ -77,6 +96,8 @@ local function feeder_picture(filename, shadow_filename, width, height, shadow_w
   }
 end
 
+---@param filename string
+---@return data.Sprite
 local function stash_picture(filename)
   return {
     filename = filename,
@@ -95,6 +116,10 @@ local squirrel_corpse_scale = squirrel_scale * 0.5
 local squirrel_shadow_tint = {r = 0, g = 0, b = 0, a = 1}
 local squirrel_corpse_name = "squirrel-corpse"
 
+---@param filename string
+---@param animation_speed number
+---@param draw_as_shadow boolean
+---@return data.RotatedAnimation
 local function squirrel_animation_layer(filename, animation_speed, draw_as_shadow)
   local layer = {
     width = 132,
@@ -121,6 +146,8 @@ local function squirrel_animation_layer(filename, animation_speed, draw_as_shado
   return layer
 end
 
+---@param animation_speed number
+---@return data.RotatedAnimation
 local function squirrel_animation(animation_speed)
   return {
     layers = {
@@ -130,14 +157,17 @@ local function squirrel_animation(animation_speed)
   }
 end
 
+---@return data.RotatedAnimation
 local function squirrel_run_animation()
   return squirrel_animation(0.3)
 end
 
+---@return data.RotatedAnimation
 local function squirrel_sitting_animation()
   return squirrel_animation(0.01)
 end
 
+---@return data.RotatedAnimation
 local function squirrel_corpse_animation()
   return {
     layers = {
@@ -167,6 +197,9 @@ local function squirrel_corpse_animation()
   }
 end
 
+---@param prototype data.UnitPrototype
+---@param animation data.RotatedAnimation
+---@return data.UnitPrototype
 local function configure_squirrel(prototype, animation)
   prototype.icon = "__squirrel_madness__/graphics/icons/squirrel.png"
   prototype.icon_size = 64
@@ -216,6 +249,9 @@ end
 local survey_station_frame_count = 20
 
 -- All layers need the same number of directions, but the shadow is one image.
+---@param filename string
+---@param count integer
+---@return string[]
 local function repeated_filename(filename, count)
   local filenames = {}
   for index = 1, count do
@@ -225,6 +261,7 @@ local function repeated_filename(filename, count)
   return filenames
 end
 
+---@return data.RadarPrototype
 local function create_survey_station()
   local source = data.raw.radar and data.raw.radar["radar"]
   if not source then
@@ -302,6 +339,9 @@ local function create_survey_station()
   return prototype
 end
 
+---@param source_name string
+---@param new_name string
+---@return data.TreePrototype
 local function clone_tree(source_name, new_name)
   local source = data.raw.tree and data.raw.tree[source_name]
   if not source then
@@ -317,6 +357,9 @@ local function clone_tree(source_name, new_name)
   return prototype
 end
 
+---@param source_name string
+---@param new_name string
+---@return data.CorpsePrototype
 local function clone_corpse(source_name, new_name)
   local source = data.raw["corpse"] and data.raw["corpse"][source_name]
   if not source then
@@ -330,6 +373,9 @@ local function clone_corpse(source_name, new_name)
   return prototype
 end
 
+---@param source_name string
+---@param new_name string
+---@return data.UnitPrototype
 local function clone_unit(source_name, new_name)
   local source = data.raw.unit and data.raw.unit[source_name]
   if not source then
@@ -482,12 +528,17 @@ sitting_squirrel.hidden = true
 local nut_tree_asset_path = "__squirrel_madness__/graphics/entities/tree/nut-tree/"
 local nut_tree_visual_scale = 1.5
 
+---@param sprite data.Animation?
+---@param multiplier number
 local function scale_sprite(sprite, multiplier)
   if sprite then
     sprite.scale = (sprite.scale or 1) * multiplier
   end
 end
 
+---@param box data.BoundingBox?
+---@param multiplier number
+---@return data.BoundingBox?
 local function scale_box(box, multiplier)
   if not box then
     return nil
@@ -506,6 +557,7 @@ local function scale_box(box, multiplier)
   }
 end
 
+---@return data.TreeVariation
 local function nut_tree_variation()
   local source_tree = data.raw.tree and data.raw.tree["tree-05"]
   if not source_tree or not source_tree.variations or not source_tree.variations[10] then

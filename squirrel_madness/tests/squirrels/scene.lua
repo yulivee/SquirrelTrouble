@@ -14,6 +14,8 @@ local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -22,6 +24,7 @@ local function track_entity(entity)
   return entity
 end
 
+---@param origin MapPosition
 local function clear_origin(origin)
   local area = {{origin.x - 24, origin.y - 24}, {origin.x + 24, origin.y + 24}}
   for _, entity in ipairs(surface().find_entities_filtered({area = area})) do
@@ -31,6 +34,7 @@ local function clear_origin(origin)
   end
 end
 
+---@param origin MapPosition
 local function prepare_origin(origin)
   surface().request_to_generate_chunks(origin, 2)
   surface().force_generate_chunk_requests()
@@ -84,6 +88,9 @@ function M.tear_down()
   reset_storage()
 end
 
+---@param count integer
+---@param origin MapPosition
+---@return LuaEntity[]
 function M.spawn_forest(count, origin)
   local trees = {}
 
@@ -99,6 +106,10 @@ function M.spawn_forest(count, origin)
   return trees
 end
 
+---@param region_x integer
+---@param region_y integer
+---@param spacing number
+---@return LuaEntity[]
 function M.fill_region_with_forest(region_x, region_y, spacing)
   local area = regions.region_area(region_x, region_y)
   local trees = {}

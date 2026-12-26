@@ -3,16 +3,8 @@ local render_ops = require("scripts.squirrels.render")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
-local BELT_TYPES = target_ops.BELT_TYPES
-local direction_to_orientation = render_ops.direction_to_orientation
-local target_key = target_ops.target_key
-local serialize_target = target_ops.serialize_target
-local resolve_target_reference = target_ops.resolve_target_reference
-local resolve_entity_reference = target_ops.resolve_entity_reference
-local get_active_belt_riders = storage_ops.get_active_belt_riders
-local get_belt_block_counts = storage_ops.get_belt_block_counts
-local get_squirrel_store = storage_ops.get_squirrel_store
-
+---@param direction defines.direction
+---@return MapPosition.struct
 local function belt_direction_vector(direction)
   if direction == defines.direction.north then
     return {x = 0, y = -1}
@@ -29,11 +21,16 @@ local function belt_direction_vector(direction)
   return {x = 1, y = 0}
 end
 
+---@param direction defines.direction
+---@return MapPosition.struct
 local function belt_perpendicular_vector(direction)
   local forward = belt_direction_vector(direction)
   return {x = -forward.y, y = forward.x}
 end
 
+---@param line_index integer?
+---@param squirrel_id integer?
+---@return number
 local function belt_lane_offset(line_index, squirrel_id)
   local lane_selector = line_index or (((squirrel_id or 1) % 2) + 1)
   if lane_selector % 2 == 0 then
@@ -90,12 +87,14 @@ local function belt_world_position(belt_entity, progress, line_index, squirrel_i
   }
 end
 
+---@param record SquirrelRecord?
+---@param active boolean
 local function set_record_belt_rider(record, active)
   if not record then
     return
   end
 
-  local riders = get_active_belt_riders()
+  local riders = storage_ops.get_active_belt_riders()
   if active then
     riders[record.squirrel_id] = true
   else
@@ -103,13 +102,15 @@ local function set_record_belt_rider(record, active)
   end
 end
 
+---@param belt_entity LuaEntity?
+---@param blocked boolean
 local function set_belt_block_state(belt_entity, blocked)
-  if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
+  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
     return
   end
 
-  local counts = get_belt_block_counts()
-  local key = target_key(belt_entity)
+  local counts = storage_ops.get_belt_block_counts()
+  local key = target_ops.target_key(belt_entity)
   local current = counts[key] or 0
 
   if blocked then
@@ -129,8 +130,39 @@ local function set_belt_block_state(belt_entity, blocked)
   counts[key] = current - 1
 end
 
+-- Ends the block of the belt under a squirrel. When the belt is gone, belt_entity is nil or a new belt on the
+-- same tile. Then the count of the old belt goes away for all its squirrels, and the new belt stays as it is.
+---@param ride BeltRide
+---@param belt_entity LuaEntity?
+local function release_ridden_belt(ride, belt_entity)
+  if belt_entity and belt_entity.unit_number == ride.belt.unit_number then
+    set_belt_block_state(belt_entity, false)
+  else
+    storage_ops.get_belt_block_counts()[tostring(ride.belt.unit_number)] = nil
+  end
+end
+
+-- Removes the counts of belts without a squirrel, which older versions left behind.
+local function forget_unused_belt_blocks()
+  local used = {} ---@type table<string, true>
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    if record.belt_ride then
+      used[tostring(record.belt_ride.belt.unit_number)] = true
+    end
+  end
+
+  local counts = storage_ops.get_belt_block_counts()
+  for key in pairs(counts) do
+    if not used[key] then
+      counts[key] = nil
+    end
+  end
+end
+
+---@param belt_entity LuaEntity?
+---@return LuaEntity?
 local function belt_output_entity(belt_entity)
-  if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
+  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
     return nil
   end
 
@@ -147,27 +179,28 @@ local function belt_output_entity(belt_entity)
   return nil
 end
 
+---@param record SquirrelRecord?
 local function clear_belt_ride(record)
   if not (record and record.belt_ride) then
     return
   end
 
-  local belt_entity = resolve_target_reference(record.surface_index, record.belt_ride.belt)
-  if belt_entity then
-    set_belt_block_state(belt_entity, false)
-  end
+  local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.belt_ride.belt)
+  release_ridden_belt(record.belt_ride, belt_entity)
 
   record.belt_ride = nil
   set_record_belt_rider(record, false)
 end
 
+---@param record SquirrelRecord?
+---@param belt_entity LuaEntity?
 local function refresh_belt_target_from_ride(record, belt_entity)
   if not (record and belt_entity and belt_entity.valid) then
     return
   end
 
   local current_target = record.target or {}
-  record.target = serialize_target(
+  record.target = target_ops.serialize_target(
     belt_entity,
     "belt",
     current_target.item_name,
@@ -183,6 +216,10 @@ end
 ---@field progress number
 ---@field last_tick integer
 
+---@param record SquirrelRecord?
+---@param entity LuaEntity?
+---@param belt_entity LuaEntity?
+---@param tick integer
 local function begin_belt_ride(record, entity, belt_entity, tick)
   if not (record and entity and entity.valid and belt_entity and belt_entity.valid) then
     return
@@ -192,7 +229,7 @@ local function begin_belt_ride(record, entity, belt_entity, tick)
 
   local line_index = record.target and record.target.line_index or 1
   record.belt_ride = {
-    belt = serialize_target(belt_entity, "belt", nil, 1),
+    belt = target_ops.serialize_target(belt_entity, "belt", nil, 1) --[[@as SquirrelTarget]],
     line_index = line_index,
     half_offset = splitter_half_offset(belt_entity, line_index),
     progress = constants.squirrel_belt_ride_start_progress,
@@ -210,14 +247,18 @@ local function begin_belt_ride(record, entity, belt_entity, tick)
   refresh_belt_target_from_ride(record, belt_entity)
 end
 
+---@param record SquirrelRecord?
+---@param entity LuaEntity?
+---@param tick integer
+---@return boolean
 local function advance_belt_ride(record, entity, tick)
   if not (record and entity and entity.valid and record.belt_ride) then
     return false
   end
 
   local ride = record.belt_ride ---@type BeltRide
-  local belt_entity = resolve_target_reference(record.surface_index, ride.belt)
-  if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
+  local belt_entity = target_ops.resolve_target_reference(record.surface_index, ride.belt)
+  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
     clear_belt_ride(record)
     return false
   end
@@ -230,17 +271,17 @@ local function advance_belt_ride(record, entity, tick)
   while progress > constants.squirrel_belt_ride_end_progress do
     local overflow = progress - constants.squirrel_belt_ride_end_progress
     local next_belt = belt_output_entity(belt_entity)
-    if not (next_belt and next_belt.valid and BELT_TYPES[next_belt.type]) then
+    if not (next_belt and next_belt.valid and target_ops.BELT_TYPES[next_belt.type]) then
       progress = constants.squirrel_belt_ride_end_progress
       break
     end
 
-    set_belt_block_state(belt_entity, false)
+    release_ridden_belt(ride, belt_entity)
     -- The line belongs to the belt where the ride began. On the next belts, only its side counts.
     ride.half_offset = continued_half_offset(next_belt, belt_entity, ride.half_offset)
     belt_entity = next_belt
     set_belt_block_state(belt_entity, true)
-    ride.belt = serialize_target(belt_entity, "belt", nil, 1)
+    ride.belt = target_ops.serialize_target(belt_entity, "belt", nil, 1)
     progress = constants.squirrel_belt_ride_start_progress + overflow
     refresh_belt_target_from_ride(record, belt_entity)
   end
@@ -248,7 +289,7 @@ local function advance_belt_ride(record, entity, tick)
   ride.progress = progress
   ride.last_tick = tick
   entity.direction = belt_entity.direction
-  entity.orientation = direction_to_orientation(belt_entity.direction)
+  entity.orientation = render_ops.direction_to_orientation(belt_entity.direction)
   entity.teleport(belt_world_position(
     belt_entity,
     progress,
@@ -261,11 +302,17 @@ end
 
 -- Takes items of one quality: the given one, or else the first that it finds.
 -- Returns the count and the quality.
+---@param belt_entity LuaEntity
+---@param item_name string
+---@param count integer?
+---@param quality string?
+---@return integer
+---@return string?
 local function remove_belt_item(belt_entity, item_name, count, quality)
-  local max_line_index = math.min(belt_entity.get_max_transport_line_index(), constants.squirrel_transport_line_scan_limit)
+  local max_line_index = math.min(belt_entity.get_max_transport_line_index() --[[@as integer]], constants.squirrel_transport_line_scan_limit)
 
   for line_index = 1, max_line_index do
-    local line = belt_entity.get_transport_line(line_index)
+    local line = belt_entity.get_transport_line(line_index --[[@as defines.transport_line]])
 
     if line and line.valid then
       for _, item in ipairs(line.get_contents()) do
@@ -279,10 +326,11 @@ local function remove_belt_item(belt_entity, item_name, count, quality)
   return 0
 end
 
+---@param tick integer
 local function advance_active_belt_riders(tick)
-  for squirrel_id in pairs(get_active_belt_riders()) do
-    local record = get_squirrel_store()[squirrel_id]
-    local entity = record and resolve_entity_reference(record.entity) or nil
+  for squirrel_id in pairs(storage_ops.get_active_belt_riders()) do
+    local record = storage_ops.get_squirrel_store()[squirrel_id]
+    local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
 
     if
       record
@@ -297,7 +345,7 @@ local function advance_active_belt_riders(tick)
     elseif record then
       clear_belt_ride(record)
     else
-      get_active_belt_riders()[squirrel_id] = nil
+      storage_ops.get_active_belt_riders()[squirrel_id] = nil
     end
   end
 end
@@ -307,5 +355,6 @@ return {
   begin_belt_ride = begin_belt_ride,
   advance_belt_ride = advance_belt_ride,
   remove_belt_item = remove_belt_item,
-  advance_active_belt_riders = advance_active_belt_riders
+  advance_active_belt_riders = advance_active_belt_riders,
+  forget_unused_belt_blocks = forget_unused_belt_blocks
 }

@@ -9,11 +9,17 @@ local function player_force()
   return game.forces.player
 end
 
+---@param box BoundingBox
+---@return number
 local function box_width(box)
+  ---@cast box BoundingBox.struct
   return box.right_bottom.x - box.left_top.x
 end
 
+---@param box BoundingBox
+---@return number
 local function box_height(box)
+  ---@cast box BoundingBox.struct
   return box.right_bottom.y - box.left_top.y
 end
 

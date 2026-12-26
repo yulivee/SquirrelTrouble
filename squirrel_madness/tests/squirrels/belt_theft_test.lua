@@ -36,6 +36,8 @@ local function player()
   return game.players[1]
 end
 
+---@param belts LuaEntity[]
+---@return number
 local function total_debug_belt_block_count(belts)
   local total = 0 ---@type number
 
@@ -54,6 +56,8 @@ local function total_debug_belt_block_count(belts)
   return total
 end
 
+---@param item_count integer
+---@return LuaEntity
 local function place_belt(item_count)
   local belt = place("transport-belt", BELT_POSITION)
   for slot = 1, item_count do
@@ -62,6 +66,8 @@ local function place_belt(item_count)
   return belt
 end
 
+---@param belt LuaEntity
+---@return integer
 local function belt_count(belt)
   return belt.get_transport_line(defines.transport_line.left_line).get_item_count("iron-plate")
 end
@@ -77,6 +83,9 @@ describe("squirrels.belt_theft", function()
   local at = field.at
 
   -- Each stack takes one place on the belt, from its end to its start.
+  ---@param stacks {count: integer?, quality: string?}[]
+  ---@param position MapPosition?
+  ---@return LuaEntity
   local function place_plates(stacks, position)
     local belt = field.place("transport-belt", position)
     for slot, stack in ipairs(stacks) do
@@ -86,6 +95,9 @@ describe("squirrels.belt_theft", function()
     return belt
   end
 
+  ---@param belt LuaEntity
+  ---@param item_name string
+  ---@return SquirrelRecord
   local function spawn_beside(belt, item_name)
     local record = field.spawn_squirrel(at(0, 2), at(-6, 0))
     record.target = target_ops.serialize_target(belt, "belt", item_name, 1)
@@ -93,25 +105,35 @@ describe("squirrels.belt_theft", function()
   end
 
   -- A squirrel that sits on the belt and is ready for its next grab. It moves, so each grab must stop it.
+  ---@param belt LuaEntity
+  ---@return SquirrelRecord
   local function spawn_thief(belt)
+    ---@cast belt -?
     local record = spawn_beside(belt, "iron-plate")
     belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
     movement_ops.move_entity(record.entity, at(3, 0))
     return record
   end
 
+  ---@param record SquirrelRecord
   local function grab(record)
     belt_theft.perform_belt_theft(record, record.entity, FIELD_TICK)
   end
 
+  ---@param belt LuaEntity
+  ---@param quality string?
+  ---@return integer
   local function plate_count(belt, quality)
     return belt.get_transport_line(defines.transport_line.left_line).get_item_count({name = "iron-plate", quality = quality or "normal"})
   end
 
+  ---@param belt LuaEntity
+  ---@return boolean
   local function is_on_cooldown(belt)
     return cooldowns.target_is_on_cooldown(belt, FIELD_TICK) == true
   end
 
+  ---@param record SquirrelRecord
   local function assert_waits_for_next_grab(record)
     assert.equal("blocking", record.mode)
     assert.equal("steal", record.intent)
@@ -120,6 +142,7 @@ describe("squirrels.belt_theft", function()
     assert.is_table(record.belt_ride)
   end
 
+  ---@param record SquirrelRecord
   local function assert_went_home(record)
     assert.equal("roam", record.mode)
     assert.is_nil(record.belt_ride)
@@ -164,8 +187,12 @@ describe("squirrels.belt_theft", function()
   end
 
   -- How far the squirrel sits beside the line of the item, across the direction of the belt.
+  ---@param belt LuaEntity
+  ---@param line_index integer
+  ---@param squirrel LuaEntity
+  ---@return number
   local function distance_beside_line(belt, line_index, squirrel)
-    local item_position = belt.get_line_item_position(line_index, 0)
+    local item_position = belt.get_line_item_position(line_index --[[@as defines.transport_line]], 0)
     if belt.direction == defines.direction.north or belt.direction == defines.direction.south then
       return math.abs(squirrel.position.x - item_position.x)
     end
@@ -184,9 +211,9 @@ describe("squirrels.belt_theft", function()
           name = case.name, type = case.type, position = at(0, 0), direction = defines.direction[direction], force = "player"
         })
         for line_index = 1, belt.get_max_transport_line_index() do
+          ---@cast belt -?
           local record = spawn_beside(belt, "iron-plate")
           record.target.line_index = line_index
-
           belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
 
           local label = direction .. " line " .. line_index
@@ -208,6 +235,7 @@ describe("squirrels.belt_theft", function()
     local next_belt = surface().create_entity({
       name = "transport-belt", position = at(1, 1), direction = defines.direction.east, force = "player"
     })
+    ---@cast splitter -?
     local record = spawn_beside(splitter, "iron-plate")
     record.target.line_index = 4
     belt_theft.start_belt_block(record, record.entity, splitter, FIELD_TICK)
@@ -215,7 +243,7 @@ describe("squirrels.belt_theft", function()
     belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
 
     assert.equal(next_belt, record.belt_ride.belt.entity)
-    assert.is_true(distance_beside_line(next_belt, 2, record.entity) < 0.15)
+    assert.is_true(distance_beside_line(next_belt --[[@as LuaEntity]], 2, record.entity) < 0.15)
   end)
 
   it("rides onto the half of a splitter that continues the belt", function()
@@ -233,6 +261,7 @@ describe("squirrels.belt_theft", function()
           direction = defines.direction[direction],
           force = "player"
         })
+        ---@cast belt -?
         local record = spawn_beside(belt, "iron-plate")
         record.target.line_index = 2
         belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
@@ -265,6 +294,7 @@ describe("squirrels.belt_theft", function()
           direction = defines.direction[direction_after],
           force = "player"
         })
+        ---@cast belt -?
         local record = spawn_beside(belt, "iron-plate")
         belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
         assert.equal(defines.direction[direction] / 16, record.entity.orientation, label .. " before the curve")
@@ -401,8 +431,8 @@ describe("squirrels.belt_theft", function()
 end)
 
 describe("squirrels.belt_theft of one squirrel at a belt", function()
-  local squirrel_id
-  local record ---@type table
+  local squirrel_id ---@type integer
+  local record ---@type SquirrelRecord
 
   before_each(function()
     theft_scene.set_up()
@@ -411,6 +441,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", function()
 
   after_each(theft_scene.tear_down)
 
+  ---@param count integer
   local function carry(count)
     record.carrying = {name = "iron-plate", count = count, quality = "normal"}
   end
@@ -527,12 +558,19 @@ describe("squirrels.belt_theft in the game loop", function()
   end)
 
   describe("with items of another quality", function()
+    ---@param item_name string
+    ---@param count integer
+    ---@param quality string?
+    ---@return integer
+    ---@return LuaEntity
     local function spawn_beside_belt(item_name, count, quality)
       local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_ORIGIN.x + 6, y = BELT_ORIGIN.y}, game.tick)
       local belt = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 1, item_name, 0)[1]
       for _ = 1, count do
         assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at_back({name = item_name, count = 1, quality = quality}))
       end
+      ---@cast squirrel_id -?
+      ---@cast belt -?
       return squirrel_id, belt
     end
 
@@ -618,6 +656,8 @@ describe("squirrels.belt_theft in the game loop", function()
   -- let one pressured squirrel pick its own targets near a stocked belt in real game ticks,
   -- with and without a filled feeder inside the protection radius of every belt tile. The case
   -- without a feeder proves that the scenario can see theft at all.
+  ---@param with_feeder boolean
+  ---@param on_finished fun(initial: integer, remaining: integer, feeder: LuaEntity?, feeder_capacity: integer?)
   local function start_natural_theft_scenario(with_feeder, on_finished)
     local trees = spawn_forest(18, BELT_ORIGIN)
     local belts = create_belt_line({x = BELT_ORIGIN.x + 18, y = BELT_ORIGIN.y}, 8, "iron-plate", 16)
@@ -690,7 +730,7 @@ describe("squirrels.belt_theft in the game loop", function()
   local function steal_far_from_home()
     local _, record = theft_scene.spawn_squirrel()
     local belt = place("transport-belt", {x = BELT_ORIGIN.x + 14.5, y = BELT_ORIGIN.y + 0.5})
-    assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(1 --[[@as defines.transport_line]]).insert_at(0.5, {name = "iron-plate", count = 1}))
     assert.is_true(record.entity.teleport(belt.position))
     record.home_position = {x = BELT_ORIGIN.x, y = BELT_ORIGIN.y}
     -- The game can be younger than the wait between two thefts.
@@ -797,6 +837,10 @@ describe("squirrels.belt_theft in the game loop", function()
 
   -- The squirrel walks to the belt and sits down in real game ticks. The belt leads nowhere, so the
   -- item waits at its end.
+  ---@param distance number
+  ---@param direction string
+  ---@param line_index integer
+  ---@param start fun(record: SquirrelRecord, belt: LuaEntity)?
   local function expect_squirrel_sits_at_item(distance, direction, line_index, start)
     spawn_forest(18, BELT_ORIGIN)
     player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
@@ -806,7 +850,8 @@ describe("squirrels.belt_theft in the game loop", function()
       direction = defines.direction[direction],
       force = "player"
     }))
-    assert.is_true(belt.get_transport_line(line_index).insert_at(0.5, {name = "iron-plate", count = 1}))
+    ---@cast belt -?
+    assert.is_true(belt.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(0.5, {name = "iron-plate", count = 1}))
     local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_ORIGIN.x, y = BELT_ORIGIN.y - 4}, game.tick)
     local record = storage.squirrels[squirrel_id]
     if start then
@@ -818,8 +863,8 @@ describe("squirrels.belt_theft in the game loop", function()
       if not record.belt_ride then
         return
       end
-      local item_position = belt.get_line_item_position(line_index, 0)
-      local other_position = belt.get_line_item_position(3 - line_index, 0)
+      local item_position = belt.get_line_item_position(line_index --[[@as defines.transport_line]], 0)
+      local other_position = belt.get_line_item_position((3 - line_index) --[[@as defines.transport_line]], 0)
       local position = record.entity.position
       local across = (direction == "north" or direction == "south") and "x" or "y"
       assert.equal(belt, record.target.entity)
@@ -832,6 +877,8 @@ describe("squirrels.belt_theft in the game loop", function()
   end
 
   -- The squirrel arrives on a roam, so it looks at the belt again and approaches it without a new decision.
+  ---@param record SquirrelRecord
+  ---@param belt LuaEntity
   local function start_excursion(record, belt)
     local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, game.tick)
     record.state = state
@@ -841,7 +888,7 @@ describe("squirrels.belt_theft in the game loop", function()
     record.roam_step = 6
     modes.start_roam(record, record.entity, game.tick, report, focus, intent)
 
-    local mode = "roam"
+    local mode = "roam" ---@type SquirrelMode
     on_tick(function()
       if record.mode ~= mode then
         assert.equal(mode == "roam" and "approach" or "blocking", record.mode)

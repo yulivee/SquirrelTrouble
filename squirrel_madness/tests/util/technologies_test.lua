@@ -34,9 +34,9 @@ describe("util.technologies submodule", function()
   it("reports no technology without a usable force", function()
     local researched = {[RELOCATION] = {valid = true, researched = true}}
 
-    assert.is_true(technologies.force_has_technology({valid = true, technologies = researched}, RELOCATION))
+    assert.is_true(technologies.force_has_technology(({valid = true, technologies = researched}) --[[@as LuaForce]], RELOCATION))
     assert.is_false(technologies.force_has_technology(nil, RELOCATION))
-    assert.is_false(technologies.force_has_technology({valid = false, technologies = researched}, RELOCATION))
-    assert.is_false(technologies.force_has_technology({valid = true}, RELOCATION))
+    assert.is_false(technologies.force_has_technology(({valid = false, technologies = researched}) --[[@as LuaForce]], RELOCATION))
+    assert.is_false(technologies.force_has_technology(({valid = true}) --[[@as LuaForce]], RELOCATION))
   end)
 end)

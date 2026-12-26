@@ -25,9 +25,14 @@ Large runtime modules are organized as package directories rather than single fi
 - Split a module by cohesive subsystem, ordering extractions by inbound coupling (smallest, least-depended-on first). Keep the tick loop in `module.lua`.
 - Dependency direction (see the `require()` rules above):
   - A submodule may directly `require` only leaf modules it does not cycle with (e.g. `constants`, `scripts.<pkg>.position`, `scripts.<pkg>.storage`, `scripts.regions.module`). Never directly require a sibling subsystem you also call back into.
-  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`population`, `debug`).
+  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and keep the returned table in one local, for example `local population_ops = population_module.install({...})`. This is the established pattern (`population`, `view`, `debug`).
   - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`, `stash`, `belt`, `carrying`, `flee`) are plain tables required directly — no `install`.
-- Preserve forward-declared-local upvalues when extracting. Leave the `local X` declaration and its assignment site in place; only swap the inline body for `X = ops.X`. Moving a declaration below a closure that captures it produces a nil upvalue that no grep or parse check will catch.
+- In `scripts/`, call a function through its module: `record_ops.create_record(...)`, not a local copy such as `local create_record = record_ops.create_record`. The call then shows which file the function comes from, and a search for its name finds every use.
+  - The same applies to functions from `install`: call `deps.remove_record(...)` in the submodule and `population_ops.active_region_coords()` in `module.lua`.
+  - Read constants and other module fields the same way: `constants.chunk_size` at each use, without a local name for it. A local for a computed value is fine.
+  - Pass a function as a value through its module too, for example `update_each_squirrel(decisions.update_squirrel, tick)`. Code outside of functions reads the field while the file loads, so the field must already have its value there. Otherwise the value is `nil`, and no error appears until the call.
+  - Do not name a parameter or a local like a required module. It hides the module in that scope.
+- When you move a function to another file, replace its callers with calls through the new module, and delete a `local X` declaration that only existed for the moved function. Keep the declaration of a local function above every function that uses it: below them, the name is a global with the value `nil`.
 - Test submodules behaviorally at runtime: if the submodule has an `install`, call it with controllable stubs, and exercise the real logic against real prototypes, entities, inventories, and `storage`.
 - Every extraction must keep the full suite green, checked by the total passed count (see `## Testing` in [AGENTS.md](../AGENTS.md)).
 
@@ -92,8 +97,13 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 
 - `npm run check:types` and the editor both use EmmyLua, and both check the scripts and the tests. A finding blocks the merge. Shared settings are in `.emmyrc.json`.
 - Fix the cause of a warning, usually with a type annotation. Turn a warning off only on its own line, with the reason in a comment. Never turn off `undefined-field`, because it finds misspelled field names.
-- New code needs type annotations: write `---@param` and `---@return` for every new function in `scripts/`, local functions included, and add them to a function when you change its parameters or results. Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it. Without a type, the value is `any`, and no check sees a misspelled field. Do not write `any` to get around this.
+- Every function in `scripts/` and `prototypes/` needs `---@param` and `---@return`, local functions included. The rule `incomplete-signature-doc` finds missing ones, also in `tests/`, but not in a function that is a table field or an argument of a call, and not in a function without parameters. Look at these yourself in `scripts/` and `prototypes/`; in `tests/`, the findings of the rule are enough. A callback that is written inside a call, such as the comparator of `table.sort`, needs no annotation of its own, because it gets its types from the call.
+- Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it. Without a type, the value is `any`, and no check sees a misspelled field. Do not write `any` to get around this.
 - Give a parameter that takes a region report or a cluster report its type, `RegionReport` or `ClusterReport` from `scripts/regions/factors.lua`. Without it, no check sees a misspelled field.
+- Use `MapPosition` for a position that a function takes, and `MapPosition.struct` for one that it stores or returns with `x` and `y`. Only the second one promises that `x` and `y` are there. For an area with such corners, return `Area` from `scripts/util/position.lua`.
+- A function that checks an entity gets `---@return_cast entity LuaEntity` next to `---@return boolean?`. Then its caller has an entity after the check. Do not use `TypeGuard`: when the check fails, EmmyLua then takes every entity for impossible and reports the code after it.
+- A test that passes only some fields of a class casts the table. In `local record = ({squirrel_id = 1}) --[[@as SquirrelRecord]]` and in an argument of a call, the parentheses are needed: without them, EmmyLua still reports the missing fields. `return {squirrel_id = 1} --[[@as SquirrelRecord]]` needs none.
+- EmmyLua does not find a misspelled field behind an optional field without a check for `nil` first: `record.target.item_namee` passes, but after `if record.target then` it is a finding.
 - A `local` without a value that a `before_each` fills needs a type, for example `local squirrel ---@type LuaEntity?`.
 
 ## Localised strings

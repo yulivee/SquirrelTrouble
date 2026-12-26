@@ -5,19 +5,9 @@ local factors = require("scripts.regions.factors")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
 
-local region_key = math_ops.region_key
-local cluster_seed_offsets = math_ops.cluster_seed_offsets
-local CLUSTER_NEIGHBOR_OFFSETS = math_ops.CLUSTER_NEIGHBOR_OFFSETS
-
-local position_to_region_coord = store.position_to_region_coord
-local region_intersects_circle = store.region_intersects_circle
-local region_is_cluster_candidate = store.region_is_cluster_candidate
-local region_cluster_weight = store.region_cluster_weight
-
-local ensure_region_recomputed = recompute.ensure_region_recomputed
-
 local M = {}
 
+---@param members ClusterMember[]
 local function sort_cluster_members(members)
   table.sort(members, function(left, right)
     if left.region_x ~= right.region_x then
@@ -28,25 +18,29 @@ local function sort_cluster_members(members)
   end)
 end
 
+---@param surface LuaSurface
+---@param anchor_position MapPosition
+---@param tick integer?
+---@return Region
 local function find_cluster_seed(surface, anchor_position, tick)
-  local anchor = position_to_region_coord(anchor_position)
+  local anchor = store.position_to_region_coord(anchor_position)
   local best_region
   local best_distance
-  local best_mass = -1
+  local best_mass = -1 ---@type number
 
-  for _, offset in ipairs(cluster_seed_offsets()) do
+  for _, offset in ipairs(math_ops.cluster_seed_offsets()) do
     local region_x = anchor.x + offset.dx
     local region_y = anchor.y + offset.dy
 
-    if region_intersects_circle(region_x, region_y, anchor_position, constants.survey_station_exact_radius) then
-      local candidate = ensure_region_recomputed(
+    if store.region_intersects_circle(region_x, region_y, anchor_position, constants.survey_station_exact_radius) then
+      local candidate = recompute.ensure_region_recomputed(
         surface,
         region_x,
         region_y,
         tick
       )
 
-      if region_is_cluster_candidate(candidate) then
+      if store.region_is_cluster_candidate(candidate) then
         local mass = living_trees.forest_mass(candidate)
 
         if not best_region
@@ -61,9 +55,13 @@ local function find_cluster_seed(surface, anchor_position, tick)
     end
   end
 
-  return best_region or ensure_region_recomputed(surface, anchor.x, anchor.y, tick)
+  return best_region or recompute.ensure_region_recomputed(surface, anchor.x, anchor.y, tick)
 end
 
+---@param seed_region Region
+---@param anchor_region_x integer
+---@param anchor_region_y integer
+---@param members Region[]
 ---@return ClusterReport
 local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_region_y, members)
   local report = {
@@ -104,7 +102,7 @@ local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_reg
   end
   table.sort(report.drivers)
 
-  factors.combine(members, region_cluster_weight, report)
+  factors.combine(members, store.region_cluster_weight, report)
   report.bounds = {
     min_region_x = min_region_x,
     max_region_x = max_region_x,
@@ -116,12 +114,15 @@ local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_reg
   return report
 end
 
+---@param surface LuaSurface
+---@param anchor_position MapPosition
+---@param tick integer?
 ---@return ClusterReport
 function M.build_forest_cluster(surface, anchor_position, tick)
-  local anchor = position_to_region_coord(anchor_position)
+  local anchor = store.position_to_region_coord(anchor_position)
   local seed_region = find_cluster_seed(surface, anchor_position, tick)
 
-  if not region_is_cluster_candidate(seed_region) then
+  if not store.region_is_cluster_candidate(seed_region) then
     return aggregate_cluster_report(seed_region, anchor.x, anchor.y, {seed_region})
   end
 
@@ -136,14 +137,14 @@ function M.build_forest_cluster(surface, anchor_position, tick)
   while read_index <= #queue do
     local entry = queue[read_index]
     read_index = read_index + 1
-    local key = region_key(entry.region_x, entry.region_y)
+    local key = math_ops.region_key(entry.region_x, entry.region_y)
 
     if not visited[key] then
       visited[key] = true
 
       local within_anchor_limit = math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius
         and math.abs(entry.region_y - anchor.y) <= constants.survey_cluster_search_radius
-      local within_station_range = region_intersects_circle(
+      local within_station_range = store.region_intersects_circle(
         entry.region_x,
         entry.region_y,
         anchor_position,
@@ -151,12 +152,12 @@ function M.build_forest_cluster(surface, anchor_position, tick)
       )
 
       if within_anchor_limit and within_station_range then
-        local region = ensure_region_recomputed(surface, entry.region_x, entry.region_y, tick)
+        local region = recompute.ensure_region_recomputed(surface, entry.region_x, entry.region_y, tick)
 
-        if region_is_cluster_candidate(region) then
+        if store.region_is_cluster_candidate(region) then
           members[#members + 1] = region
 
-          for _, neighbor in ipairs(CLUSTER_NEIGHBOR_OFFSETS) do
+          for _, neighbor in ipairs(math_ops.CLUSTER_NEIGHBOR_OFFSETS) do
             queue[#queue + 1] = {
               region_x = entry.region_x + neighbor[1],
               region_y = entry.region_y + neighbor[2]

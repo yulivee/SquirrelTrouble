@@ -17,14 +17,52 @@
 
 local lifecycle = {}
 
+---@class SelectionShape
+---@field method "draw_circle"|"draw_rectangle"
+---@field params table the parameters of the method in LuaRendering
+
+---@class SelectionPanel
+---@field caption LocalisedString
+---@field width integer
+---@field labels LocalisedString[]
+
+---@class SelectionContent
+---@field shapes SelectionShape[]? always there in the result of describe
+---@field panel SelectionPanel?
+---@field state table<string, any>
+
+---@class SelectionKind
+---@field storage_key string
+---@field panel_name string?
+---@field matches fun(entity: LuaEntity): boolean?
+---@field describe fun(player: LuaPlayer, entity: LuaEntity, tick: integer, previous: SelectionContent?): SelectionContent?
+
+---@class SelectionRecord
+---@field unit_number integer?
+---@field surface_index integer
+---@field render_ids integer[]
+---@field content SelectionContent
+
+-- What every kind has in its state. Each kind adds its own values.
+---@class SelectionState
+---@field unit_number integer?
+---@field surface_index integer
+---@field render_ids integer[]
+---@field render_count integer
+
+---@param kind SelectionKind
+---@return SelectionView
 function lifecycle.new(kind)
+  ---@class SelectionView
   local view = {}
 
+  ---@return table<integer, SelectionRecord>
   local function get_shown()
     storage[kind.storage_key] = storage[kind.storage_key] or {}
     return storage[kind.storage_key]
   end
 
+  ---@param record SelectionRecord
   local function destroy_shapes(record)
     for _, render_id in ipairs(record.render_ids or {}) do
       local render_object = rendering.get_object_by_id(render_id)
@@ -34,6 +72,10 @@ function lifecycle.new(kind)
     end
   end
 
+  ---@param player LuaPlayer
+  ---@param entity LuaEntity
+  ---@param shapes SelectionShape[]
+  ---@return integer[]
   local function draw_shapes(player, entity, shapes)
     local render_ids = {}
 
@@ -47,11 +89,15 @@ function lifecycle.new(kind)
     return render_ids
   end
 
+  ---@param player LuaPlayer
+  ---@return LuaGuiElement?
   local function find_frame(player)
     local frame = kind.panel_name and player.gui.left[kind.panel_name]
     return frame and frame.valid and frame or nil
   end
 
+  ---@param player LuaPlayer
+  ---@param panel SelectionPanel
   local function draw_panel(player, panel)
     local frame = find_frame(player)
     if frame then
@@ -73,11 +119,15 @@ function lifecycle.new(kind)
     end
   end
 
+  ---@param player LuaPlayer?
+  ---@return LuaEntity?
   function view.current(player)
     local selected = player and player.valid and player.selected or nil
     return selected and selected.valid and kind.matches(selected) and selected or nil
   end
 
+  ---@param player_index integer
+  ---@return boolean
   function view.clear(player_index)
     local shown = get_shown()
     local record = shown[player_index]
@@ -95,6 +145,10 @@ function lifecycle.new(kind)
     return record ~= nil
   end
 
+  ---@param player LuaPlayer
+  ---@param entity LuaEntity
+  ---@param tick integer
+  ---@return SelectionState?
   function view.show(player, entity, tick)
     local record = get_shown()[player.index]
     local same_entity = record
@@ -110,6 +164,7 @@ function lifecycle.new(kind)
     if record then
       destroy_shapes(record)
     end
+    ---@cast content.shapes -?
     local render_ids = draw_shapes(player, entity, content.shapes)
     content.shapes = nil
     if content.panel then
@@ -126,6 +181,7 @@ function lifecycle.new(kind)
     return view.state(player.index)
   end
 
+  ---@param tick integer
   function view.refresh_all(tick)
     local player_indices = {}
     for player_index in pairs(get_shown()) do
@@ -136,7 +192,7 @@ function lifecycle.new(kind)
       local player = game.get_player(player_index)
       local entity = view.current(player)
       if entity then
-        view.show(player, entity, tick)
+        view.show(player --[[@as LuaPlayer]], entity, tick)
       else
         view.clear(player_index)
       end
@@ -144,6 +200,7 @@ function lifecycle.new(kind)
   end
 
   -- Call this before the entity goes away.
+  ---@param entity LuaEntity
   function view.clear_entity(entity)
     local player_indices = {}
     for player_index, record in pairs(get_shown()) do
@@ -165,6 +222,8 @@ function lifecycle.new(kind)
   end
 
   -- What the player sees now, or nil.
+  ---@param player_index integer
+  ---@return SelectionState?
   function view.state(player_index)
     local record = get_shown()[player_index]
     if not record then

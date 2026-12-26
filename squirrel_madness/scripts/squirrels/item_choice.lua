@@ -3,9 +3,6 @@
 local constants = require("scripts.constants")
 local target_ops = require("scripts.squirrels.target")
 
-local BELT_TYPES = target_ops.BELT_TYPES
-local serialize_target = target_ops.serialize_target
-
 local CHEST_TYPES = {
   container = true,
   ["logistic-container"] = true
@@ -19,6 +16,9 @@ local NAME_BONUSES = {
   {bonus = 20, words = {"wood", "gear", "stick", "coal"}}
 }
 
+---@param text string
+---@param words string[]
+---@return boolean
 local function contains_any(text, words)
   for _, word in ipairs(words) do
     if string.find(text, word, 1, true) then
@@ -29,6 +29,8 @@ local function contains_any(text, words)
   return false
 end
 
+---@param item_name string
+---@return number
 local function item_desirability(item_name)
   local prototype = prototypes.item[item_name]
   if not prototype then
@@ -61,6 +63,9 @@ local function item_desirability(item_name)
 end
 
 -- A squirrel likes an item more when it is the preferred one, for example the one it stole last.
+---@param item_name string
+---@param preferred_item_name string?
+---@return number
 local function item_score(item_name, preferred_item_name)
   local score = item_desirability(item_name)
   if item_name == preferred_item_name then
@@ -70,17 +75,22 @@ local function item_score(item_name, preferred_item_name)
   return score
 end
 
+---@param entity LuaEntity
+---@param preferred_item_name string?
+---@param allow_empty boolean?
+---@param quality string?
+---@return SquirrelTarget?
 local function choose_belt_item(entity, preferred_item_name, allow_empty, quality)
-  if not BELT_TYPES[entity.type] then
+  if not target_ops.BELT_TYPES[entity.type] then
     return nil
   end
 
   local best
   local best_score
-  local max_line_index = math.min(entity.get_max_transport_line_index(), constants.squirrel_transport_line_scan_limit)
+  local max_line_index = math.min(entity.get_max_transport_line_index() --[[@as integer]], constants.squirrel_transport_line_scan_limit)
 
   for line_index = 1, max_line_index do
-    local line = entity.get_transport_line(line_index)
+    local line = entity.get_transport_line(line_index --[[@as defines.transport_line]])
 
     if line and line.valid then
       for _, detail in ipairs(line.get_detailed_contents()) do
@@ -89,7 +99,7 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
           local score = item_score(item_name, preferred_item_name)
 
           if not best or score > best_score then
-            best = serialize_target(entity, "belt", item_name, 1)
+            best = target_ops.serialize_target(entity, "belt", item_name, 1)
             best.line_index = line_index
             best_score = score
           end
@@ -99,7 +109,7 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
   end
 
   if not best and allow_empty then
-    best = serialize_target(entity, "belt", nil, 1)
+    best = target_ops.serialize_target(entity, "belt", nil, 1)
     best.line_index = 1
   end
 
@@ -108,12 +118,17 @@ end
 
 -- Feeders and forest stashes are containers too, but a squirrel eats from a feeder and keeps its loot
 -- in a stash. It steals from neither.
+---@param entity LuaEntity
+---@return boolean?
 local function is_theft_chest(entity)
   return CHEST_TYPES[entity.type]
     and not constants.feeder_variant_by_name[entity.name]
     and entity.name ~= constants.names.stash
 end
 
+---@param entity LuaEntity
+---@param preferred_item_name string?
+---@return SquirrelTarget?
 local function choose_chest_item(entity, preferred_item_name)
   if not is_theft_chest(entity) then
     return nil
@@ -132,7 +147,7 @@ local function choose_chest_item(entity, preferred_item_name)
     if not best or score > best_score then
       local prototype = prototypes.item[item.name]
       local stack_size = (prototype and prototype.stack_size) or 1
-      best = serialize_target(entity, "chest", item.name, math.min(item.count or 1, stack_size))
+      best = target_ops.serialize_target(entity, "chest", item.name, math.min(item.count or 1, stack_size))
       best_score = score
     end
   end
@@ -140,6 +155,8 @@ local function choose_chest_item(entity, preferred_item_name)
   return best
 end
 
+---@param entity LuaEntity
+---@return SquirrelTarget?
 local function choose_feeder_item(entity)
   if not constants.feeder_variant_by_name[entity.name] then
     return nil
@@ -151,11 +168,16 @@ local function choose_feeder_item(entity)
     return nil
   end
 
-  return serialize_target(entity, "feeder", constants.names.nut, 1)
+  return target_ops.serialize_target(entity, "feeder", constants.names.nut, 1)
 end
 
 -- The most desirable item that the squirrel can take from the entity, as a target, or nil.
 -- With allow_empty_belt, an empty belt is a target without an item: a squirrel can still sit on it.
+---@param entity LuaEntity
+---@param target_type SquirrelTargetType
+---@param preferred_item_name string?
+---@param allow_empty_belt boolean?
+---@return SquirrelTarget?
 local function choose_item(entity, target_type, preferred_item_name, allow_empty_belt)
   if target_type == "belt" then
     return choose_belt_item(entity, preferred_item_name, allow_empty_belt)

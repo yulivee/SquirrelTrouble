@@ -14,6 +14,8 @@ local files = {}
 -- function -> hits by line, or false for code outside of scripts/
 local lines_by_function = setmetatable({}, {__mode = "k"})
 
+---@param func function
+---@return table<integer, integer>|false
 local function register(func)
   local info = getinfo(func, "SL")
   local path = info.source:match(SCRIPTS)

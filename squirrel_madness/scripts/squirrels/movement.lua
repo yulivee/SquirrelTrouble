@@ -1,3 +1,6 @@
+---@param entity LuaEntity?
+---@param destination MapPosition
+---@return boolean
 local function move_entity(entity, destination)
   if not (entity and entity.valid) then
     return false
@@ -18,6 +21,7 @@ local function move_entity(entity, destination)
   return true
 end
 
+---@param entity LuaEntity?
 local function stop_entity(entity)
   if not (entity and entity.valid) then
     return

@@ -7,9 +7,9 @@ local math_ops = require("scripts.regions.math")
 
 local factors = {}
 
--- What the region report and the cluster report have in common. The type checks
+-- What a stored region (see store.lua) and its reports have in common. The type checks
 -- cannot read the lists below, so a new entry there needs a field here too.
----@class RegionReportBase
+---@class RegionFactors
 ---@field tree_count number
 ---@field sapling_count number
 ---@field nut_tree_count number
@@ -21,7 +21,6 @@ local factors = {}
 ---@field recent_squirrel_deaths number
 ---@field recent_rough_handling number
 ---@field recent_relocations number
----@field rolling_pollution number
 ---@field instant_pollution number
 ---@field canopy_score number
 ---@field nut_tree_bonus number
@@ -43,6 +42,10 @@ local factors = {}
 ---@field habitat_pressure_band string
 ---@field drivers string[]
 
+-- What the region report and the cluster report have in common.
+---@class RegionReportBase : RegionFactors
+---@field rolling_pollution number
+
 ---@class RegionReport : RegionReportBase
 ---@field surface_index integer
 ---@field region_x integer
@@ -51,6 +54,11 @@ local factors = {}
 ---@field recent_conflict_window_ticks integer
 ---@field last_updated_tick integer
 
+-- A region that a cluster report sums up.
+---@class ClusterMember
+---@field region_x integer
+---@field region_y integer
+
 ---@class ClusterReport : RegionReportBase
 ---@field scope "cluster"
 ---@field anchor_region_x integer
@@ -58,7 +66,7 @@ local factors = {}
 ---@field seed_region_x integer
 ---@field seed_region_y integer
 ---@field region_count integer
----@field member_regions {region_x: integer, region_y: integer}[]
+---@field member_regions ClusterMember[]
 ---@field bounds {min_region_x: integer, max_region_x: integer, min_region_y: integer, max_region_y: integer}
 
 -- name         field of the region
@@ -67,6 +75,15 @@ local factors = {}
 --              region by its forest mass
 -- tenths       round the average to tenths instead of whole numbers
 -- driver       the survey names this driver when the value is at least driver_at
+---@class RegionFactor
+---@field name string
+---@field report_name string?
+---@field cluster "sum"|"average"
+---@field tenths boolean?
+---@field driver string?
+---@field driver_at number?
+
+---@type RegionFactor[]
 factors.list = {
   {name = "tree_count", cluster = "sum"},
   {name = "sapling_count", cluster = "sum"},
@@ -95,6 +112,7 @@ factors.list = {
 
 -- The four results that the factors lead to. A cluster averages them, and each
 -- has a band, stored as <name>_band.
+---@type {name: string, band: fun(value: number): string}[]
 factors.results = {
   {name = "forest_health", band = math_ops.positive_band},
   {name = "squirrel_unrest", band = math_ops.unrest_band},
@@ -102,6 +120,7 @@ factors.results = {
   {name = "habitat_pressure", band = math_ops.pressure_band}
 }
 
+---@param region table
 function factors.apply_defaults(region)
   for _, factor in ipairs(factors.list) do
     region[factor.name] = region[factor.name] or 0
@@ -112,12 +131,15 @@ function factors.apply_defaults(region)
   end
 end
 
+---@param report {forest_health: number, squirrel_unrest: number, squirrel_trust: number, habitat_pressure: number}
 function factors.set_bands(report)
   for _, result in ipairs(factors.results) do
     report[result.name .. "_band"] = result.band(report[result.name])
   end
 end
 
+---@param region Region
+---@param report table
 function factors.copy_to_report(region, report)
   for _, factor in ipairs(factors.list) do
     report[factor.report_name or factor.name] = region[factor.name]
@@ -128,6 +150,8 @@ function factors.copy_to_report(region, report)
   end
 end
 
+---@param region Region
+---@return string[]
 function factors.drivers(region)
   local drivers = {}
   for _, factor in ipairs(factors.list) do
@@ -139,12 +163,17 @@ function factors.drivers(region)
 end
 
 -- Combines the regions of a cluster into report. weight_of(region) is at least 1.
+---@param members Region[]
+---@param weight_of fun(region: Region): number
+---@param report table
 function factors.combine(members, weight_of, report)
-  local total_weight = 0
+  local total_weight = 0 ---@type number
   for _, region in ipairs(members) do
     total_weight = total_weight + weight_of(region)
   end
 
+  ---@param name string?
+  ---@return number
   local function sum(name)
     local total = 0
     for _, region in ipairs(members) do
@@ -153,6 +182,9 @@ function factors.combine(members, weight_of, report)
     return math_ops.round_tenths(total)
   end
 
+  ---@param name string?
+  ---@param round fun(value: number): number
+  ---@return number
   local function average(name, round)
     local total = 0 ---@type number
     for _, region in ipairs(members) do

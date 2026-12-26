@@ -12,12 +12,20 @@ local storage_lib = require("scripts.storage")
 
 local module = {}
 
+---@class DebugDeps
+---@field find_squirrel_at_position fun(surface: LuaSurface, position: MapPosition): LuaEntity?
+
+---@param deps DebugDeps
 function module.install(deps)
   if remote.interfaces[constants.mod_name] then
     return
   end
 
   remote.add_interface(constants.mod_name, {
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return RegionReport?
     get_region_at_position = function(surface_index, x, y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -27,6 +35,12 @@ function module.install(deps)
 
       return regions.get_region_report_at_position(surface, {x = x, y = y}, {fresh = true})
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@param selected_x number?
+    ---@param selected_y number?
+    ---@return {mode: string, source: string?, anchor_position: MapPosition.struct, station_powered: boolean}?
     debug_resolve_survey = function(surface_index, x, y, selected_x, selected_y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -46,10 +60,14 @@ function module.install(deps)
         anchor_position = {
           x = result.anchor_position.x,
           y = result.anchor_position.y
-        },
+        } --[[@as MapPosition.struct]],
         station_powered = selection.survey.is_powered_station(result.station) or false
       }
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return {energy: number, powered: boolean?}?
     debug_get_survey_station_state = function(surface_index, x, y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -67,6 +85,10 @@ function module.install(deps)
         powered = selection.survey.is_powered_station(station)
       }
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return ClusterReport?
     debug_get_survey_cluster = function(surface_index, x, y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -76,6 +98,11 @@ function module.install(deps)
 
       return regions.get_forest_cluster_report_at_position(surface, {x = x, y = y}, game.tick)
     end,
+    ---@param player_index integer
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return SurveySelectionState?
     debug_show_survey_overlay = function(player_index, surface_index, x, y)
       storage_lib.ensure()
       local player = game.get_player(player_index)
@@ -91,18 +118,29 @@ function module.install(deps)
 
       return selection.survey.show(player, station, game.tick)
     end,
+    ---@param player_index integer
+    ---@return SurveySelectionState?
     debug_get_survey_overlay_state = function(player_index)
       storage_lib.ensure()
       return selection.survey.state(player_index)
     end,
+    ---@param player_index integer
+    ---@return SurveySelectionState?
     debug_get_survey_panel_state = function(player_index)
       storage_lib.ensure()
       return selection.survey.state(player_index)
     end,
+    ---@param player_index integer
+    ---@return boolean
     debug_clear_survey_overlay = function(player_index)
       storage_lib.ensure()
       return selection.survey.clear(player_index)
     end,
+    ---@param player_index integer
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return SquirrelSelectionState?
     debug_show_squirrel_overlay = function(player_index, surface_index, x, y)
       storage_lib.ensure()
       local player = game.get_player(player_index)
@@ -126,6 +164,11 @@ function module.install(deps)
 
       return selection.squirrel.show(player, squirrel, game.tick)
     end,
+    ---@param player_index integer
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return SquirrelSelectionState?
     debug_show_squirrel_panel = function(player_index, surface_index, x, y)
       storage_lib.ensure()
       local player = game.get_player(player_index)
@@ -145,28 +188,45 @@ function module.install(deps)
 
       return selection.squirrel.show(player, squirrel, game.tick)
     end,
+    ---@param player_index integer
+    ---@return SquirrelSelectionState?
     debug_get_squirrel_panel_state = function(player_index)
       storage_lib.ensure()
       return selection.squirrel.state(player_index)
     end,
+    ---@param player_index integer
+    ---@return SquirrelSelectionState?
     debug_get_squirrel_overlay_state = function(player_index)
       storage_lib.ensure()
       local state = selection.squirrel.state(player_index)
       return state and state.render_count > 0 and state or nil
     end,
+    ---@param player_index integer
+    ---@return boolean
     debug_clear_squirrel_overlay = function(player_index)
       storage_lib.ensure()
       return selection.squirrel.clear(player_index)
     end,
+    ---@param surface_index integer?
+    ---@return integer
     debug_sync_feeders = function(surface_index)
       storage_lib.ensure()
       feeders.rebuild_tracking(surface_index)
       return feeders.sync_registered(surface_index)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return FeederDebugState?
     debug_get_feeder_state = function(surface_index, x, y)
       storage_lib.ensure()
       return feeders.debug_state(surface_index, {x = x, y = y})
     end,
+    ---@param player_index integer
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return FeederSelectionState?
     debug_show_feeder_overlay = function(player_index, surface_index, x, y)
       storage_lib.ensure()
       local player = game.get_player(player_index)
@@ -186,14 +246,22 @@ function module.install(deps)
 
       return selection.feeder.show(player, feeder, game.tick)
     end,
+    ---@param player_index integer
+    ---@return FeederSelectionState?
     debug_get_feeder_overlay_state = function(player_index)
       storage_lib.ensure()
       return selection.feeder.state(player_index)
     end,
+    ---@param player_index integer
+    ---@return boolean
     debug_clear_feeder_overlay = function(player_index)
       storage_lib.ensure()
       return selection.feeder.clear(player_index)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return RegionReport?
     force_recompute_at_position = function(surface_index, x, y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -203,6 +271,10 @@ function module.install(deps)
 
       return regions_debug.force_recompute_at_position(surface, {x = x, y = y}, game.tick)
     end,
+    ---@param surface_index integer
+    ---@param region_x integer
+    ---@param region_y integer
+    ---@return RegionReport?
     get_region_by_coord = function(surface_index, region_x, region_y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -212,14 +284,25 @@ function module.install(deps)
 
       return regions.get_region_report_by_coord(surface, region_x, region_y, {fresh = true})
     end,
+    ---@param force boolean?
+    ---@return integer
     debug_enqueue_active_regions = function(force)
       storage_lib.ensure()
       return regions.refresh_active_regions(force ~= false)
     end,
+    ---@param limit integer?
+    ---@return {processed: integer, queued: integer}
     debug_process_region_refresh_queue = function(limit)
       storage_lib.ensure()
       return regions.process_queue(limit, game.tick)
     end,
+    ---@param surface_index integer
+    ---@param left number
+    ---@param top number
+    ---@param right number
+    ---@param bottom number
+    ---@param desired_count integer?
+    ---@return integer
     seed_nut_trees_in_area = function(surface_index, left, top, right, bottom, desired_count)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -232,6 +315,10 @@ function module.install(deps)
         right_bottom = {x = right, y = bottom}
       }, desired_count, true)
     end,
+    ---@param surface_index integer
+    ---@param chunk_x integer
+    ---@param chunk_y integer
+    ---@return integer
     debug_seed_squirrel_chunk = function(surface_index, chunk_x, chunk_y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -241,6 +328,8 @@ function module.install(deps)
 
       return squirrels.seed_chunk_population(surface, {x = chunk_x, y = chunk_y}, nil, game.tick)
     end,
+    ---@param surface_index integer
+    ---@return integer
     ensure_starting_grove = function(surface_index)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -250,18 +339,30 @@ function module.install(deps)
 
       return habitat.ensure_starting_grove(surface)
     end,
+    ---@param surface_index integer?
+    ---@return integer
     force_mature_all_saplings = function(surface_index)
       storage_lib.ensure()
       return habitat.force_mature_all_saplings(game.tick, surface_index)
     end,
+    ---@param surface_index integer?
+    ---@return integer
     force_recover_all_harvested_nut_trees = function(surface_index)
       storage_lib.ensure()
       return habitat.force_recover_all_harvested_nut_trees(game.tick, surface_index)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return integer?
     debug_spawn_squirrel = function(surface_index, x, y)
       storage_lib.ensure()
       return squirrels.debug_spawn_squirrel(surface_index, {x = x, y = y}, game.tick)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return {best: RelocationCandidate?, candidates: RelocationCandidate[]}?
     debug_find_relocation_destination = function(surface_index, x, y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -275,6 +376,9 @@ function module.install(deps)
         candidates = candidates
       }
     end,
+    ---@param squirrel_id integer
+    ---@param player_index integer?
+    ---@return Incident?
     debug_relocate_squirrel = function(squirrel_id, player_index)
       storage_lib.ensure()
       local snapshot = squirrels.snapshot(squirrel_id)
@@ -287,6 +391,8 @@ function module.install(deps)
         squirrel_id = squirrel_id
       })
     end,
+    ---@param squirrel_id integer
+    ---@return boolean
     debug_kill_squirrel = function(squirrel_id)
       storage_lib.ensure()
       local entity = squirrels.entity_for_squirrel_id(squirrel_id)
@@ -302,26 +408,42 @@ function module.install(deps)
       incidents.report("death", entity.surface, entity.position, nil, game.tick)
       return entity.die(game.forces["player"])
     end,
+    ---@param surface_index integer?
+    ---@return integer
     debug_clear_surface_squirrels = function(surface_index)
       storage_lib.ensure()
       return squirrels.debug_clear_surface(surface_index)
     end,
+    ---@param surface_index integer?
+    ---@return SquirrelDebugReport
     debug_get_squirrel_report = function(surface_index)
       storage_lib.ensure()
       return squirrels.debug_report(surface_index, game.tick)
     end,
+    ---@param squirrel_id integer
+    ---@return SquirrelTargetReport?
     debug_get_squirrel_target = function(squirrel_id)
       storage_lib.ensure()
       return squirrels.debug_target_for_squirrel(squirrel_id, game.tick)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return integer
     debug_get_belt_block_count = function(surface_index, x, y)
       storage_lib.ensure()
       return squirrels.debug_belt_block_count(surface_index, {x = x, y = y})
     end,
+    ---@param squirrel_id integer
+    ---@return SquirrelSnapshot?
     debug_get_squirrel_snapshot = function(squirrel_id)
       storage_lib.ensure()
       return squirrels.snapshot(squirrel_id)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return integer
     debug_force_region_squirrels = function(surface_index, x, y)
       storage_lib.ensure()
       local surface = game.surfaces[surface_index]
@@ -332,30 +454,55 @@ function module.install(deps)
       local coord = regions.position_to_region_coord({x = x, y = y})
       return squirrels.ensure_population_in_region(surface, coord.x, coord.y, game.tick, true)
     end,
+    ---@param surface_index integer
+    ---@param x number
+    ---@param y number
+    ---@return SquirrelState
     debug_squirrel_state_at_position = function(surface_index, x, y)
       storage_lib.ensure()
       return squirrels.debug_state_for_position(surface_index, {x = x, y = y}, game.tick)
     end,
+    ---@param item_name string
+    ---@return number
     debug_squirrel_item_desirability = function(item_name)
       storage_lib.ensure()
       return squirrels.debug_item_desirability(item_name)
     end,
+    ---@param surface_index integer
+    ---@param squirrel_id integer
+    ---@param x number
+    ---@param y number
+    ---@return SquirrelSnapshot?
     debug_force_belt_sit = function(surface_index, squirrel_id, x, y)
       storage_lib.ensure()
       return squirrels.debug_force_belt_sit(surface_index, squirrel_id, {x = x, y = y}, game.tick)
     end,
+    ---@param surface_index integer
+    ---@param squirrel_id integer
+    ---@param x number
+    ---@param y number
+    ---@return SquirrelSnapshot?
     debug_force_single_belt_grab = function(surface_index, squirrel_id, x, y)
       storage_lib.ensure()
       return squirrels.debug_force_single_belt_grab(surface_index, squirrel_id, {x = x, y = y}, game.tick)
     end,
+    ---@param duration integer
+    ---@return SquirrelDebugReport
     debug_advance_squirrel_runtime = function(duration)
       storage_lib.ensure()
       return squirrels.debug_advance_runtime(duration, game.tick)
     end,
+    ---@param surface_index integer?
+    ---@return integer
     debug_cleanup_empty_stashes = function(surface_index)
       storage_lib.ensure()
       return squirrels.cleanup_empty_stashes(surface_index)
     end,
+    ---@param player_index integer
+    ---@param x number
+    ---@param y number
+    ---@param tick integer?
+    ---@return integer? the incident id
     debug_handle_player_step = function(player_index, x, y, tick)
       storage_lib.ensure()
       local player = game.get_player(player_index)
@@ -373,6 +520,8 @@ function module.install(deps)
       local incident = incidents.report("rough-handling", squirrel.surface, squirrel.position, player, tick or game.tick, {entity = squirrel})
       return incident and incident.incident_id or nil
     end,
+    ---@param surface_index integer?
+    ---@return Incident[]
     debug_get_squirrel_incidents = function(surface_index)
       storage_lib.ensure()
       local all_incidents = {}
@@ -389,10 +538,15 @@ function module.install(deps)
 
       return all_incidents
     end,
+    ---@param surface_index integer
+    ---@param player_index integer
+    ---@return RetaliationState
     debug_get_retaliation_state = function(surface_index, player_index)
       storage_lib.ensure()
       return retaliation.state(surface_index, player_index)
     end,
+    ---@param player_index integer?
+    ---@return {kind: string, player_index: integer, incident_id: integer, expires_tick: integer, entity_unit_number: integer?}[]
     debug_get_retaliation_feedback = function(player_index)
       storage_lib.ensure()
       local entries = {}
@@ -411,6 +565,9 @@ function module.install(deps)
 
       return entries
     end,
+    ---@param player_index integer
+    ---@param tick integer?
+    ---@return {name: string, unit_number: integer?, surface_index: integer, via_lock: boolean?}?
     debug_refresh_player_selection = function(player_index, tick)
       storage_lib.ensure()
       local player = game.get_player(player_index)
@@ -442,19 +599,27 @@ function module.install(deps)
         via_lock = true
       }
     end,
+    ---@param player_index integer
+    ---@return SquirrelSelectionLock?
     debug_get_squirrel_selection_lock = function(player_index)
       storage_lib.ensure()
       return selection.squirrel.lock_state(player_index)
     end,
+    ---@param tick integer?
+    ---@return boolean
     debug_refresh_locked_squirrel_selections = function(tick)
       storage_lib.ensure()
       selection.refresh_locked_squirrel_selections(tick or game.tick)
       return true
     end,
+    ---@param tick integer?
+    ---@return integer
     debug_process_retaliation_feedback_expiry = function(tick)
       storage_lib.ensure()
       return retaliation.process_feedback_expiry(tick or game.tick)
     end,
+    ---@param tick integer?
+    ---@return {launched: integer}
     debug_process_retaliation_waves = function(tick)
       storage_lib.ensure()
       return retaliation.process_waves(tick or game.tick)

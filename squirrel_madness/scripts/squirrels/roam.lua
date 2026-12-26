@@ -2,10 +2,10 @@ local constants = require("scripts.constants")
 local math2d = require("math2d")
 local position_ops = require("scripts.squirrels.position")
 
-local position_with_offset = position_ops.with_offset
-
 local M = {}
 
+---@param record SquirrelRecord
+---@return number
 function M.roam_step_distance(record)
   local step_span = math.max(
     0,
@@ -15,6 +15,9 @@ function M.roam_step_distance(record)
   return constants.squirrel_roam_step_min_distance + ((distance_seed / 100) * step_span)
 end
 
+---@param record SquirrelRecord
+---@param state SquirrelState
+---@return number
 function M.excursion_step_distance(record, state)
   local step_span = math.max(
     0,
@@ -34,6 +37,12 @@ function M.excursion_step_distance(record, state)
   return step_distance
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity?
+---@param max_home_distance number?
+---@param preferred_target_position MapPosition?
+---@param state SquirrelState
+---@return MapPosition.struct
 function M.bounded_roam_destination(record, entity, max_home_distance, preferred_target_position, state)
   local origin = (entity and entity.valid and entity.position) or record.home_position
   local angle_seed = ((record.squirrel_id or 1) * 67) + (record.roam_step * 97)
@@ -50,7 +59,7 @@ function M.bounded_roam_destination(record, entity, max_home_distance, preferred
     step_distance = M.excursion_step_distance(record, state)
   end
 
-  local candidate = position_with_offset(origin, angle, step_distance)
+  local candidate = position_ops.with_offset(origin, angle, step_distance)
   local allowed_distance = max_home_distance or constants.squirrel_home_wander_distance
   local home_distance = math2d.position.distance(candidate, record.home_position)
 
@@ -59,7 +68,7 @@ function M.bounded_roam_destination(record, entity, max_home_distance, preferred
       candidate.y - record.home_position.y,
       candidate.x - record.home_position.x
     )
-    candidate = position_with_offset(
+    candidate = position_ops.with_offset(
       record.home_position,
       clamp_angle,
       math.max(constants.squirrel_home_wander_min_distance, allowed_distance)
@@ -69,6 +78,8 @@ function M.bounded_roam_destination(record, entity, max_home_distance, preferred
   return candidate
 end
 
+---@param record SquirrelRecord
+---@return integer
 function M.idle_pause_duration(record)
   local pause_span = math.max(0, constants.squirrel_idle_pause_max - constants.squirrel_idle_pause_min)
   local pause_seed = (((record.squirrel_id or 1) * 19) + ((record.roam_step or 0) * 23)) % (pause_span + 1)

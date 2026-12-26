@@ -13,8 +13,9 @@ local fell_trees = theft_scene.fell_trees
 local run_real_ticks = theft_scene.run_real_ticks
 local square_area = theft_scene.square_area
 local total_belt_item_count = theft_scene.total_belt_item_count
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -23,6 +24,8 @@ local function player()
   return game.players[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -31,6 +34,9 @@ local function track_entity(entity)
   return entity
 end
 
+---@param count integer
+---@param origin MapPosition
+---@return LuaEntity[]
 local function spawn_forest(count, origin)
   local trees = {}
 
@@ -46,6 +52,10 @@ local function spawn_forest(count, origin)
   return trees
 end
 
+---@param entity LuaEntity
+---@param region_x integer
+---@param region_y integer
+---@return integer
 local function register_test_stash(entity, region_x, region_y)
   local surface_index = entity.surface.index
   local stash_id = storage.next_squirrel_stash_id
@@ -67,6 +77,10 @@ local function register_test_stash(entity, region_x, region_y)
   return stash_id
 end
 
+---@param region_x integer
+---@param region_y integer
+---@param spacing number
+---@return LuaEntity[]
 local function fill_region_with_forest(region_x, region_y, spacing)
   local area = regions.region_area(region_x, region_y)
   local trees = {}
@@ -84,6 +98,7 @@ local function fill_region_with_forest(region_x, region_y, spacing)
   return trees
 end
 
+---@param origin MapPosition.struct
 local function prepare_origin(origin)
   surface().request_to_generate_chunks(origin, 2)
   surface().force_generate_chunk_requests()
@@ -305,6 +320,8 @@ describe("milestone 4 squirrel nuisance runtime", function()
     }))
     create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "coal", 50)
 
+    ---@cast first_stash -?
+    ---@cast second_stash -?
     register_test_stash(first_stash, coord.x, coord.y)
     register_test_stash(second_stash, coord.x, coord.y)
 

@@ -1,5 +1,7 @@
 local M = {}
 
+---@param direction defines.direction
+---@return number
 function M.direction_to_orientation(direction)
   if direction == defines.direction.east then
     return 0.25
@@ -13,6 +15,7 @@ function M.direction_to_orientation(direction)
   return 0
 end
 
+---@param record SquirrelRecord
 function M.destroy_render(record)
   if record.render_id then
     record.render_id.destroy()
@@ -26,6 +29,8 @@ function M.destroy_render(record)
   record.render_count_id = nil
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity?
 function M.sync_render(record, entity)
   M.destroy_render(record)
 

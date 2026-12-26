@@ -6,19 +6,52 @@ local stash_ops = require("scripts.squirrels.stash")
 local state_ops = require("scripts.squirrels.state")
 local storage_ops = require("scripts.squirrels.storage")
 
-local clear_belt_ride = belt_ops.clear_belt_ride
-local stop_entity = movement_ops.stop_entity
-local clone_position = position_ops.clone
-local destroy_render = render_ops.destroy_render
-local set_record_stash = stash_ops.set_record_stash
-local get_region_activity = state_ops.get_region_activity
-local region_key = storage_ops.region_key
-local get_squirrel_store = storage_ops.get_squirrel_store
-local next_squirrel_id = storage_ops.next_squirrel_id
-local get_surface_region_index = storage_ops.get_surface_region_index
-local get_region_squirrel_entry = storage_ops.get_region_squirrel_entry
-local get_entity_squirrel_index = storage_ops.get_entity_squirrel_index
+---@alias SquirrelMode "idle"|"roam"|"approach"|"inspect"|"blocking"|"retreat"|"flee"
 
+-- Everything that the mod stores about one squirrel.
+---@class SquirrelRecord
+---@field squirrel_id integer
+---@field entity LuaEntity can be invalid
+---@field entity_unit_number integer?
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+---@field home_position MapPosition.struct
+---@field relocated true? a player relocated the squirrel, so it stays when no player is near
+---@field state SquirrelState
+---@field mode SquirrelMode
+---@field intent SquirrelIntent? nil in the mode "blocking" means "steal"
+---@field target SquirrelTarget?
+---@field carrying SquirrelLoot?
+---@field destination MapPosition.struct?
+---@field arrival_distance number?
+---@field excursion_target SquirrelTarget?
+---@field excursion_intent SquirrelIntent?
+---@field next_decision_tick integer
+---@field action_due_tick integer
+---@field last_action_tick integer
+---@field blocking_until_tick integer?
+---@field last_loot_name string?
+---@field stash_id integer?
+---@field belt_pose_render_id nil
+---@field render_id LuaRenderObject?
+---@field render_count_id LuaRenderObject?
+---@field roam_step integer?
+---@field feeder_nibbles_remaining integer?
+---@field belt_ride BeltRide?
+---@field feared_player_index integer?
+---@field fear_until_tick integer?
+---@field fear_position MapPosition.struct?
+---@field flee_goal_position MapPosition.struct?
+---@field flee_nearest_goal_distance number? the least distance to the goal so far
+---@field flee_nearest_goal_tick integer? when the squirrel reached that distance
+---@field flee_goal_min_distance_squared number? how near the engineer can come to the goal; nil means the default distance
+---@field flee_last_progress_tick integer?
+---@field flee_last_progress_position MapPosition.struct?
+
+---@param record SquirrelRecord?
+---@param replacement LuaEntity?
+---@return LuaEntity?
 local function replace_record_entity(record, replacement)
   if not (record and replacement and replacement.valid and replacement.unit_number) then
     return nil
@@ -26,31 +59,33 @@ local function replace_record_entity(record, replacement)
 
   local old_unit_number = record.entity_unit_number
   if old_unit_number then
-    get_entity_squirrel_index()[old_unit_number] = nil
+    storage_ops.get_entity_squirrel_index()[old_unit_number] = nil
   end
 
   record.entity = replacement
   record.entity_unit_number = replacement.unit_number
-  get_entity_squirrel_index()[replacement.unit_number] = record.squirrel_id
+  storage_ops.get_entity_squirrel_index()[replacement.unit_number] = record.squirrel_id
   return replacement
 end
 
+---@param record SquirrelRecord?
 local function index_record(record)
   if not record then
     return
   end
 
-  local region_entry = get_region_squirrel_entry(record.surface_index, record.region_x, record.region_y)
+  local region_entry = storage_ops.get_region_squirrel_entry(record.surface_index, record.region_x, record.region_y)
   if not region_entry.ids[record.squirrel_id] then
     region_entry.ids[record.squirrel_id] = true
     region_entry.count = region_entry.count + 1
   end
 
   if record.entity_unit_number then
-    get_entity_squirrel_index()[record.entity_unit_number] = record.squirrel_id
+    storage_ops.get_entity_squirrel_index()[record.entity_unit_number] = record.squirrel_id
   end
 end
 
+---@param record SquirrelRecord?
 local function unindex_record(record)
   if not record then
     return
@@ -59,7 +94,7 @@ local function unindex_record(record)
   local surface_index = record.surface_index
   local region_x = record.region_x
   local region_y = record.region_y
-  local region_entry = get_region_squirrel_entry(surface_index, region_x, region_y)
+  local region_entry = storage_ops.get_region_squirrel_entry(surface_index, region_x, region_y)
 
   if region_entry.ids[record.squirrel_id] then
     region_entry.ids[record.squirrel_id] = nil
@@ -67,41 +102,48 @@ local function unindex_record(record)
   end
 
   if region_entry.count == 0 then
-    get_surface_region_index(surface_index)[region_key(region_x, region_y)] = nil
+    storage_ops.get_surface_region_index(surface_index)[storage_ops.region_key(region_x, region_y)] = nil
   end
 
   if record.entity_unit_number then
-    get_entity_squirrel_index()[record.entity_unit_number] = nil
+    storage_ops.get_entity_squirrel_index()[record.entity_unit_number] = nil
   end
 
-  set_record_stash(record, nil)
+  stash_ops.set_record_stash(record, nil)
 end
 
+---@param squirrel_id integer
 local function remove_record(squirrel_id)
-  local records = get_squirrel_store()
+  local records = storage_ops.get_squirrel_store()
   local record = records[squirrel_id]
   if not record then
     return
   end
 
-  clear_belt_ride(record)
-  destroy_render(record)
+  belt_ops.clear_belt_ride(record)
+  render_ops.destroy_render(record)
   unindex_record(record)
   records[squirrel_id] = nil
 end
 
+---@param entity LuaEntity?
+---@param home_position MapPosition
+---@param region_x integer
+---@param region_y integer
+---@param tick integer
+---@return SquirrelRecord?
 local function create_record(entity, home_position, region_x, region_y, tick)
   if not (entity and entity.valid) then
     return nil
   end
 
-  local squirrel_id = next_squirrel_id()
+  local squirrel_id = storage_ops.next_squirrel_id()
   local record = {
     squirrel_id = squirrel_id,
     entity = entity,
     entity_unit_number = entity.unit_number,
     surface_index = entity.surface.index,
-    home_position = clone_position(home_position),
+    home_position = position_ops.clone(home_position),
     region_x = region_x,
     region_y = region_y,
     state = "calm",
@@ -130,10 +172,10 @@ local function create_record(entity, home_position, region_x, region_y, tick)
     fear_position = nil
   }
 
-  get_squirrel_store()[squirrel_id] = record
+  storage_ops.get_squirrel_store()[squirrel_id] = record
   index_record(record)
-  get_region_activity(entity.surface.index, region_x, region_y).last_spawn_tick = tick
-  stop_entity(entity)
+  state_ops.get_region_activity(entity.surface.index, region_x, region_y).last_spawn_tick = tick
+  movement_ops.stop_entity(entity)
   return record
 end
 

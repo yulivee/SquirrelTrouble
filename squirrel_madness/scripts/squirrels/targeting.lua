@@ -6,16 +6,21 @@ local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
 local target_ops = require("scripts.squirrels.target")
 
-local serialize_target = target_ops.serialize_target
-local target_is_on_cooldown = cooldowns.target_is_on_cooldown
-local theft_is_available = cooldowns.theft_is_available
-local choose_belt_item = item_choice.choose_belt_item
-local choose_item = item_choice.choose_item
-local item_desirability = item_choice.item_desirability
-local state_wander_distance = intent_ops.state_wander_distance
-local state_local_target_radius = intent_ops.state_local_target_radius
-local local_target_intent = intent_ops.local_target_intent
+---@class TargetSearch
+---@field record SquirrelRecord
+---@field state SquirrelState
+---@field report RegionReport?
+---@field tick integer
+---@field theft_available boolean
+---@field origin_position MapPosition
+---@field radius number
+---@field max_distance_from_origin number?
+---@field max_distance_from_home number
+---@field inspect_bonus number added to the score of a target that the squirrel only inspects
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function target_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -24,6 +29,12 @@ local function target_area(origin, radius)
 end
 
 -- The caller checks first that the target is neither protected nor on cooldown.
+---@param record SquirrelRecord
+---@param opportunity SquirrelTarget
+---@param origin_position MapPosition
+---@param max_distance_from_origin number?
+---@param max_distance_from_home number
+---@return SquirrelTarget?
 local function build_squirrel_target(record, opportunity, origin_position, max_distance_from_origin, max_distance_from_home)
   local entity = opportunity.entity
   local current_distance_squared = math2d.position.distance_squared(origin_position, entity.position)
@@ -31,6 +42,7 @@ local function build_squirrel_target(record, opportunity, origin_position, max_d
     return nil
   end
 
+  ---@type number
   local target_radius = opportunity.target_type == "belt"
     and constants.squirrel_belt_target_radius
     or constants.squirrel_chest_target_radius
@@ -40,7 +52,7 @@ local function build_squirrel_target(record, opportunity, origin_position, max_d
     return nil
   end
 
-  local candidate = serialize_target(entity, opportunity.target_type, opportunity.item_name, opportunity.count)
+  local candidate = target_ops.serialize_target(entity, opportunity.target_type, opportunity.item_name, opportunity.count)
   candidate.line_index = opportunity.line_index
   candidate.score = 0
   if candidate.item_name and record.last_loot_name == candidate.item_name then
@@ -57,13 +69,16 @@ local function build_squirrel_target(record, opportunity, origin_position, max_d
   return candidate
 end
 
+---@param surface_index integer
+---@param position MapPosition
+---@return boolean
 local function belt_is_protected(surface_index, position)
   return feeders.find_protecting_feeder(surface_index, position) ~= nil
 end
 
 -- How much a squirrel likes what it finds at a target. The bonus for the item that it stole last is not
 -- part of it, because build_squirrel_target adds that bonus.
----@param target_type string
+---@param target_type SquirrelTargetType
 ---@param item_name string? nil for an empty belt
 ---@param report RegionReport?
 ---@return number
@@ -72,7 +87,7 @@ local function target_desirability(target_type, item_name, report)
     return 4
   end
 
-  local desirability = item_desirability(item_name)
+  local desirability = item_choice.item_desirability(item_name)
   if target_type == "feeder" then
     local habitat_pressure = report and report.habitat_pressure or 0
     desirability = desirability + 18 + math.min(habitat_pressure / 8, 10)
@@ -82,6 +97,11 @@ local function target_desirability(target_type, item_name, report)
 end
 
 -- Returns the entity as a target and what the squirrel wants to do there, or nil.
+---@param search TargetSearch
+---@param entity LuaEntity
+---@param target_type SquirrelTargetType
+---@return SquirrelTarget?
+---@return SquirrelIntent?
 local function consider_scanned_target(search, entity, target_type)
   local record = search.record
 
@@ -89,16 +109,16 @@ local function consider_scanned_target(search, entity, target_type)
     return nil, nil
   end
 
-  if target_is_on_cooldown(entity, search.tick) then
+  if cooldowns.target_is_on_cooldown(entity, search.tick) then
     return nil, nil
   end
 
-  local intent = local_target_intent(search.state, search.report, target_type, search.theft_available)
+  local intent = intent_ops.local_target_intent(search.state, search.report, target_type, search.theft_available)
   if not intent then
     return nil, nil
   end
 
-  local opportunity = choose_item(entity, target_type, record.last_loot_name, intent == "inspect")
+  local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == "inspect")
   if not opportunity then
     return nil, nil
   end
@@ -116,6 +136,9 @@ local function consider_scanned_target(search, entity, target_type)
   return candidate, intent
 end
 
+---@param search TargetSearch
+---@return SquirrelTarget?
+---@return SquirrelIntent?
 local function scan_targets(search)
   local surface = game.surfaces[search.record.surface_index]
   if not surface then
@@ -126,6 +149,8 @@ local function scan_targets(search)
   local best
   local best_intent
 
+  ---@param entities LuaEntity[]
+  ---@param target_type SquirrelTargetType
   local function consider_all(entities, target_type)
     for _, entity in ipairs(entities) do
       local candidate, intent = consider_scanned_target(search, entity, target_type)
@@ -142,9 +167,15 @@ local function scan_targets(search)
   return best, best_intent
 end
 
+---@param record SquirrelRecord
+---@param state SquirrelState
 ---@param report RegionReport?
+---@param tick integer
+---@param origin_position MapPosition
+---@return SquirrelTarget?
+---@return SquirrelIntent?
 local function find_local_target(record, state, report, tick, origin_position)
-  local radius = state_local_target_radius(state)
+  local radius = intent_ops.state_local_target_radius(state)
   if not radius then
     return nil, nil
   end
@@ -154,25 +185,31 @@ local function find_local_target(record, state, report, tick, origin_position)
     state = state,
     report = report,
     tick = tick,
-    theft_available = theft_is_available(record, tick),
+    theft_available = cooldowns.theft_is_available(record, tick),
     origin_position = origin_position,
     radius = radius,
     max_distance_from_origin = radius,
-    max_distance_from_home = state_wander_distance(state, report) + radius,
+    max_distance_from_home = intent_ops.state_wander_distance(state, report) + radius,
     inspect_bonus = 4
   })
 end
 
+---@param record SquirrelRecord
+---@param state SquirrelState
 ---@param report RegionReport?
+---@param tick integer
+---@param origin_position MapPosition
+---@return SquirrelTarget?
+---@return SquirrelIntent?
 local function find_excursion_target(record, state, report, tick, origin_position)
-  local home_limit = state_wander_distance(state, report) + state_local_target_radius(state)
+  local home_limit = intent_ops.state_wander_distance(state, report) + intent_ops.state_local_target_radius(state)
 
   return scan_targets({
     record = record,
     state = state,
     report = report,
     tick = tick,
-    theft_available = theft_is_available(record, tick),
+    theft_available = cooldowns.theft_is_available(record, tick),
     origin_position = origin_position,
     radius = home_limit,
     max_distance_from_home = home_limit,
@@ -180,22 +217,29 @@ local function find_excursion_target(record, state, report, tick, origin_positio
   })
 end
 
+---@param record SquirrelRecord
+---@param state SquirrelState
 ---@param report RegionReport?
+---@param tick integer
+---@param origin_position MapPosition
+---@param item_name string
+---@param quality string?
+---@return SquirrelTarget?
 local function find_nearby_belt_target(record, state, report, tick, origin_position, item_name, quality)
   local surface = game.surfaces[record.surface_index]
   if not surface then
     return nil
   end
 
-  local home_limit = state_wander_distance(state, report) + constants.squirrel_belt_handoff_radius
+  local home_limit = intent_ops.state_wander_distance(state, report) + constants.squirrel_belt_handoff_radius
   local best
 
   for _, entity in ipairs(surface.find_entities_filtered({area = target_area(origin_position, constants.squirrel_belt_handoff_radius), type = {"transport-belt", "underground-belt", "splitter"}})) do
     if entity.valid
-      and not target_is_on_cooldown(entity, tick)
+      and not cooldowns.target_is_on_cooldown(entity, tick)
       and not belt_is_protected(record.surface_index, entity.position)
     then
-      local opportunity = choose_belt_item(entity, item_name, false, quality)
+      local opportunity = item_choice.choose_belt_item(entity, item_name, false, quality)
       if opportunity and opportunity.item_name == item_name then
         local candidate = build_squirrel_target(record, opportunity, origin_position, constants.squirrel_belt_handoff_radius, home_limit)
         if candidate and (not best or candidate.score > best.score) then
@@ -211,7 +255,7 @@ end
 -- The same entity as a target again, with the item that is there now, or nil when nothing is there for
 -- the squirrel. The caller checks validity, cooldown, and distance.
 ---@param target_entity LuaEntity
----@param target_type string
+---@param target_type SquirrelTargetType
 ---@param preferred_item_name string?
 ---@return SquirrelTarget?
 local function refresh_target_from_entity(target_entity, target_type, preferred_item_name)
@@ -219,7 +263,7 @@ local function refresh_target_from_entity(target_entity, target_type, preferred_
     return nil
   end
 
-  return choose_item(target_entity, target_type, preferred_item_name)
+  return item_choice.choose_item(target_entity, target_type, preferred_item_name)
 end
 
 return {

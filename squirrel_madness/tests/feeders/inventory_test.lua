@@ -1,6 +1,6 @@
 -- Behavioral tests for scripts/feeders/inventory.lua. is_feeder_name,
 -- is_stocked and wants_full_variant are pure threshold helpers; get_inventory /
--- get_nut_count / snapshot_contents / restore_contents read live entity
+-- get_nut_count read live entity
 -- inventories, so a real feeder entity is created for the inventory-backed
 -- assertions. The stock thresholds drive whether a region counts a feeder, so
 -- their exact boundaries are pinned here.
@@ -9,8 +9,9 @@ local inventory_ops = require("scripts.feeders.inventory")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1100, y = 1100}
-local spawned
+local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -31,6 +32,9 @@ describe("feeders.inventory submodule", function()
     spawned = {}
   end)
 
+  ---@param name string?
+  ---@param position MapPosition?
+  ---@return LuaEntity
   local function new_feeder(name, position)
     local entity = surface().create_entity({
       name = name or constants.names.feeder_empty,
@@ -38,6 +42,7 @@ describe("feeders.inventory submodule", function()
       force = "player"
     })
     assert.is_not_nil(entity)
+    ---@cast entity -?
     spawned[#spawned + 1] = entity
     return entity
   end
@@ -71,25 +76,5 @@ describe("feeders.inventory submodule", function()
     local inventory = inventory_ops.get_inventory(feeder)
     inventory.insert({name = constants.names.nut, count = 13})
     assert.equal(13, inventory_ops.get_nut_count(feeder))
-  end)
-
-  it("snapshots and restores inventory contents round-trip", function()
-    local source = new_feeder()
-    local source_inventory = inventory_ops.get_inventory(source)
-    source_inventory.insert({name = constants.names.nut, count = 9})
-
-    local snapshot = inventory_ops.snapshot_contents(source_inventory)
-    assert.equal(1, #snapshot)
-    assert.equal(constants.names.nut, snapshot[1].name)
-    assert.equal(9, snapshot[1].count)
-
-    local target = new_feeder(constants.names.feeder_empty, {x = ORIGIN.x + 4, y = ORIGIN.y})
-    local target_inventory = inventory_ops.get_inventory(target)
-    inventory_ops.restore_contents(target_inventory, snapshot)
-    assert.equal(9, target_inventory.get_item_count(constants.names.nut))
-  end)
-
-  it("returns an empty snapshot for a nil or invalid inventory", function()
-    assert.same({}, inventory_ops.snapshot_contents(nil))
   end)
 end)

@@ -4,16 +4,37 @@ local math2d = require("math2d")
 local regions = require("scripts.regions.module")
 local technologies = require("scripts.util.technologies")
 
+---@class SurveySelectionState : SelectionState
+---@field powered boolean?
+---@field region_count integer
+---@field member_regions ClusterMember[]
+---@field exact_radius number
+---@field tree_count integer
+---@field forest_health number
+---@field squirrel_unrest number
+---@field squirrel_trust number
+---@field habitat_pressure number
+
+---@class SurveyRequest
+---@field mode "research-required"|"exact"|"power-required"|"broad"
+---@field anchor_position MapPosition
+---@field station LuaEntity?
+---@field source ("selected"|"nearby")?
+
+---@param driver string
+---@return LocalisedString
 local function localized_driver(driver)
   return {"message.squirrel-madness-driver-" .. driver}
 end
 
+---@param labels LocalisedString[]
+---@return LocalisedString
 local function join_localized_labels(labels)
   if #labels == 0 then
     return {"message.squirrel-madness-no-dominant-forces"}
   end
 
-  local joined = labels[1]
+  local joined = labels[1] --[[@as LocalisedString]]
 
   for index = 2, #labels do
     joined = {"", joined, ", ", labels[index]}
@@ -22,6 +43,7 @@ local function join_localized_labels(labels)
   return joined
 end
 
+---@param player LuaPlayer
 ---@param region RegionReport
 local function print_broad_region_report(player, region)
   local driver_labels = {}
@@ -43,6 +65,7 @@ local function print_broad_region_report(player, region)
   })
 end
 
+---@param player LuaPlayer
 ---@param cluster ClusterReport
 local function print_cluster_report(player, cluster)
   player.print({
@@ -83,6 +106,7 @@ end
 
 
 ---@param cluster ClusterReport
+---@return LocalisedString
 local function survey_panel_driver_labels(cluster)
   local labels = {}
 
@@ -93,6 +117,8 @@ local function survey_panel_driver_labels(cluster)
   return join_localized_labels(labels)
 end
 
+---@param entity LuaEntity?
+---@return boolean?
 local function is_powered_station(entity)
   return entity
     and entity.valid
@@ -101,6 +127,10 @@ local function is_powered_station(entity)
     and entity.energy > 0
 end
 
+---@param _ LuaPlayer
+---@param station LuaEntity
+---@param tick integer
+---@return SelectionContent
 local function describe_station(_, station, tick)
   local cluster = regions.get_forest_cluster_report_at_position(station.surface, station.position, tick)
   local powered = is_powered_station(station)
@@ -178,17 +208,26 @@ local function describe_station(_, station, tick)
   }
 end
 
+---@class SurveySelection : SelectionView
+---@field state fun(player_index: integer): SurveySelectionState?
+---@field show fun(player: LuaPlayer, entity: LuaEntity, tick: integer): SurveySelectionState?
 local survey = lifecycle.new({
   storage_key = "survey_station_overlays",
   panel_name = "squirrel_madness_survey_station_panel",
+  ---@param entity LuaEntity
+  ---@return boolean
   matches = function(entity)
     return entity.name == constants.names.survey_station
   end,
   describe = describe_station
-})
+}) --[[@as SurveySelection]]
 
 survey.is_powered_station = is_powered_station
 
+---@param surface LuaSurface
+---@param position MapPosition
+---@param radius number
+---@return LuaEntity?
 function survey.find_nearest_station(surface, position, radius)
   local stations = surface.find_entities_filtered({
     area = {
@@ -214,6 +253,11 @@ function survey.find_nearest_station(surface, position, radius)
   return nearest
 end
 
+---@param force LuaForce
+---@param surface LuaSurface
+---@param position MapPosition
+---@param selected_entity LuaEntity?
+---@return SurveyRequest
 function survey.resolve_request(force, surface, position, selected_entity)
   if not technologies.force_has_technology(force, constants.technologies.forest_surveying) then
     return {
@@ -247,6 +291,8 @@ function survey.resolve_request(force, surface, position, selected_entity)
   }
 end
 
+---@param player LuaPlayer
+---@param result SurveyRequest
 function survey.print_result(player, result)
   if result.mode == "research-required" then
     player.print({"message.squirrel-madness-forest-surveying-required"})
@@ -268,12 +314,13 @@ function survey.print_result(player, result)
   end
 end
 
+---@param player LuaPlayer?
 function survey.run_for_player(player)
   if not (player and player.valid and player.surface) then
     return
   end
 
-  local result = survey.resolve_request(player.force, player.surface, player.position, player.selected)
+  local result = survey.resolve_request(player.force --[[@as LuaForce]], player.surface, player.position, player.selected)
   survey.print_result(player, result)
 end
 

@@ -22,17 +22,29 @@ describe("squirrels.cooldowns", function()
     storage.squirrel_target_cooldowns = saved_cooldowns
   end)
 
+  ---@param region_x integer
+  ---@return SquirrelRecord
   local function squirrel_in_region(region_x)
-    return {surface_index = 1, region_x = region_x, region_y = 7, last_action_tick = 0}
+    return {surface_index = 1, region_x = region_x, region_y = 7, last_action_tick = 0} --[[@as SquirrelRecord]]
   end
 
   it("puts only the noted target on cooldown", function()
-    local first, second = {unit_number = 901}, {unit_number = 902}
+    local first = ({unit_number = 901}) --[[@as LuaEntity]]
+    local second = ({unit_number = 902}) --[[@as LuaEntity]]
     cooldowns.note_target_cooldown(first, TICK)
 
     assert.is_true(cooldowns.target_is_on_cooldown(first, TICK + constants.squirrel_target_cooldown - 1))
     assert.is_false(cooldowns.target_is_on_cooldown(first, TICK + constants.squirrel_target_cooldown))
     assert.is_falsy(cooldowns.target_is_on_cooldown(second, TICK))
+  end)
+
+  it("forgets a target when its cooldown is over", function()
+    cooldowns.note_target_cooldown(({unit_number = 901}) --[[@as LuaEntity]], TICK)
+    cooldowns.note_target_cooldown(({unit_number = 902}) --[[@as LuaEntity]], TICK + 1)
+
+    cooldowns.forget_expired_targets(TICK + constants.squirrel_target_cooldown)
+
+    assert.same({["902"] = TICK + 1 + constants.squirrel_target_cooldown}, storage.squirrel_target_cooldowns)
   end)
 
   it("lets a squirrel steal again after its own cooldown", function()

@@ -10,10 +10,14 @@ local ORIGIN = {x = 1500, y = 1500}
 local TREE_NAME = "tree-01"
 local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param center MapPosition
+---@param radius number
+---@return Area
 local function area_around(center, radius)
   return {
     left_top = {x = center.x - radius, y = center.y - radius},
@@ -49,6 +53,8 @@ describe("habitat.seeding submodule", function()
     storage.regions = {}
   end)
 
+  ---@param count integer
+  ---@param origin MapPosition
   local function spawn_trees(count, origin)
     for index = 1, count do
       local entity = surface().create_entity({
@@ -65,7 +71,7 @@ describe("habitat.seeding submodule", function()
   end
 
   it("refuses to seed on an unsupported surface", function()
-    local fake_surface = {valid = true, name = "elsewhere"}
+    local fake_surface = ({valid = true, name = "elsewhere"}) --[[@as LuaSurface]]
     assert.equal(0, seeding.seed_nut_trees_in_area(fake_surface, area_around(ORIGIN, 24), 3, true))
   end)
 

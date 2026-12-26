@@ -35,7 +35,7 @@ describe("squirrels.render submodule", function()
   end)
 
   it("draws a carried-item sprite and a count label", function()
-    local record = {carrying = {name = constants.names.nut, count = 6}}
+    local record = ({carrying = {name = constants.names.nut, count = 6}}) --[[@as SquirrelRecord]]
 
     render_ops.sync_render(record, target)
 
@@ -44,7 +44,7 @@ describe("squirrels.render submodule", function()
   end)
 
   it("skips rendering when nothing is carried", function()
-    local record = {}
+    local record = ({}) --[[@as SquirrelRecord]]
 
     render_ops.sync_render(record, target)
 
@@ -53,7 +53,7 @@ describe("squirrels.render submodule", function()
   end)
 
   it("destroys existing render objects and clears their handles", function()
-    local record = {carrying = {name = constants.names.nut, count = 6}}
+    local record = ({carrying = {name = constants.names.nut, count = 6}}) --[[@as SquirrelRecord]]
     render_ops.sync_render(record, target)
     assert.is_not_nil(record.render_id)
 

@@ -21,6 +21,9 @@ local function clear_area()
   end
 end
 
+---@param name string
+---@param column integer
+---@return LuaEntity
 local function place(name, column)
   local entity = surface().create_entity({
     name = name,
@@ -28,6 +31,7 @@ local function place(name, column)
     force = "neutral"
   })
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return entity
 end
 

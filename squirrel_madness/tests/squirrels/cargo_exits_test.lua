@@ -31,6 +31,8 @@ local function clear_area()
   end
 end
 
+---@param position MapPosition
+---@return integer
 local function count_on_ground(position)
   local total = 0
   for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = position, radius = 8})) do
@@ -43,7 +45,7 @@ end
 
 describe("stolen cargo", function()
   local player_position ---@type MapPosition
-  local squirrel_id
+  local squirrel_id ---@type integer
   local squirrel_entity ---@type LuaEntity
   local last_cleanup_tick
 
@@ -61,8 +63,8 @@ describe("stolen cargo", function()
     surface().set_tiles(tiles, true)
     clear_area()
 
-    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick)
-    squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick) --[[@as integer]]
+    squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id) --[[@as LuaEntity]]
     assert.is_not_nil(squirrel_entity)
     storage.squirrels[squirrel_id].carrying = {name = ITEM, count = 4}
   end)

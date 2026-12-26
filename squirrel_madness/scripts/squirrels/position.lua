@@ -3,14 +3,21 @@ local player_places = require("scripts.util.player_places")
 
 local M = {}
 
+---@param position MapPosition
+---@return MapPosition.struct
 function M.clone(position)
-  return {x = position.x, y = position.y}
+  return {x = position.x, y = position.y} --[[@as MapPosition.struct]]
 end
 
+---@param position MapPosition
+---@return string
 function M.round_key(position)
   return math.floor((position.x * 10) + 0.5) .. ":" .. math.floor((position.y * 10) + 0.5)
 end
 
+---@param surface_index integer
+---@param position MapPosition
+---@return number?
 function M.nearest_player_distance_squared(surface_index, position)
   local nearest
 
@@ -26,6 +33,9 @@ function M.nearest_player_distance_squared(surface_index, position)
   return nearest
 end
 
+---@param surface_index integer
+---@param player_index integer?
+---@return MapPosition.struct?
 function M.player_position_for_index(surface_index, player_index)
   if not player_index then
     return nil
@@ -39,6 +49,10 @@ function M.player_position_for_index(surface_index, player_index)
   return M.clone(player.physical_position)
 end
 
+---@param surface_index integer
+---@param position MapPosition
+---@param minimum_distance number?
+---@return boolean
 function M.position_respects_player_buffer(surface_index, position, minimum_distance)
   if not minimum_distance then
     return true
@@ -52,6 +66,10 @@ function M.position_respects_player_buffer(surface_index, position, minimum_dist
   return nearest >= (minimum_distance * minimum_distance)
 end
 
+---@param origin MapPosition
+---@param angle number
+---@param distance number
+---@return MapPosition.struct
 function M.with_offset(origin, angle, distance)
   return {
     x = origin.x + (math.cos(angle) * distance),
@@ -59,6 +77,10 @@ function M.with_offset(origin, angle, distance)
   }
 end
 
+---@param entity LuaEntity
+---@param position MapPosition
+---@param max_distance number?
+---@return boolean
 function M.reached_position(entity, position, max_distance)
   return math2d.position.distance_squared(entity.position, position) <= ((max_distance or 1.4) ^ 2)
 end

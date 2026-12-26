@@ -4,6 +4,7 @@
 -- overlay state. The last tests cover the overlays, which are a debug option.
 
 local constants = require("scripts.constants")
+local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
 local relocation = require("scripts.relocation")
 local selection = require("scripts.selection.module")
@@ -13,6 +14,7 @@ local ORIGIN = {x = 3200, y = 3000}
 local PANEL_NAME = "squirrel_madness_selected_squirrel_panel"
 local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -21,6 +23,9 @@ local function player()
   return game.players[1]
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -56,9 +61,10 @@ local function spawn_squirrel_in_forest()
     })
   end
 
-  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return squirrel_id, entity
 end
 
@@ -129,6 +135,7 @@ describe("selection squirrel panel and overlays", function()
   end)
 
   -- Pressure rises while the squirrel stays selected.
+  ---@param squirrel_id integer
   local function raise_pressure(squirrel_id)
     local home = squirrels.snapshot(squirrel_id).home_position
     regions.note_tree_loss(surface().index, home, 8, game.tick)
@@ -161,9 +168,14 @@ describe("selection squirrel panel and overlays", function()
     local _, entity = spawn_squirrel_in_forest()
     local searches = 0
     local find_destination = relocation.find_destination
-    relocation.find_destination = function(...)
+    ---@param surface_to_search LuaSurface
+    ---@param origin_position MapPosition
+    ---@param tick integer?
+    ---@return RelocationCandidate?
+    ---@return RelocationCandidate[]
+    relocation.find_destination = function(surface_to_search, origin_position, tick)
       searches = searches + 1
-      return find_destination(...)
+      return find_destination(surface_to_search, origin_position, tick)
     end
 
     player().selected = entity
@@ -183,6 +195,8 @@ describe("selection squirrel panel and overlays", function()
     local _, entity = spawn_squirrel_in_forest()
     local find_destination = relocation.find_destination
 
+    ---@param key string
+    ---@return LocalisedString?
     local function shows(key)
       selection.squirrel.clear(player().index)
       selection.squirrel.show(player(), entity, game.tick)
@@ -285,4 +299,137 @@ describe("selection squirrel panel and overlays", function()
     assert.is_nil(shown)
     assert.is_nil(overlay)
   end)
+end)
+
+-- While the player has opened an armor item, player.opened is a LuaEquipmentGrid, which has no name
+-- and no unit_number. The tests with a chest show that an opened entity still works.
+describe("selection squirrel with an open window", function()
+  local player_position ---@type MapPosition
+  local squirrel ---@type LuaEntity
+
+  ---@return LuaInventory
+  local function inventory()
+    return player().get_main_inventory() --[[@as LuaInventory]]
+  end
+
+  ---@param name string
+  ---@param dx number
+  ---@return LuaEntity
+  local function spawn(name, dx)
+    local entity = surface().create_entity({name = name, position = {x = ORIGIN.x + dx, y = ORIGIN.y}, force = "player"})
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    return entity
+  end
+
+  before_each(function()
+    selection.squirrel.reset()
+    reset_storage()
+    storage.squirrel_damage_attribution = {}
+    surface().request_to_generate_chunks(ORIGIN, 2)
+    surface().force_generate_chunk_requests()
+    clear_origin()
+    inventory().clear()
+    player_position = player().physical_position
+    -- Near enough to open the chest.
+    player().teleport({x = ORIGIN.x + 3, y = ORIGIN.y}, surface())
+    local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick)
+    squirrel = squirrels.entity_for_squirrel_id(squirrel_id) --[[@as LuaEntity]]
+    assert.is_not_nil(squirrel)
+  end)
+
+  after_each(function()
+    -- First, because a changed selection reads what is open.
+    player().opened = nil
+    selection.squirrel.reset()
+    player().selected = nil
+    inventory().clear()
+    squirrels.debug_clear_surface(surface().index)
+    clear_origin()
+    player().teleport(player_position, surface())
+    reset_storage()
+    storage.squirrel_incidents = {}
+    storage.squirrel_damage_attribution = {}
+    storage.squirrel_retaliation = {}
+    storage.squirrel_retaliation_feedback = {}
+  end)
+
+  ---@type {name: string, object_name: string, open: fun()}[]
+  local windows = {
+    {
+      name = "an armor item",
+      object_name = "LuaEquipmentGrid",
+      open = function()
+        inventory().insert({name = "modular-armor"})
+        player().opened = inventory().find_item_stack("modular-armor")
+      end
+    },
+    {
+      name = "a chest",
+      object_name = "LuaEntity",
+      open = function()
+        player().opened = spawn("wooden-chest", 6)
+      end
+    }
+  }
+
+  for _, window in ipairs(windows) do
+    local function assert_open()
+      local opened = player().opened --[[@as LuaEntity|LuaEquipmentGrid|nil]]
+      assert.is_not_nil(opened)
+      ---@cast opened -?
+      assert.equal(window.object_name, opened.object_name)
+    end
+
+    ---@return SquirrelSelectionLock
+    local function lock_squirrel()
+      player().selected = squirrel
+      selection.update_for_player(player(), game.tick)
+      local lock = selection.squirrel.lock_state(player().index)
+      assert.is_not_nil(lock)
+      ---@cast lock -?
+      return lock
+    end
+
+    it("keeps the lock on the squirrel for a moment while the player has opened " .. window.name, function()
+      local lock = lock_squirrel()
+      player().selected = nil
+      window.open()
+      assert_open()
+
+      selection.refresh_locked_squirrel_selections(game.tick + 1)
+
+      assert.equal(lock, selection.squirrel.lock_state(player().index))
+      assert_open()
+    end)
+
+    it("goes back to the squirrel from another entity while the player has opened " .. window.name, function()
+      local lock = lock_squirrel()
+      local furnace = spawn("stone-furnace", -6)
+      -- Without the lock, the selection event of the furnace does not go back to the squirrel.
+      selection.squirrel.clear_lock(player().index)
+      player().selected = furnace
+      storage.squirrel_selection_locks[player().index] = lock
+      window.open()
+      assert_open()
+      assert.equal(furnace, player().selected)
+
+      assert.equal(squirrel, selection.squirrel.refresh(player(), game.tick + 1))
+      assert_open()
+    end)
+
+    it("reports rough handling while the player has opened " .. window.name, function()
+      window.open()
+      assert_open()
+
+      local incident = incidents.report("rough-handling", surface(), squirrel.position, player(), game.tick, {
+        entity = squirrel
+      })
+
+      assert.is_not_nil(incident)
+      ---@cast incident -?
+      assert.equal("rough-handling", incident.kind)
+      assert_open()
+    end)
+  end
 end)

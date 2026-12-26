@@ -1,19 +1,29 @@
 local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 
-local sync_render = render_ops.sync_render
-local ensure_stash = stash_ops.ensure_stash
+-- The stolen items that a squirrel carries.
+---@class SquirrelLoot : ItemStackDefinition
+---@field name string
+---@field count integer
+---@field quality string? nil in a save of an older version, where the items are normal
 
+---@param record SquirrelRecord
+---@param entity LuaEntity?
 local function clear_carrying(record, entity)
   record.carrying = nil
-  sync_render(record, entity)
+  render_ops.sync_render(record, entity)
 end
 
+---@param item_name string
+---@return integer
 local function carrying_stack_size(item_name)
   local prototype = prototypes.item[item_name]
   return (prototype and prototype.stack_size) or 1
 end
 
+---@param record SquirrelRecord
+---@param item_name string
+---@return integer
 local function carrying_count(record, item_name)
   if record.carrying and record.carrying.name == item_name then
     return record.carrying.count or 0
@@ -22,18 +32,24 @@ local function carrying_count(record, item_name)
   return 0
 end
 
+---@param record SquirrelRecord
+---@param item_name string
+---@return integer
 local function carrying_remaining_capacity(record, item_name)
   return math.max(0, carrying_stack_size(item_name) - carrying_count(record, item_name))
 end
 
 -- Puts the cargo into the stash. Returns false and keeps the cargo when no
 -- stash can take it.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@return boolean
 local function deposit(record, entity)
   if not record.carrying then
     return true
   end
 
-  local stash = ensure_stash(record, record.carrying, entity.position)
+  local stash = stash_ops.ensure_stash(record, record.carrying, entity.position)
   local surface = game.surfaces[record.surface_index]
   if not surface then
     return false
@@ -53,6 +69,9 @@ end
 
 -- Drops the cargo on the ground. Call it when a squirrel leaves the place
 -- where it carries the cargo, so that stolen items are never lost.
+---@param record SquirrelRecord
+---@param surface LuaSurface
+---@param position MapPosition
 local function spill(record, surface, position)
   if not record.carrying then
     return
@@ -68,6 +87,8 @@ local function spill(record, surface, position)
   clear_carrying(record, nil)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
 local function deposit_or_spill(record, entity)
   if not deposit(record, entity) then
     spill(record, entity.surface, entity.position)
@@ -76,6 +97,11 @@ end
 
 -- A squirrel carries one quality at a time, so more of the same item must
 -- have the quality of the cargo.
+---@param record SquirrelRecord
+---@param entity LuaEntity?
+---@param item_name string
+---@param count integer
+---@param quality string?
 local function set_carrying(record, entity, item_name, count, quality)
   local total = count
 
@@ -85,7 +111,7 @@ local function set_carrying(record, entity, item_name, count, quality)
 
   record.carrying = {name = item_name, count = total, quality = quality}
   record.last_loot_name = item_name
-  sync_render(record, entity)
+  render_ops.sync_render(record, entity)
 end
 
 return {

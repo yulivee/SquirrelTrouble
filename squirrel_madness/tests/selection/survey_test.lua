@@ -28,12 +28,12 @@ describe("selection survey report", function()
     regions.note_successful_relocation(surface().index, POSITION, 1, game.tick)
 
     local printed = {}
-    local reader = {
+    local reader = ({
       surface = surface(),
       print = function(message)
         printed[message[1]] = message
       end
-    }
+    }) --[[@as LuaPlayer]]
     selection.survey.print_result(reader, {mode = "exact", anchor_position = POSITION})
 
     local forces = printed["message.squirrel-madness-region-forces"]
@@ -54,6 +54,9 @@ describe("selection survey report", function()
 
     local player = game.players[1]
     local spawned = {}
+    ---@param name string
+    ---@param x_offset number
+    ---@return LuaEntity
     local function spawn(name, x_offset)
       local entity = surface().create_entity({
         name = name,
@@ -61,6 +64,7 @@ describe("selection survey report", function()
         force = player.force
       })
       assert.is_not_nil(entity)
+      ---@cast entity -?
       spawned[#spawned + 1] = entity
       return entity
     end
@@ -87,6 +91,9 @@ describe("selection survey report", function()
       entity.destroy()
     end
 
+    ---@param key string
+    ---@param index integer
+    ---@return string
     local function shown(key, index)
       return tostring(captions["gui.squirrel-madness-survey-panel-" .. key][index])
     end

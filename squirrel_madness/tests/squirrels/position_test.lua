@@ -42,7 +42,7 @@ describe("squirrels.position submodule", function()
   end)
 
   it("counts a position as reached within 1.4 tiles", function()
-    local squirrel = {position = {x = 0, y = 0}}
+    local squirrel = ({position = {x = 0, y = 0}}) --[[@as LuaEntity]]
 
     assert.is_true(position_ops.reached_position(squirrel, {x = 0, y = 0}))
     assert.is_true(position_ops.reached_position(squirrel, {x = 1.39, y = 0}))
@@ -50,7 +50,7 @@ describe("squirrels.position submodule", function()
   end)
 
   it("counts a position as reached up to and including a given distance", function()
-    local squirrel = {position = {x = 0, y = 0}}
+    local squirrel = ({position = {x = 0, y = 0}}) --[[@as LuaEntity]]
 
     assert.is_true(position_ops.reached_position(squirrel, {x = 3, y = 4}, 5))
     assert.is_false(position_ops.reached_position(squirrel, {x = 3, y = 4.1}, 5))
@@ -60,6 +60,8 @@ describe("squirrels.position submodule", function()
   describe("near players", function()
     local player, start_position, start_surface, other_surface ---@type LuaPlayer, MapPosition, LuaSurface, LuaSurface
 
+    ---@param view_surface LuaSurface
+    ---@param position MapPosition
     local function view_from(view_surface, position)
       player.set_controller({type = defines.controllers.remote, surface = view_surface, position = position})
     end
@@ -115,6 +117,8 @@ describe("squirrels.position submodule", function()
     end)
 
     it("accepts a position at the minimum distance from the player and rejects a closer one", function()
+      ---@param x number
+      ---@return boolean
       local function respects_buffer(x)
         return position_ops.position_respects_player_buffer(surface().index, {x = x, y = -5200}, 12)
       end

@@ -3,8 +3,9 @@ local regions = require("scripts.regions.module")
 
 local ORIGIN = {x = 1664, y = 192}
 local TREE_NAME = "tree-01"
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -13,6 +14,8 @@ local function player()
   return game.players[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -21,6 +24,8 @@ local function track_entity(entity)
   return entity
 end
 
+---@param position MapPosition
+---@return LuaEntity?
 local function find_squirrel_entity(position)
   return surface().find_entities_filtered({
     position = position,
@@ -29,6 +34,9 @@ local function find_squirrel_entity(position)
   })[1]
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -36,6 +44,7 @@ local function square_area(origin, radius)
   }
 end
 
+---@param origin MapPosition
 local function prepare_origin(origin)
   surface().request_to_generate_chunks(origin, 3)
   surface().force_generate_chunk_requests()
@@ -58,6 +67,10 @@ local function prepare_origin(origin)
   end
 end
 
+---@param count integer
+---@param origin MapPosition
+---@param spacing number?
+---@return LuaEntity[]
 local function spawn_forest(count, origin, spacing)
   local trees = {}
   local step = spacing or 4
@@ -74,6 +87,10 @@ local function spawn_forest(count, origin, spacing)
   return trees
 end
 
+---@param region_x integer
+---@param region_y integer
+---@param spacing number?
+---@return LuaEntity[]
 local function fill_region_with_forest(region_x, region_y, spacing)
   local area = regions.region_area(region_x, region_y)
   local trees = {}
