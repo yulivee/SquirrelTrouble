@@ -16,7 +16,7 @@
 - Prefer repo evidence over stale prose. When behavior docs and code disagree, update the docs or note the mismatch.
 - Internal helper entities should stay hidden from normal player interaction unless a task explicitly calls for debug visibility.
 - In markdown and repo documentation, keep paths and links repo-relative unless an absolute path is genuinely necessary.
-- Commit only paths that exist on every contributor's machine. Before changing the debug setup, read [.vscode/settings.json.example](.vscode/settings.json.example): `.vscode/settings.json` is gitignored and personal; shared changes go into the example file.
+- Commit only paths that exist on every contributor's machine. Before changing the debug setup, read [how the debugger finds its profile](README.md#get-the-factorio-debugger-running) and [.vscode/settings.json.example](.vscode/settings.json.example): `.vscode/settings.json` is gitignored and personal; shared changes go into the example file.
 - If an assistant response would exceed roughly 30 lines, write it to a markdown file in `planning/notes/` and point the user to that file instead of sending it as chat prose.
 
 ## Milestones
