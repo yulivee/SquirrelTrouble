@@ -5,6 +5,7 @@ local flee_module = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local cooldowns = require("scripts.squirrels.cooldowns")
+local excursion_module = require("scripts.squirrels.excursion")
 local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
 local targeting_module = require("scripts.squirrels.targeting")
@@ -17,7 +18,7 @@ local view_module = require("scripts.squirrels.view")
 local population_module = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
-local roam_ops = require("scripts.squirrels.roam")
+local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local record_ops = require("scripts.squirrels.record")
 local variant_ops = require("scripts.squirrels.variant")
@@ -26,7 +27,6 @@ local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
 local process_idle_decision
-local start_target_run
 local find_local_target
 local find_excursion_target
 local find_nearby_belt_target
@@ -93,19 +93,6 @@ local advance_belt_ride = belt_ops.advance_belt_ride
 local remove_belt_item = belt_ops.remove_belt_item
 local advance_active_belt_riders = belt_ops.advance_active_belt_riders
 
-local function set_excursion_focus(record, target, intent)
-  record.excursion_target = target and {
-    target_type = target.target_type,
-    item_name = target.item_name,
-    count = target.count,
-    position = target.position and clone_position(target.position) or nil,
-    entity = target.entity,
-    unit_number = target.unit_number,
-    name = target.name
-  } or nil
-  record.excursion_intent = target and intent or nil
-end
-
 local sync_render = render_ops.sync_render
 
 local set_record_stash = stash_ops.set_record_stash
@@ -125,6 +112,13 @@ squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
 local move_entity = movement_ops.move_entity
 local stop_entity = movement_ops.stop_entity
+
+local set_excursion_focus = excursion_module.set_excursion_focus
+local enter_idle = modes.enter_idle
+local send_home = modes.send_home
+local start_retreat = modes.start_retreat
+local start_roam = modes.start_roam
+local start_target_run = modes.start_target_run
 
 local function chunk_area(chunk_position)
   local left = chunk_position.x * constants.chunk_size
@@ -156,42 +150,6 @@ local set_squirrel_fear = flee_ops.set_squirrel_fear
 local flee_is_stuck = flee_ops.flee_is_stuck
 local start_flee = flee_ops.start_flee
 
-local bounded_roam_destination = roam_ops.bounded_roam_destination
-local idle_pause_duration = roam_ops.idle_pause_duration
-
-local function enter_idle(record, entity, tick)
-  entity = ensure_entity_variant(record, constants.names.squirrel) or entity
-  clear_belt_ride(record)
-  record.mode = "idle"
-  record.intent = nil
-  record.target = nil
-  set_excursion_focus(record, nil, nil)
-  record.feeder_nibbles_remaining = nil
-  record.destination = nil
-  record.arrival_distance = nil
-  record.action_due_tick = tick + idle_pause_duration(record)
-  record.next_decision_tick = record.action_due_tick
-  stop_entity(entity)
-  sync_render(record, entity)
-end
-
-local function send_home(record, entity, tick)
-  entity = ensure_entity_variant(record, constants.names.squirrel) or entity
-  clear_belt_ride(record)
-  record.mode = "roam"
-  record.target = nil
-  record.intent = nil
-  set_excursion_focus(record, nil, nil)
-  set_record_stash(record, nil)
-  record.feeder_nibbles_remaining = nil
-  record.destination = clone_position(record.home_position)
-  record.arrival_distance = 0.8
-  record.action_due_tick = tick + constants.squirrel_move_timeout
-  record.next_decision_tick = tick + constants.squirrel_decision_interval
-  move_entity(entity, record.home_position)
-  sync_render(record, entity)
-end
-
 local carrying_ops = carrying_module.install({
   sync_render = sync_render,
   ensure_stash = ensure_stash
@@ -202,79 +160,16 @@ local deposit = carrying_ops.deposit
 local spill = carrying_ops.spill
 local set_carrying = carrying_ops.set_carrying
 
-local function start_retreat(record, entity, tick)
-  local stash = ensure_stash(record, record.carrying, record.home_position)
-  clear_belt_ride(record)
-  record.mode = "retreat"
-  record.intent = "deposit"
-  set_excursion_focus(record, nil, nil)
-  record.feeder_nibbles_remaining = nil
-  record.target = stash and serialize_target(stash, "stash") or nil
-  record.destination = stash and clone_position(stash.position) or clone_position(record.home_position)
-  record.arrival_distance = 0.8
-  record.blocking_until_tick = nil
-  record.action_due_tick = tick + constants.squirrel_move_timeout
-  record.next_decision_tick = tick + constants.squirrel_decision_interval
-  move_entity(entity, record.destination)
-  sync_render(record, entity)
-end
-
-local function start_roam(record, entity, tick, state, report, preferred_target, preferred_intent)
-  entity = ensure_entity_variant(record, constants.names.squirrel) or entity
-  clear_belt_ride(record)
-  record.roam_step = (record.roam_step or 0) + 1
-  local destination = bounded_roam_destination(
-    record,
-    entity,
-    state_wander_distance(state or record.state or "calm", report),
-    preferred_target and preferred_target.position or nil,
-    state or record.state
-  )
-
-  local surface = game.surfaces[record.surface_index]
-  if surface then
-    destination = surface.find_non_colliding_position(constants.names.squirrel, destination, 4, 0.5, true) or destination
-  end
-
-  record.mode = "roam"
-  record.intent = nil
-  record.target = nil
-  set_excursion_focus(record, preferred_target, preferred_intent)
-  record.feeder_nibbles_remaining = nil
-  record.destination = clone_position(destination)
-  record.arrival_distance = 0.8
-  record.blocking_until_tick = nil
-  record.action_due_tick = tick + constants.squirrel_move_timeout
-  record.next_decision_tick = tick + constants.squirrel_decision_interval
-  move_entity(entity, destination)
-end
-
-start_target_run = function(record, entity, target, intent, tick)
-  entity = ensure_entity_variant(record, constants.names.squirrel) or entity
-  clear_belt_ride(record)
-  record.mode = "approach"
-  record.intent = intent
-  record.target = target
-  set_excursion_focus(record, nil, nil)
-  record.feeder_nibbles_remaining = nil
-  record.destination = clone_position(target.position)
-  record.arrival_distance = target.target_type == "belt" and 0.18 or 0.45
-  record.blocking_until_tick = nil
-  record.action_due_tick = tick + constants.squirrel_move_timeout
-  record.next_decision_tick = tick + constants.squirrel_decision_interval
-  move_entity(entity, target.position)
-end
-
-local targeting_ops = targeting_module.install({
+local targeting_ops = targeting_module.install()
+local excursion_ops = excursion_module.install({
   start_target_run = start_target_run,
-  reached_position = reached_position,
-  set_excursion_focus = set_excursion_focus
+  refresh_target_from_entity = targeting_ops.refresh_target_from_entity
 })
 
 find_local_target = targeting_ops.find_local_target
 find_excursion_target = targeting_ops.find_excursion_target
 find_nearby_belt_target = targeting_ops.find_nearby_belt_target
-maybe_commit_roam_target = targeting_ops.maybe_commit_roam_target
+maybe_commit_roam_target = excursion_ops.maybe_commit_roam_target
 
 local function feeder_nibble_target(report)
   local habitat_pressure = report and report.habitat_pressure or 0

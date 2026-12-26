@@ -5,7 +5,7 @@
 
 local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
-local position_ops = require("scripts.squirrels.position")
+local excursion = require("scripts.squirrels.excursion")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local storage_ops = require("scripts.squirrels.storage")
@@ -18,6 +18,7 @@ local TICK = 100000
 
 local squirrel
 local targeting
+local excursion_ops
 local started_run
 
 local function surface()
@@ -68,15 +69,12 @@ local function set_up()
 
   started_run = nil
 
-  targeting = targeting_module.install({
+  targeting = targeting_module.install()
+  excursion_ops = excursion.install({
     start_target_run = function(record, entity, target, intent, tick)
       started_run = {record = record, entity = entity, target = target, intent = intent, tick = tick}
     end,
-    reached_position = position_ops.reached_position,
-    set_excursion_focus = function(record, target, intent)
-      record.excursion_target = target
-      record.excursion_intent = intent
-    end
+    refresh_target_from_entity = targeting.refresh_target_from_entity
   })
 end
 
@@ -123,7 +121,7 @@ local function assert_commits(record, expected)
   local tick = expected.tick or TICK
   started_run = nil
 
-  assert.is_true(targeting.maybe_commit_roam_target(record, squirrel, tick))
+  assert.is_true(excursion_ops.maybe_commit_roam_target(record, squirrel, tick))
 
   assert.is_not_nil(started_run)
   assert.equal(record, started_run.record)
@@ -139,7 +137,7 @@ end
 local function assert_gives_up(record)
   started_run = nil
 
-  assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
+  assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
 
   assert.is_nil(started_run)
   assert.is_nil(record.excursion_target)
@@ -306,7 +304,7 @@ describe("squirrels.targeting arrival on a roam", function()
     local focus = record.excursion_target
     assert.is_true(squirrel.teleport(at(1.5, 0)))
 
-    assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
+    assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
 
     assert.is_nil(started_run)
     assert.equal(focus, record.excursion_target)
@@ -318,7 +316,7 @@ describe("squirrels.targeting arrival on a roam", function()
     local record = roaming_to(place_belt("iron-plate"), "belt", "iron-plate", "steal")
     record.mode = "retreat"
 
-    assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
+    assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
 
     assert.is_nil(started_run)
   end)
@@ -366,7 +364,7 @@ describe("squirrels.targeting gives up on arrival", function()
   it("while the target is on cooldown, also before it arrives", function()
     local belt, record = arrive_at_belt()
     assert.is_true(squirrel.teleport(at(1.5, 0)))
-    assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
+    assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
     assert.is_not_nil(record.excursion_target)
 
     cooldowns.note_target_cooldown(belt, TICK)
