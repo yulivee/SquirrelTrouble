@@ -97,8 +97,12 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 
 - `npm run check:types` and the editor both use EmmyLua, and both check the scripts and the tests. A finding blocks the merge. Shared settings are in `.emmyrc.json`.
 - Fix the cause of a warning, usually with a type annotation. Turn a warning off only on its own line, with the reason in a comment. Never turn off `undefined-field`, because it finds misspelled field names.
-- New code needs type annotations: write `---@param` and `---@return` for every new function in `scripts/`, local functions included, and add them to a function when you change its parameters or results. Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it. Without a type, the value is `any`, and no check sees a misspelled field. Do not write `any` to get around this.
+- Every function in `scripts/` and `prototypes/` needs `---@param` and `---@return`, local functions included. The rule `incomplete-signature-doc` finds missing ones, but not in a function that is a table field or an argument of a call, and not in a function without parameters. Look at these yourself. In the tests, the rule shows warnings only in the editor, because [check-lua.sh](../scripts/check-lua.sh) skips it there.
+- Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it. Without a type, the value is `any`, and no check sees a misspelled field. Do not write `any` to get around this.
 - Give a parameter that takes a region report or a cluster report its type, `RegionReport` or `ClusterReport` from `scripts/regions/factors.lua`. Without it, no check sees a misspelled field.
+- Use `MapPosition` for a position that a function takes, and `MapPosition.struct` for one that it stores or returns with `x` and `y`. Only the second one promises that `x` and `y` are there. For an area with such corners, return `Area` from `scripts/util/position.lua`.
+- A function that checks an entity gets `---@return_cast entity LuaEntity` next to `---@return boolean?`. Then its caller has an entity after the check. Do not use `TypeGuard`: when the check fails, EmmyLua then takes every entity for impossible and reports the code after it.
+- A test that passes only some fields of a class writes `({squirrel_id = 1}) --[[@as SquirrelRecord]]`. The parentheses are needed: without them, EmmyLua still reports the missing fields.
 - A `local` without a value that a `before_each` fills needs a type, for example `local squirrel ---@type LuaEntity?`.
 
 ## Localised strings

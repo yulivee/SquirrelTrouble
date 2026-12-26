@@ -4,6 +4,7 @@
         "ignoreDir": ["node_modules"]
     },
     "diagnostics": {
-        "disable": ["need-check-nil"]
+        "disable": ["need-check-nil"],
+        "enables": ["incomplete-signature-doc"]
     }
 }
