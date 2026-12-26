@@ -271,6 +271,40 @@ describe("feeders.module change between empty and filled", function()
     end
   end)
 
+  local function feeder_force()
+    return game.forces["player"]
+  end
+
+  -- The game counts the slots of a plan from 0.
+  ---@param name string
+  ---@param amount integer
+  ---@param slot integer
+  ---@return BlueprintInsertPlan
+  local function plan(name, amount, slot)
+    return {
+      id = {name = name},
+      items = {in_inventory = {{inventory = defines.inventory.chest, stack = slot, count = amount}}}
+    }
+  end
+
+  ---@param feeder LuaEntity
+  ---@param nuts integer
+  ---@param removal_plan BlueprintInsertPlan[]?
+  ---@return LuaEntity
+  local function request_items(feeder, nuts, removal_plan)
+    local request = surface().create_entity({
+      name = "item-request-proxy",
+      position = feeder.position,
+      force = feeder_force(),
+      target = feeder,
+      modules = {plan(NUT, nuts, 0)},
+      removal_plan = removal_plan
+    })
+    assert.is_not_nil(request)
+    ---@cast request -?
+    return request
+  end
+
   for _, case in ipairs({
     {title = "gets its first nut", from = constants.names.steel_feeder_empty, to = constants.names.steel_feeder},
     {title = "loses its last nut", from = constants.names.steel_feeder, to = constants.names.steel_feeder_empty}
@@ -403,6 +437,28 @@ describe("feeders.module change between empty and filled", function()
       end)
     end)
 
+    it("keeps its item request when it " .. case.title, function()
+      local feeder = start()
+      slots(feeder)[2].set_stack({name = "coal", count = 5})
+      local request = request_items(feeder, 7, {plan("coal", 5, 1)})
+      local insert_plan, removal_plan = request.insert_plan, request.removal_plan
+      local undo_count = player().undo_redo_stack.get_undo_item_count()
+
+      local kept = change(feeder).item_request_proxy
+
+      assert.is_not_nil(kept)
+      ---@cast kept -?
+      assert.same(insert_plan, kept.insert_plan)
+      assert.same(removal_plan, kept.removal_plan)
+      assert.equal(feeder_force(), kept.force)
+      assert.equal(1, surface().count_entities_filtered({position = ORIGIN, radius = 3, type = "item-request-proxy"}))
+      assert.equal(undo_count, player().undo_redo_stack.get_undo_item_count())
+    end)
+
+    it("gets no item request when it " .. case.title, function()
+      assert.is_nil(change(start()).item_request_proxy)
+    end)
+
     it("keeps its window open when it " .. case.title, function()
       local feeder = start()
       player().opened = feeder
@@ -455,6 +511,68 @@ describe("feeders.module change between empty and filled", function()
     inserter.get_fuel_inventory().insert({name = "coal", count = 5})
     return inserter, chest
   end
+
+  -- Returns a chest with 20 nuts next to a roboport. A robot carries one nut.
+  ---@return LuaEntity
+  local function add_robots()
+    local power = create("electric-energy-interface", {x = ORIGIN.x - 8, y = ORIGIN.y})
+    power.power_production = 1e7
+    power.electric_buffer_size = 1e9
+    power.energy = 1e9
+    create("substation", {x = ORIGIN.x - 6, y = ORIGIN.y + 3})
+    local roboport = create("roboport", {x = ORIGIN.x - 4, y = ORIGIN.y - 1})
+    roboport.energy = roboport.electric_buffer_size
+    roboport.get_inventory(defines.inventory.roboport_robot).insert({name = "construction-robot", count = 3})
+    local chest = create("storage-chest", {x = ORIGIN.x - 8, y = ORIGIN.y + 5})
+    slots(chest).insert({name = NUT, count = 20})
+    return chest
+  end
+
+  for _, requested in ipairs({1, 7}) do
+    it("gets exactly " .. requested .. " requested nuts when a robot brings the first one", function()
+      async(4000)
+      local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+      local position = feeder.position
+      feeders.register(feeder)
+      local chest = add_robots()
+      request_items(feeder, requested)
+
+      -- Longer than all deliveries take, so that a nut too many would arrive too.
+      after_ticks(2500, function()
+        local filled = feeder_at(position)
+        assert.equal(constants.names.steel_feeder, filled.name)
+        assert.equal(requested, slots(filled).get_item_count(NUT))
+        assert.equal(20 - requested, slots(chest).get_item_count(NUT))
+        assert.is_nil(filled.item_request_proxy)
+        done()
+      end)
+    end)
+  end
+
+  it("still gets the requested nuts when it changes while robots carry them", function()
+    async(4000)
+    local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+    feeders.register(feeder)
+    local chest = add_robots()
+    request_items(feeder, 5)
+
+    local changed ---@type LuaEntity?
+    on_tick(function()
+      if not changed and slots(chest).get_item_count(NUT) < 20 then
+        slots(feeder)[2].set_stack({name = NUT, count = 1})
+        changed = feeders.sync_entity(feeder)
+        assert.is_false(feeder.valid)
+      end
+    end)
+    after_ticks(3000, function()
+      assert.is_not_nil(changed)
+      ---@cast changed -?
+      assert.equal(6, slots(changed).get_item_count(NUT))
+      assert.equal(15, slots(chest).get_item_count(NUT))
+      assert.is_nil(changed.item_request_proxy)
+      done()
+    end)
+  end)
 
   it("still gets nuts from an inserter after its first nut", function()
     async(1800)
