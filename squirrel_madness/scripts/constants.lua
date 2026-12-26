@@ -221,6 +221,12 @@ constants.stocked_feeder_bonus_by_name = {
   [constants.names.steel_feeder_empty] = 18
 }
 
+---@class FeederVariant
+---@field item string
+---@field full string
+---@field empty string
+
+---@type table<string, FeederVariant>
 constants.feeder_variant_by_name = {
   [constants.names.feeder] = {
     item = constants.names.feeder,

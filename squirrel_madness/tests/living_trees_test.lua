@@ -28,6 +28,7 @@ local function place(name, column)
     force = "neutral"
   })
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return entity
 end
 
