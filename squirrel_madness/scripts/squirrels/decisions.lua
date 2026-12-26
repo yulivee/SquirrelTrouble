@@ -11,6 +11,7 @@ local flee = require("scripts.squirrels.flee")
 local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local position_ops = require("scripts.squirrels.position")
+local stash_ops = require("scripts.squirrels.stash")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
@@ -19,6 +20,7 @@ local finish_belt_inspection = belt_theft.finish_belt_inspection
 local perform_belt_theft = belt_theft.perform_belt_theft
 local start_belt_block = belt_theft.start_belt_block
 local deposit = carrying_ops.deposit
+local spill = carrying_ops.spill
 local perform_chest_theft = chest_theft.perform_chest_theft
 local perform_feeder_visit = feeder_visit.perform_feeder_visit
 local start_feeder_visit = feeder_visit.start_feeder_visit
@@ -32,6 +34,7 @@ local start_roam = modes.start_roam
 local start_target_run = modes.start_target_run
 local stop_entity = movement_ops.stop_entity
 local reached_position = position_ops.reached_position
+local ensure_stash = stash_ops.ensure_stash
 local squirrel_state_for_region = state_ops.squirrel_state_for_region
 local resolve_target_reference = target_ops.resolve_target_reference
 local find_excursion_target = targeting.find_excursion_target
@@ -116,8 +119,19 @@ local function continue_blocking(record, entity, tick)
   end
 end
 
+-- Loot must not jump into a stash that is far away. The stash can be another one than at the start of
+-- the retreat, because that one can be full or gone.
 local function finish_retreat(record, entity, tick)
-  if deposit(record, entity) then
+  local stash = record.carrying and ensure_stash(record, record.carrying, entity.position)
+  local is_far = stash and not reached_position(entity, stash.position, constants.squirrel_stash_reach)
+
+  if is_far and tick < record.action_due_tick then
+    start_retreat(record, entity, tick)
+  elseif is_far then
+    -- The squirrel cannot get there, so it drops the loot instead of trying forever.
+    spill(record, entity.surface, entity.position)
+    send_home(record, entity, tick)
+  elseif deposit(record, entity) then
     send_home(record, entity, tick)
   else
     enter_idle(record, entity, tick)

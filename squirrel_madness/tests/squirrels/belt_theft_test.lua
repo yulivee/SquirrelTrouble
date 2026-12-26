@@ -6,6 +6,7 @@ local belt_theft = require("scripts.squirrels.belt_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local excursion = require("scripts.squirrels.excursion")
 local field = require("tests.squirrels.field")
+local math2d = require("math2d")
 local movement_ops = require("scripts.squirrels.movement")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
@@ -562,6 +563,67 @@ describe("squirrels.belt_theft in the game loop", function()
       local missing = initial - total_belt_item_count(belts, "iron-plate")
       assert.is_true(missing >= constants.squirrel_belt_grab_amount)
       assert.equal(missing, theft_scene.stolen_total(BELT_ORIGIN, "iron-plate"))
+    end)
+  end)
+
+  local function steal_far_from_home()
+    local _, record = theft_scene.spawn_squirrel()
+    local belt = place("transport-belt", {x = BELT_ORIGIN.x + 14.5, y = BELT_ORIGIN.y + 0.5})
+    assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
+    assert.is_true(record.entity.teleport(belt.position))
+    record.home_position = {x = BELT_ORIGIN.x, y = BELT_ORIGIN.y}
+    -- The game can be younger than the wait between two thefts.
+    record.last_action_tick = -constants.squirrel_action_cooldown
+    state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y).last_theft_tick =
+      -constants.squirrel_region_action_cooldown
+    start_theft(record, "approach", target_ops.serialize_target(belt, "belt", "iron-plate", 1))
+    record.action_due_tick = game.tick
+    return record, belt
+  end
+
+  it("runs home with its loot and puts it into the stash there", function()
+    async(60 * 12)
+    local record, belt = steal_far_from_home()
+
+    local stash
+    on_tick(function()
+      if record.mode == "retreat" then
+        stash = record.target.entity
+        assert.equal(1, record.carrying.count)
+      elseif stash then
+        assert.is_nil(record.carrying)
+        assert.is_true(math2d.position.distance(belt.position, stash.position) > 10)
+        assert.is_true(math2d.position.distance(record.entity.position, stash.position) <= constants.squirrel_stash_reach)
+        assert.equal(1, stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
+        done()
+      end
+    end)
+  end)
+
+  it("drops its loot and is free again when walls keep it away from the stash", function()
+    async(60 * 12)
+    local record, belt = steal_far_from_home()
+    for x = -2, 2 do
+      for y = -2, 2 do
+        if math.max(math.abs(x), math.abs(y)) == 2 then
+          place("stone-wall", {x = belt.position.x + x, y = belt.position.y + y})
+        end
+      end
+    end
+
+    local stash
+    on_tick(function()
+      if record.mode == "retreat" then
+        stash = record.target.entity
+      elseif stash then
+        assert.equal("roam", record.mode)
+        assert.is_nil(record.carrying)
+        assert.equal(0, stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
+        local dropped = surface().find_entities_filtered({name = "item-on-ground", position = belt.position, radius = 4})
+        assert.equal(1, #dropped)
+        assert.equal("iron-plate", dropped[1].stack.name)
+        done()
+      end
     end)
   end)
 
