@@ -106,9 +106,16 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
   return best
 end
 
--- A feeder is a container too, but a squirrel eats from it and does not steal from it.
+-- Feeders and forest stashes are containers too, but a squirrel eats from a feeder and keeps its loot
+-- in a stash. It steals from neither.
+local function is_theft_chest(entity)
+  return CHEST_TYPES[entity.type]
+    and not constants.feeder_variant_by_name[entity.name]
+    and entity.name ~= constants.names.stash
+end
+
 local function choose_chest_item(entity, preferred_item_name)
-  if not CHEST_TYPES[entity.type] or constants.feeder_variant_by_name[entity.name] then
+  if not is_theft_chest(entity) then
     return nil
   end
 
