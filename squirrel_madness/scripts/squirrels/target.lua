@@ -29,16 +29,6 @@ function M.resolve_entity_reference(entity)
   return entity
 end
 
----@param unit_number integer?
----@return LuaEntity?
-function M.resolve_entity_by_unit_number(unit_number)
-  if not unit_number then
-    return nil
-  end
-
-  return game.get_entity_by_unit_number(unit_number)
-end
-
 ---@alias SquirrelTargetType "belt"|"chest"|"feeder"|"stash"
 
 ---@class SquirrelTarget
@@ -83,11 +73,6 @@ function M.resolve_target_reference(surface_index, target)
 
   local entity = M.resolve_entity_reference(target.entity)
   if entity then
-    return entity
-  end
-
-  entity = M.resolve_entity_by_unit_number(target.unit_number)
-  if entity and entity.valid then
     return entity
   end
 

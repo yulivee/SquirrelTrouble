@@ -30,10 +30,8 @@ describe("squirrels.target submodule", function()
     assert.equal(entity, target_ops.resolve_entity_reference(entity))
     assert.is_nil(target_ops.resolve_entity_reference(nil))
 
-    local unit_number = entity.unit_number
     entity.destroy()
     assert.is_nil(target_ops.resolve_entity_reference(entity))
-    assert.is_nil(target_ops.resolve_entity_by_unit_number(unit_number))
   end)
 
   it("keys a target by its unit number, or by its place when it has none", function()
@@ -46,10 +44,6 @@ describe("squirrels.target submodule", function()
     local key = target_ops.target_key(tree)
     tree.destroy()
     assert.is_truthy(string.find(key, surface().index .. ":tree-01:", 1, true))
-  end)
-
-  it("returns nil from a unit-number lookup with no unit number", function()
-    assert.is_nil(target_ops.resolve_entity_by_unit_number(nil))
   end)
 
   it("serializes a target with a cloned position", function()
