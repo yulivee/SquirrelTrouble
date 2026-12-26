@@ -8,7 +8,6 @@
   "squirrel_madness/scripts/selection/squirrel.lua:squirrel_selection.refresh": 60.9,
   "squirrel_madness/scripts/squirrels/belt_theft.lua:perform_belt_theft": 21,
   "squirrel_madness/scripts/squirrels/debug.lua:debug.debug_report": 16,
-  "squirrel_madness/scripts/squirrels/feeder_visit.lua:perform_feeder_visit": 15.3,
   "squirrel_madness/scripts/squirrels/module.lua:process_arrival": 21.7,
   "squirrel_madness/scripts/squirrels/module.lua:squirrels.on_tick": 30,
   "squirrel_madness/scripts/squirrels/stash.lua:ensure_stash": 21.5,
