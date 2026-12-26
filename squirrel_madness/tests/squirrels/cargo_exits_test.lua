@@ -138,6 +138,81 @@ describe("stolen cargo", function()
     end)
   end)
 
+  describe("when chunks are deleted under the squirrel", function()
+    local island ---@type LuaSurface
+    local FAR_CHUNK = {x = 28, y = 28}
+
+    ---@param chunk ChunkPosition
+    local function generate(chunk)
+      island.request_to_generate_chunks({x = chunk.x * 32 + 16, y = chunk.y * 32 + 16}, 0)
+      island.force_generate_chunk_requests()
+      local tiles = {}
+      for x = chunk.x * 32, chunk.x * 32 + 31 do
+        for y = chunk.y * 32, chunk.y * 32 + 31 do
+          tiles[#tiles + 1] = {name = "grass-1", position = {x = x, y = y}}
+        end
+      end
+      island.set_tiles(tiles, true)
+    end
+
+    before_each(function()
+      island = game.create_surface("squirrel-chunk-test-" .. game.tick, {width = 2000, height = 2000} --[[@as MapGenSettings]])
+    end)
+
+    after_each(function()
+      game.delete_surface(island)
+    end)
+
+    -- Deletes all chunks except the kept one, and calls check after the search for vanished squirrels.
+    ---@param kept_chunk ChunkPosition?
+    ---@param check fun(items: LuaEntity[])
+    local function delete_chunks(kept_chunk, check)
+      async(GAME_LOOP_TICKS + 60)
+      generate({x = 0, y = 0})
+      local id = squirrels.debug_spawn_squirrel(island.index, {x = 5, y = 5}, game.tick)
+      ---@cast id -?
+      storage.squirrels[id].carrying = {name = ITEM, count = 4}
+      storage.squirrel_last_cleanup_tick = game.tick
+      if kept_chunk then
+        generate(kept_chunk)
+      end
+      for chunk in island.get_chunks() do
+        if not (kept_chunk and chunk.x == kept_chunk.x and chunk.y == kept_chunk.y) then
+          island.delete_chunk({x = chunk.x, y = chunk.y} --[[@as ChunkPosition]])
+        end
+      end
+
+      after_ticks(GAME_LOOP_TICKS, function()
+        assert.is_false(island.is_chunk_generated({x = 0, y = 0}))
+        assert.is_nil(storage.squirrels[id])
+        check(island.find_entities_filtered({name = "item-on-ground"}))
+        done()
+      end)
+    end
+
+    it("drops on the nearest ground close by", function()
+      delete_chunks({x = 1, y = 1}, function(items)
+        assert.equal(4, #items)
+        for _, item in ipairs(items) do
+          assert.is_true(item.position.x >= 32 and item.position.x < 40)
+        end
+      end)
+    end)
+
+    it("is given up when the nearest ground is far away", function()
+      delete_chunks(FAR_CHUNK, function(items)
+        assert.equal(0, #items)
+      end)
+    end)
+
+    -- Without the limited search, the game freezes here.
+    it("is given up when no chunk is left", function()
+      delete_chunks(nil, function(items)
+        assert.equal(0, #items)
+      end)
+    end)
+  end)
+
   it("is given up with its squirrel when the surface is deleted", function()
     local doomed_surface = game.create_surface("squirrel-cargo-test-" .. game.tick)
     doomed_surface.request_to_generate_chunks({x = 0, y = 0}, 1)

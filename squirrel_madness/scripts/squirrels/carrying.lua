@@ -1,3 +1,4 @@
+local constants = require("scripts.constants")
 local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 
@@ -68,7 +69,8 @@ local function deposit(record, entity)
 end
 
 -- Drops the cargo on the ground. Call it when a squirrel leaves the place
--- where it carries the cargo, so that stolen items are never lost.
+-- where it carries the cargo, so that stolen items are not lost. They are lost
+-- only when the ground there was deleted and no other ground is near.
 ---@param record SquirrelRecord
 ---@param surface LuaSurface
 ---@param position MapPosition
@@ -77,12 +79,20 @@ local function spill(record, surface, position)
     return
   end
 
+  -- When the ground at the position was deleted, the game searches all other chunks, and forever if there are none.
+  -- So the loot goes to the nearest ground within one region, or is lost.
+  local has_ground = surface.is_chunk_generated({
+    math.floor(position.x / constants.chunk_size),
+    math.floor(position.y / constants.chunk_size)
+  })
   surface.spill_item_stack({
     position = position,
     stack = record.carrying,
     enable_looted = true,
     force = nil,
-    allow_belts = false
+    allow_belts = false,
+    max_radius = not has_ground and constants.region_tile_span or nil,
+    use_start_position_on_failure = has_ground
   })
   clear_carrying(record, nil)
 end

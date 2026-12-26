@@ -113,12 +113,23 @@ local function remove_vanished_squirrels(tick)
     if not (entity and entity.valid) then
       -- The entity vanished without a removal event. LuaEntity.destroy() does not raise one unless the
       -- caller passes raise_destroy, so a console command, another mod, or a deleted chunk can strand a
-      -- record here with cargo still on it. Stolen goods must be recoverable, never silently deleted.
+      -- record here with cargo still on it. Stolen goods must be recoverable. They are lost only
+      -- when the ground at the home was deleted and no other ground is near.
       local surface = game.surfaces[record.surface_index]
       if surface and surface.valid then
         carrying_ops.spill(record, surface, record.home_position)
       end
 
+      record_ops.remove_record(squirrel_id)
+    end
+  end
+end
+
+-- For surfaces that are gone: the loot goes with them.
+---@param is_gone fun(surface_index: integer): boolean
+function squirrels.remove_records_by_surface(is_gone)
+  for squirrel_id, record in pairs(storage_ops.get_squirrel_store()) do
+    if is_gone(record.surface_index) then
       record_ops.remove_record(squirrel_id)
     end
   end
