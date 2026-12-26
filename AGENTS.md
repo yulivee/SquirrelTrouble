@@ -50,6 +50,9 @@
 - Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md).
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
+- When existing saves must get new or repaired data, and before changing `migrations/` or `on_configuration_changed`, read and follow [docs/old-saves.md](docs/old-saves.md).
+- When a finding of `npm run check:types` makes no sense, read [docs/emmylua-quirks.md](docs/emmylua-quirks.md).
+- To look up the Factorio API without a local Factorio, use the addresses in [docs/api-online.md](docs/api-online.md).
 - Before adding or changing a prototype, recipe, crafting machine, or technology, read and follow [docs/prototype-guidelines.md](docs/prototype-guidelines.md).
 - Before adding or changing a window, a shortcut name in a message, a circuit connection, or a unit command, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
 - To build a release, follow [docs/release-checklist.md](docs/release-checklist.md).
