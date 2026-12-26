@@ -9,10 +9,15 @@ feeders.region_credit = coverage.region_credit
 feeders.find_protecting_feeder = coverage.find_protecting_feeder
 feeders.protection_radius = coverage.protection_radius
 
+---@param position MapPosition
+---@return MapPosition.struct
 local function clone_position(position)
-  return {x = position.x, y = position.y}
+  return {x = position.x, y = position.y} --[[@as MapPosition.struct]]
 end
 
+---@param surface LuaSurface
+---@param position MapPosition
+---@return LuaEntity?
 local function find_feeder_at(surface, position)
   return surface.find_entities_filtered({
     area = {
@@ -24,6 +29,15 @@ local function find_feeder_at(surface, position)
   })[1]
 end
 
+---@class FeederRecord
+---@field surface_index integer
+---@field position MapPosition.struct
+---@field nut_count integer
+---@field stocked boolean
+
+---@param entity LuaEntity?
+---@param nut_count integer
+---@return FeederRecord?
 local function upsert_record(entity, nut_count)
   if not (entity and entity.valid and entity.unit_number) then
     return nil
@@ -39,6 +53,9 @@ local function upsert_record(entity, nut_count)
   return storage.feeders[entity.unit_number]
 end
 
+---@param entity LuaEntity
+---@param target_name string
+---@return LuaEntity?
 local function replace_variant(entity, target_name)
   local inventory = inventory_ops.get_inventory(entity)
   local contents = inventory_ops.snapshot_contents(inventory)
@@ -79,10 +96,15 @@ local function replace_variant(entity, target_name)
   return replacement
 end
 
+---@param entity LuaEntity?
+---@return boolean?
+---@return_cast entity LuaEntity
 function feeders.is_feeder_entity(entity)
   return entity and entity.valid and inventory_ops.is_feeder_name(entity.name)
 end
 
+---@param entity LuaEntity?
+---@return FeederRecord?
 function feeders.register(entity)
   if not feeders.is_feeder_entity(entity) then
     return nil
@@ -91,6 +113,7 @@ function feeders.register(entity)
   return upsert_record(entity, inventory_ops.get_nut_count(entity))
 end
 
+---@param entity LuaEntity|integer|nil
 function feeders.unregister(entity)
   local unit_number = entity
   if type(entity) ~= "number" then
@@ -102,6 +125,7 @@ function feeders.unregister(entity)
   end
 end
 
+---@param surface_index integer?
 function feeders.rebuild_tracking(surface_index)
   if surface_index then
     for unit_number, record in pairs(storage.feeders or {}) do
@@ -131,13 +155,16 @@ function feeders.rebuild_tracking(surface_index)
   end
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity? entity
+---@return boolean changed_visual
+---@return boolean changed_stocked
 function feeders.sync_entity(entity)
   if not feeders.is_feeder_entity(entity) then
     return nil, false, false
   end
 
-  ---@type {surface_index: integer, position: MapPosition, nut_count: integer, stocked: boolean}?
-  local record = entity.unit_number and storage.feeders[entity.unit_number] or nil
+  local record = entity.unit_number and storage.feeders[entity.unit_number] or nil ---@type FeederRecord?
   local nut_count = inventory_ops.get_nut_count(entity)
   local stocked_before = inventory_ops.is_stocked(nut_count)
   if record then
@@ -165,6 +192,8 @@ function feeders.sync_entity(entity)
   return entity, changed_visual, stocked_before ~= stocked_after
 end
 
+---@param surface_index integer?
+---@return integer
 function feeders.sync_registered(surface_index)
   local unit_numbers = {}
   local changed = 0
@@ -198,6 +227,18 @@ function feeders.sync_registered(surface_index)
   return changed
 end
 
+---@class FeederDebugState
+---@field name string
+---@field item string?
+---@field full_variant string?
+---@field empty_variant string?
+---@field nut_count integer
+---@field stocked boolean
+---@field inventory_size integer
+
+---@param surface_index integer
+---@param position MapPosition
+---@return FeederDebugState?
 function feeders.debug_state(surface_index, position)
   local surface = game.surfaces[surface_index]
   if not surface then

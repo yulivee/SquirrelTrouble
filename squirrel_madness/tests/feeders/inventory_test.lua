@@ -9,7 +9,7 @@ local inventory_ops = require("scripts.feeders.inventory")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1100, y = 1100}
-local spawned
+local spawned ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -38,6 +38,7 @@ describe("feeders.inventory submodule", function()
       force = "player"
     })
     assert.is_not_nil(entity)
+    ---@cast entity -?
     spawned[#spawned + 1] = entity
     return entity
   end
