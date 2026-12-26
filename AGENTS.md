@@ -50,10 +50,10 @@
 - Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md).
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
-- Before adding an entity that players can place, and before writing code that replaces, moves, or removes an entity, read and follow your cases in [docs/entity-checklist.md](docs/entity-checklist.md).
+- Before adding an entity that players can place, writing code that replaces, moves, or removes an entity, or storing data about an entity, read and follow your cases in [docs/entity-checklist.md](docs/entity-checklist.md).
 - Before changing the shape of data in `storage`, a file in `migrations/`, or `on_configuration_changed`, read and follow [docs/old-saves.md](docs/old-saves.md).
 - Before adding or changing a prototype, recipe, crafting machine, or technology, read and follow [docs/prototype-guidelines.md](docs/prototype-guidelines.md).
-- Before adding or changing a window, a shortcut name in a message, a circuit connection, or a unit command, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
+- Before adding or changing a window, a shortcut name in a message, a circuit connection, or a unit command, and before reading `player.opened`, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
 - To build a release, follow [docs/release-checklist.md](docs/release-checklist.md).
 - Before making sprites or other graphics, read [docs/factorio-art-style-reference.md](docs/factorio-art-style-reference.md) for the style, and [docs/asset-requirements.md](docs/asset-requirements.md) for sizes, folders, and licenses.
 - To inspect or change the state of a running game, for example in a playtest, use the debug commands in [docs/debug-helpers.md](docs/debug-helpers.md).
