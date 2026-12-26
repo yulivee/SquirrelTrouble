@@ -1,6 +1,6 @@
 -- Behavioral tests for scripts/squirrels/population.lua. Installs the submodule
 -- with controllable stubs for the hub callbacks and exercises the spawn-site
--- helpers, region counting and culling against live entities, trees and
+-- helpers, region counting and the removal of distant squirrels against live entities, trees and
 -- storage. The tests at the end run the real ensure_population_in_region and
 -- seed_chunk_population through the debug remote.
 
@@ -36,7 +36,7 @@ describe("squirrels.population submodule", function()
   local population ---@type table<string, function>
   local removed_ids
   local spawned_trees ---@type LuaEntity[]
-  local cull_entities ---@type LuaEntity[]
+  local squirrel_entities ---@type LuaEntity[]
 
   local function install_population(overrides)
     local deps = {
@@ -62,7 +62,7 @@ describe("squirrels.population submodule", function()
     reset_population_storage()
     removed_ids = {}
     spawned_trees = {}
-    cull_entities = {}
+    squirrel_entities = {}
     surface().request_to_generate_chunks(AREA, 1)
     surface().force_generate_chunk_requests()
     population = install_population()
@@ -74,7 +74,7 @@ describe("squirrels.population submodule", function()
         tree.destroy()
       end
     end
-    for _, entity in ipairs(cull_entities) do
+    for _, entity in ipairs(squirrel_entities) do
       if entity and entity.valid then
         entity.destroy()
       end
@@ -145,7 +145,7 @@ describe("squirrels.population submodule", function()
     population.seed_chunk_population(surface(), chunk, area, game.tick)
     local seeded = surface().find_entities_filtered({area = area, name = constants.names.squirrel})
     for _, squirrel in ipairs(seeded) do
-      cull_entities[#cull_entities + 1] = squirrel
+      squirrel_entities[#squirrel_entities + 1] = squirrel
     end
     assert.equal(0, #seeded)
   end)
@@ -157,20 +157,20 @@ describe("squirrels.population submodule", function()
     assert.equal(3, population.count_region_squirrels(surface().index, 9, 9))
   end)
 
-  it("culls squirrels in regions that are not active", function()
+  it("removes squirrels in regions that are not active", function()
     local entity = surface().create_entity({
       name = "wooden-chest",
       position = {x = AREA.x + 5, y = AREA.y + 5},
       force = "neutral"
     })
-    cull_entities[#cull_entities + 1] = entity
+    squirrel_entities[#squirrel_entities + 1] = entity
     storage.squirrels[1] = {entity = entity, surface_index = surface().index, carrying = nil}
 
     local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
     entry.ids = {[1] = true}
     entry.count = 1
 
-    population.cull_inactive_squirrels({})
+    population.remove_distant_squirrels({})
 
     assert.is_true(removed_ids[1])
     assert.is_false(entity.valid)
@@ -182,7 +182,7 @@ describe("squirrels.population submodule", function()
       position = {x = AREA.x + 6, y = AREA.y + 6},
       force = "neutral"
     })
-    cull_entities[#cull_entities + 1] = entity
+    squirrel_entities[#squirrel_entities + 1] = entity
     storage.squirrels[1] = {entity = entity, surface_index = surface().index, carrying = nil}
 
     local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
@@ -190,7 +190,7 @@ describe("squirrels.population submodule", function()
     entry.count = 1
 
     local active_lookup = {[storage_ops.active_region_key(surface().index, 9, 9)] = true}
-    population.cull_inactive_squirrels(active_lookup)
+    population.remove_distant_squirrels(active_lookup)
 
     assert.is_nil(removed_ids[1])
     assert.is_true(entity.valid)
