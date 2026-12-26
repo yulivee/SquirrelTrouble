@@ -10,6 +10,7 @@ local ORIGIN = {x = 3400, y = 3000}
 local SURVEY_PANEL = "squirrel_madness_survey_station_panel"
 local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -18,6 +19,9 @@ local function player()
   return game.players[1]
 end
 
+---@param name string
+---@param x_offset number
+---@return LuaEntity
 local function spawn(name, x_offset)
   local entity = surface().create_entity({
     name = name,
@@ -30,12 +34,15 @@ local function spawn(name, x_offset)
   return entity
 end
 
+---@param entity LuaEntity?
 local function select(entity)
   player().selected = entity
   assert.equal(entity, player().selected)
   selection.update_for_player(player(), game.tick)
 end
 
+---@param render_ids integer[]
+---@return boolean
 local function all_drawn(render_ids)
   for _, render_id in ipairs(render_ids) do
     local object = rendering.get_object_by_id(render_id)
@@ -46,6 +53,8 @@ local function all_drawn(render_ids)
   return #render_ids > 0
 end
 
+---@param render_ids integer[]
+---@return boolean
 local function none_drawn(render_ids)
   for _, render_id in ipairs(render_ids) do
     local object = rendering.get_object_by_id(render_id)

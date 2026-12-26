@@ -8,6 +8,7 @@ local constants = require("scripts.constants")
 local ORIGIN = {x = 1500, y = 1500}
 local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end

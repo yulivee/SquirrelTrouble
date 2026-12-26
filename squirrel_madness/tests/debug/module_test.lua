@@ -9,10 +9,14 @@ local squirrels = require("scripts.squirrels.module")
 local ORIGIN = {x = 3000, y = 2800}
 local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -56,12 +60,16 @@ local function spawn_squirrel_in_forest()
   return squirrel_id, entity
 end
 
+---@param position MapPosition
+---@return RegionReport
 local function fresh_region_report(position)
   return regions.get_region_report_at_position(surface(), position, {fresh = true})
 end
 
+---@param position MapPosition
+---@return SquirrelState
 local function squirrel_state_at(position)
-  return remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, position.x, position.y)
+  return remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, position.x, position.y) --[[@as SquirrelState]]
 end
 
 describe("debug remote", function()

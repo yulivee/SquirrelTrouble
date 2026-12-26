@@ -10,6 +10,7 @@ local squirrels = require("scripts.squirrels.module")
 local ORIGIN = {x = 2600, y = 2400}
 local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -18,6 +19,8 @@ local function player()
   return game.players[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -26,6 +29,9 @@ local function track_entity(entity)
   return entity
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -94,6 +100,8 @@ local function spawn_squirrel()
   return squirrel_id, squirrel_entity
 end
 
+---@param region_x integer
+---@param region_y integer
 local function fill_region_with_forest(region_x, region_y)
   local area = regions.region_area(region_x, region_y)
   surface().request_to_generate_chunks({
@@ -111,6 +119,8 @@ end
 
 -- Spawns a squirrel in a damaged origin forest with a healthy forest two
 -- regions east, so a relocation has a destination and raises origin trust.
+---@return integer
+---@return LuaEntity
 local function spawn_squirrel_for_relocation()
   local origin_trees = spawn_forest()
   local origin_coord = regions.position_to_region_coord(ORIGIN)
@@ -128,6 +138,7 @@ local function spawn_squirrel_for_relocation()
   return squirrel_id, squirrel_entity
 end
 
+---@param squirrel_id integer
 local function track_relocated_squirrel(squirrel_id)
   track_entity(squirrels.entity_for_squirrel_id(squirrel_id))
 end
@@ -138,6 +149,8 @@ local function recorded_incidents()
   return recorded
 end
 
+---@param position MapPosition
+---@return RegionReport
 local function fresh_region_report(position)
   return regions.get_region_report_at_position(surface(), position, {fresh = true})
 end
@@ -341,11 +354,12 @@ describe("incidents", function()
     local engineer = map_player.character
     local engineer_position = map_player.physical_position
 
+    ---@param position MapPosition
     local function view_from(position)
       map_player.set_controller({type = defines.controllers.remote, surface = surface(), position = position})
     end
 
-    view_from({x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y})
+    view_from({x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y --[[@as number]]})
 
     after_ticks(2, function()
       view_from(squirrel_entity.position)

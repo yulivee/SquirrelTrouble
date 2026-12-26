@@ -54,6 +54,9 @@ describe("selection survey report", function()
 
     local player = game.players[1]
     local spawned = {}
+    ---@param name string
+    ---@param x_offset number
+    ---@return LuaEntity
     local function spawn(name, x_offset)
       local entity = surface().create_entity({
         name = name,
@@ -88,6 +91,9 @@ describe("selection survey report", function()
       entity.destroy()
     end
 
+    ---@param key string
+    ---@param index integer
+    ---@return string
     local function shown(key, index)
       return tostring(captions["gui.squirrel-madness-survey-panel-" .. key][index])
     end

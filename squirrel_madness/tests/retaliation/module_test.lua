@@ -9,6 +9,7 @@ local squirrels = require("scripts.squirrels.module")
 local ORIGIN = {x = 2400, y = 2400}
 local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -17,6 +18,8 @@ local function player()
   return game.players[1]
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -25,6 +28,9 @@ local function track_entity(entity)
   return entity
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},

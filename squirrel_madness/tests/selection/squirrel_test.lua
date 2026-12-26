@@ -13,6 +13,7 @@ local ORIGIN = {x = 3200, y = 3000}
 local PANEL_NAME = "squirrel_madness_selected_squirrel_panel"
 local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -21,6 +22,9 @@ local function player()
   return game.players[1]
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -130,6 +134,7 @@ describe("selection squirrel panel and overlays", function()
   end)
 
   -- Pressure rises while the squirrel stays selected.
+  ---@param squirrel_id integer
   local function raise_pressure(squirrel_id)
     local home = squirrels.snapshot(squirrel_id).home_position
     regions.note_tree_loss(surface().index, home, 8, game.tick)
@@ -162,9 +167,14 @@ describe("selection squirrel panel and overlays", function()
     local _, entity = spawn_squirrel_in_forest()
     local searches = 0
     local find_destination = relocation.find_destination
-    relocation.find_destination = function(...)
+    ---@param surface_to_search LuaSurface
+    ---@param origin_position MapPosition
+    ---@param tick integer?
+    ---@return RelocationCandidate?
+    ---@return RelocationCandidate[]
+    relocation.find_destination = function(surface_to_search, origin_position, tick)
       searches = searches + 1
-      return find_destination(...)
+      return find_destination(surface_to_search, origin_position, tick)
     end
 
     player().selected = entity
@@ -184,6 +194,8 @@ describe("selection squirrel panel and overlays", function()
     local _, entity = spawn_squirrel_in_forest()
     local find_destination = relocation.find_destination
 
+    ---@param key string
+    ---@return LocalisedString?
     local function shows(key)
       selection.squirrel.clear(player().index)
       selection.squirrel.show(player(), entity, game.tick)
