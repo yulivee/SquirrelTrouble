@@ -18,13 +18,17 @@
         {
             "name": "Factorio (Steam, Windows)",
             "factorioPath": "C:/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe"
+        },
+        {
+            "name": "Factorio (standalone, Linux)",
+            "factorioPath": "/home/me/factorio/bin/x64/factorio"
         }
     ],
 
     "Lua.workspace.checkThirdParty": "ApplyInMemory",
 
     "//_library": "Point this at your own Factorio data directory, or the Lua server silently loses every",
-    "//_library_2": "Factorio API type with no visible error.",
+    "//_library_2": "Factorio API type with no visible error. On Linux, for example /home/me/factorio/data.",
     "Lua.workspace.library": [
         "C:/Program Files/Factorio/data"
     ]
