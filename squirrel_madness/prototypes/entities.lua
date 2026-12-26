@@ -398,6 +398,8 @@ feeder.icon = "__squirrel_madness__/graphics/icons/wooden-feeder-icon.png"
 feeder.icon_size = 64
 feeder.inventory_size = 1
 feeder.fast_replaceable_group = nil
+-- The item places the empty variant. Without this, blueprints, ghosts, and upgrades do not work for the filled one.
+feeder.placeable_by = {item = "squirrel-feeder", count = 1}
 feeder.icon_draw_specification = {scale = 0, scale_for_many = 0}
 feeder.localised_description = {"entity-description.squirrel-feeder"}
 feeder.picture = feeder_picture(
@@ -440,6 +442,7 @@ steel_feeder.icon = "__squirrel_madness__/graphics/icons/steel-feeder-icon.png"
 steel_feeder.icon_size = 64
 steel_feeder.inventory_size = 2
 steel_feeder.fast_replaceable_group = nil
+steel_feeder.placeable_by = {item = "steel-squirrel-feeder", count = 1}
 steel_feeder.icon_draw_specification = {scale = 0, scale_for_many = 0}
 steel_feeder.localised_description = {"entity-description.steel-squirrel-feeder"}
 steel_feeder.picture = feeder_picture(

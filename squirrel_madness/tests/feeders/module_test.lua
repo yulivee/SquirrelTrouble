@@ -437,6 +437,57 @@ describe("feeders.module change between empty and filled", function()
       end)
     end)
 
+    -- Without the quality mod, normal is the only quality. The game accepts an upgrade to the same quality.
+    ---@param feeder LuaEntity
+    ---@param by LuaPlayer?
+    local function order_upgrade(feeder, by)
+      assert.is_true(feeder.order_upgrade({
+        target = {name = feeder.name, quality = "normal"},
+        force = "player",
+        player = by
+      }))
+    end
+
+    it("keeps its upgrade order when it " .. case.title, function()
+      local feeder = start()
+      order_upgrade(feeder)
+
+      local changed = change(feeder)
+
+      local target, quality = changed.get_upgrade_target()
+      assert.is_not_nil(target)
+      ---@cast target -?
+      ---@cast quality -?
+      assert.equal(case.to, target.name)
+      assert.equal("normal", quality.name)
+      assert.is_nil(changed.last_user)
+    end)
+
+    it("gets no order when it " .. case.title, function()
+      local changed = change(start())
+
+      assert.is_false(changed.to_be_upgraded())
+      assert.is_false(changed.to_be_deconstructed())
+    end)
+
+    -- The undo itself needs the quality mod: the game cannot undo an upgrade to the same quality.
+    it("keeps the player of its upgrade order when it " .. case.title, function()
+      async(60)
+      local feeder = start()
+      order_upgrade(feeder, player())
+      local undo_count = player().undo_redo_stack.get_undo_item_count()
+
+      -- Two orders in the same tick would share one entry in the undo list.
+      after_ticks(20, function()
+        local changed = change(feeder)
+
+        assert.is_true(changed.to_be_upgraded())
+        assert.equal(player(), changed.last_user)
+        assert.equal(undo_count + 1, player().undo_redo_stack.get_undo_item_count())
+        done()
+      end)
+    end)
+
     it("keeps its item request when it " .. case.title, function()
       local feeder = start()
       slots(feeder)[2].set_stack({name = "coal", count = 5})
