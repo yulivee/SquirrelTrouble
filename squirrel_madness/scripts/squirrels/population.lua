@@ -344,7 +344,7 @@ function M.install(deps)
     return record and 1 or 0
   end
 
-  local function cull_inactive_squirrels(active_lookup)
+  local function remove_distant_squirrels(active_lookup)
     for surface_index, regions_with_squirrels in pairs(storage.squirrel_region_index or {}) do
       for current_region_key, region_entry in pairs(regions_with_squirrels) do
         local region_x, region_y = parse_region_key(current_region_key)
@@ -358,13 +358,13 @@ function M.install(deps)
           for _, squirrel_id in ipairs(squirrel_ids) do
             local record = get_squirrel_store()[squirrel_id]
             if record then
+              -- A vanished squirrel keeps its record here: remove_vanished_squirrels drops its loot first.
               local entity = resolve_entity_reference(record.entity)
-              if entity and entity.valid then
+              if entity then
                 deposit_or_spill(record, entity)
                 entity.destroy()
+                remove_record(squirrel_id)
               end
-
-              remove_record(squirrel_id)
             end
           end
         end
@@ -377,7 +377,7 @@ function M.install(deps)
     eligible_spawn_position = eligible_spawn_position,
     count_region_squirrels = count_region_squirrels,
     active_region_coords = active_region_coords,
-    cull_inactive_squirrels = cull_inactive_squirrels,
+    remove_distant_squirrels = remove_distant_squirrels,
     ensure_population_in_region = ensure_population_in_region,
     seed_chunk_population = seed_chunk_population
   }

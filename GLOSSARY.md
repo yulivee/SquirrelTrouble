@@ -35,3 +35,11 @@ _Avoid_: swap, pose, skin
 **Protection radius**:
 The distance around a stocked feeder within which squirrels do not steal from belts.
 _Avoid_: peace radius, feeder range
+
+**Loot**:
+The stolen items that a squirrel carries. The squirrel brings them to a forest stash.
+_Avoid_: cargo, haul
+
+**Forest stash**:
+The place in the forest where squirrels put their loot. The engineer can take the items back out. Squirrels do not steal from it, so taking items from a stash is not theft.
+_Avoid_: stash chest, hoard
