@@ -18,6 +18,27 @@ describe("squirrels.module game loop", function()
   before_each(theft_scene.set_up)
   after_each(theft_scene.tear_down)
 
+  it("updates a fleeing squirrel in every tick, and an idle one only at the update interval", function()
+    local tick = theft_scene.TICK - 1
+    local _, fleeing = theft_scene.spawn_squirrel()
+    local _, idle = theft_scene.spawn_squirrel()
+    fleeing.mode = "flee"
+    fleeing.fear_until_tick = tick + 100
+    fleeing.fear_position = BELT_ORIGIN
+    fleeing.action_due_tick = tick
+    idle.next_decision_tick = tick
+
+    squirrels.on_tick(tick)
+
+    assert.is_not_nil(fleeing.destination)
+    assert.is_true(fleeing.action_due_tick > tick)
+    assert.equal("idle", idle.mode)
+
+    squirrels.on_tick(tick + 1)
+
+    assert.are_not.equal("idle", idle.mode)
+  end)
+
   it("refills active squirrel populations gradually instead of spawning a full region burst", function()
     spawn_forest(18, BELT_ORIGIN)
     player().teleport(BELT_ORIGIN, surface())
