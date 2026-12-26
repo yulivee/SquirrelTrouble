@@ -93,6 +93,27 @@ local function copy_orders(source, target)
   end
 end
 
+-- The target of a request is read-only, so the new feeder gets a new request with the same items.
+---@param source LuaEntity
+---@param target LuaEntity
+local function move_item_request(source, target)
+  local request = source.item_request_proxy
+  if not request then
+    return
+  end
+
+  target.surface.create_entity({
+    name = request.name,
+    position = target.position,
+    force = request.force,
+    target = target,
+    modules = request.insert_plan,
+    removal_plan = request.removal_plan
+  })
+  -- Without this, the old request stays for some ticks.
+  request.destroy()
+end
+
 ---@param source LuaEntity
 ---@param target LuaEntity
 local function move_open_windows(source, target)
@@ -129,6 +150,7 @@ local function replace_variant(entity, target_name)
   replacement.copy_settings(entity)
   copy_wires(entity, replacement)
   copy_orders(entity, replacement)
+  move_item_request(entity, replacement)
   move_open_windows(entity, replacement)
 
   if entity.unit_number then
