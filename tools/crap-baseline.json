@@ -14,13 +14,11 @@
   "squirrel_madness/scripts/squirrels/module.lua:process_arrival": 21.7,
   "squirrel_madness/scripts/squirrels/module.lua:squirrels.on_tick": 30,
   "squirrel_madness/scripts/squirrels/stash.lua:ensure_stash": 21.5,
-  "squirrel_madness/scripts/squirrels/targeting.lua:build_squirrel_target": 18.1,
-  "squirrel_madness/scripts/squirrels/targeting.lua:choose_belt_item": 16.2,
-  "squirrel_madness/scripts/squirrels/targeting.lua:consider_scanned_target": 18.4,
-  "squirrel_madness/scripts/squirrels/targeting.lua:item_desirability": 19.1,
-  "squirrel_madness/scripts/squirrels/targeting.lua:maybe_commit_roam_target": 51.1,
-  "squirrel_madness/scripts/squirrels/targeting.lua:refresh_target_from_entity": 56,
-  "squirrel_madness/scripts/squirrels/targeting.lua:scan_targets_near_position": 18,
+  "squirrel_madness/scripts/squirrels/targeting.lua:build_squirrel_target": 17.4,
+  "squirrel_madness/scripts/squirrels/targeting.lua:choose_belt_item": 16,
+  "squirrel_madness/scripts/squirrels/targeting.lua:consider_scanned_target": 18.1,
+  "squirrel_madness/scripts/squirrels/targeting.lua:item_desirability": 19,
+  "squirrel_madness/scripts/squirrels/targeting.lua:scan_targets_near_position": 17.3,
   "squirrel_madness/scripts/squirrels/view.lua:view.snapshot": 16,
   "squirrel_madness/scripts/storage.lua:storage_lib.ensure": 38
 }
