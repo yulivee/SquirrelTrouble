@@ -69,7 +69,8 @@ local function deposit(record, entity)
 end
 
 -- Drops the cargo on the ground. Call it when a squirrel leaves the place
--- where it carries the cargo, so that stolen items are never lost.
+-- where it carries the cargo, so that stolen items are not lost. They are lost
+-- only when the ground there was deleted and no other ground is near.
 ---@param record SquirrelRecord
 ---@param surface LuaSurface
 ---@param position MapPosition
