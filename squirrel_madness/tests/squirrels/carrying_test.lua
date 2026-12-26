@@ -4,8 +4,6 @@
 local constants = require("scripts.constants")
 local carrying = require("scripts.squirrels.carrying")
 local field = require("tests.squirrels.field")
-local record_ops = require("scripts.squirrels.record")
-local regions = require("scripts.regions.module")
 
 local at = field.at
 local surface = field.surface
@@ -14,10 +12,7 @@ local surface = field.surface
 local MISSING_SURFACE_INDEX = 9999
 
 local function spawn_squirrel()
-  local coord = regions.position_to_region_coord(field.CENTER)
-  local squirrel = surface().create_entity({name = constants.names.squirrel, position = field.CENTER, force = "neutral"})
-  assert.is_not_nil(squirrel)
-  return record_ops.create_record(squirrel, field.CENTER, coord.x, coord.y, field.TICK)
+  return field.spawn_squirrel(field.CENTER, field.CENTER)
 end
 
 describe("squirrels.carrying submodule", function()

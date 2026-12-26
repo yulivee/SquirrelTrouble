@@ -7,8 +7,6 @@ local excursion = require("scripts.squirrels.excursion")
 local field = require("tests.squirrels.field")
 local math2d = require("math2d")
 local modes = require("scripts.squirrels.modes")
-local record_ops = require("scripts.squirrels.record")
-local regions = require("scripts.regions.module")
 local roam_ops = require("scripts.squirrels.roam")
 local scene = require("tests.squirrels.scene")
 local stash_ops = require("scripts.squirrels.stash")
@@ -20,15 +18,8 @@ local STASH_ID = 7
 local TICK = field.TICK
 local at = field.at
 local place = field.place
+local spawn_squirrel = field.spawn_squirrel
 local surface = scene.surface
-
--- Only for calls inside a test: a squirrel from before_each could walk before the test starts.
-local function spawn_squirrel(position, home_position)
-  local coord = regions.position_to_region_coord(field.CENTER)
-  local squirrel = surface().create_entity({name = constants.names.squirrel, position = position, force = "neutral"})
-  assert.is_not_nil(squirrel)
-  return record_ops.create_record(squirrel, home_position, coord.x, coord.y, TICK - 1000)
-end
 
 -- A squirrel that sits on a belt and rides along, with cargo, a stash, and all fields of the other modes.
 local function spawn_busy_squirrel()

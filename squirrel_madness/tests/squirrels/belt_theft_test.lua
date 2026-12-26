@@ -2,10 +2,14 @@
 -- theft from a belt continues and ends.
 
 local constants = require("scripts.constants")
+local belt_theft = require("scripts.squirrels.belt_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
+local excursion = require("scripts.squirrels.excursion")
+local field = require("tests.squirrels.field")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
+local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local theft_scene = require("tests.squirrels.theft_scene")
 
@@ -56,6 +60,218 @@ end
 local function belt_count(belt)
   return belt.get_transport_line(1).get_item_count("iron-plate")
 end
+
+-- The base game has this quality besides "normal", so the tests need no other mod.
+local QUALITY = "quality-unknown"
+
+describe("squirrels.belt_theft", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  local FIELD_TICK = field.TICK
+  local at = field.at
+
+  -- Each stack takes one place on the belt, from its end to its start.
+  local function place_plates(stacks, position)
+    local belt = field.place("transport-belt", position)
+    for slot, stack in ipairs(stacks) do
+      local item = {name = "iron-plate", count = stack.count or 1, quality = stack.quality}
+      assert.is_true(belt.get_transport_line(1).insert_at((slot - 1) * 0.25, item, item.count))
+    end
+    return belt
+  end
+
+  local function spawn_beside(belt, item_name)
+    local record = field.spawn_squirrel(at(0, 2), at(-6, 0))
+    record.target = target_ops.serialize_target(belt, "belt", item_name, 1)
+    return record
+  end
+
+  -- A squirrel that sits on the belt and is ready for its next grab.
+  local function spawn_thief(belt)
+    local record = spawn_beside(belt, "iron-plate")
+    belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+    return record
+  end
+
+  local function grab(record)
+    belt_theft.perform_belt_theft(record, record.entity, FIELD_TICK)
+  end
+
+  local function plate_count(belt, quality)
+    return belt.get_transport_line(1).get_item_count({name = "iron-plate", quality = quality or "normal"})
+  end
+
+  local function is_on_cooldown(belt)
+    return cooldowns.target_is_on_cooldown(belt, FIELD_TICK) == true
+  end
+
+  local function assert_waits_for_next_grab(record)
+    assert.equal("blocking", record.mode)
+    assert.equal("steal", record.intent)
+    assert.equal(FIELD_TICK + constants.squirrel_belt_grab_interval, record.action_due_tick)
+    assert.equal(defines.command.stop, record.entity.commandable.command.type)
+    assert.is_table(record.belt_ride)
+  end
+
+  local function assert_went_home(record)
+    assert.equal("roam", record.mode)
+    assert.is_nil(record.belt_ride)
+    assert.is_nil(record.carrying)
+    assert.same(at(-6, 0), record.destination)
+  end
+
+  for _, case in ipairs({
+    {name = "steal", duration = constants.squirrel_belt_block_duration, wait = 0},
+    {name = "inspect", intent = "inspect", duration = constants.squirrel_belt_inspect_duration, wait = constants.squirrel_belt_inspect_duration}
+  }) do
+    it("puts a squirrel on a belt to " .. case.name, function()
+      local belt = place_plates({})
+      local record = spawn_beside(belt, "iron-plate")
+      record.intent = case.intent
+      record.target.line_index = 2
+      record.destination = at(1, 1)
+      record.arrival_distance = 0.1
+      record.feeder_nibbles_remaining = 2
+      excursion.set_excursion_focus(record, record.target, "steal")
+
+      local entity = belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+
+      assert.equal(entity, record.entity)
+      assert.equal(constants.names.squirrel_sitting, entity.name)
+      assert.equal(defines.command.stop, entity.commandable.command.type)
+      assert.equal("blocking", record.mode)
+      assert.equal(case.name, record.intent)
+      assert.equal(belt, record.target.entity)
+      assert.equal("iron-plate", record.target.item_name)
+      assert.equal(2, record.target.line_index)
+      assert.equal(2, record.belt_ride.line_index)
+      assert.equal(FIELD_TICK + case.duration, record.blocking_until_tick)
+      assert.equal(FIELD_TICK + case.wait, record.action_due_tick)
+      assert.equal(FIELD_TICK + constants.squirrel_decision_interval, record.next_decision_tick)
+      assert.is_nil(record.destination)
+      assert.is_nil(record.arrival_distance)
+      assert.is_nil(record.feeder_nibbles_remaining)
+      assert.is_nil(record.excursion_target)
+      assert.is_nil(record.excursion_intent)
+    end)
+  end
+
+  it("lets a squirrel go home after an inspection and leave the belt alone for a while", function()
+    local belt = place_plates({{}})
+    local record = spawn_thief(belt)
+
+    belt_theft.finish_belt_inspection(record, record.entity, FIELD_TICK)
+
+    assert_went_home(record)
+    assert.is_true(is_on_cooldown(belt))
+  end)
+
+  it("lets a squirrel go home when the belt that it inspects is gone", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    belt.destroy()
+
+    belt_theft.finish_belt_inspection(record, record.entity, FIELD_TICK)
+
+    assert_went_home(record)
+  end)
+
+  it("takes nothing when another squirrel of the region stole first", function()
+    local belt = place_plates({{}})
+    local record = spawn_thief(belt)
+    state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y).last_theft_tick = FIELD_TICK - 1
+
+    grab(record)
+
+    assert_went_home(record)
+    assert.equal(1, plate_count(belt))
+    assert.is_false(is_on_cooldown(belt))
+  end)
+
+  for _, cargo in ipairs({false, {name = "iron-plate", count = 1, quality = "normal"}}) do
+    it("puts a belt that a feeder now protects on cooldown " .. (cargo and "with" or "without") .. " cargo", function()
+      local belt = place_plates({{}})
+      local record = spawn_thief(belt)
+      record.carrying = cargo or nil
+      field.place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(4, 0))
+
+      grab(record)
+
+      assert.equal(cargo and "deposit" or "feed", record.intent)
+      assert.is_true(is_on_cooldown(belt))
+    end)
+  end
+
+  it("takes at most the amount of one grab, and only the first grab starts the wait for the next theft", function()
+    local belt = place_plates({{count = 4}, {count = 4}})
+    local record = spawn_thief(belt)
+
+    grab(record)
+
+    assert.equal(constants.squirrel_belt_grab_amount, record.carrying.count)
+    assert.equal(8 - constants.squirrel_belt_grab_amount, plate_count(belt))
+    assert.equal(FIELD_TICK, record.last_action_tick)
+    assert_waits_for_next_grab(record)
+
+    record.last_action_tick = FIELD_TICK - 1
+    grab(record)
+
+    assert.equal(8, record.carrying.count)
+    assert.equal(FIELD_TICK - 1, record.last_action_tick)
+    assert_waits_for_next_grab(record)
+  end)
+
+  it("ends with the loot of the last grab when the time is over", function()
+    local belt = place_plates({{}})
+    local record = spawn_thief(belt)
+    record.blocking_until_tick = FIELD_TICK
+
+    grab(record)
+
+    assert.equal(1, record.carrying.count)
+    assert.equal("retreat", record.mode)
+    assert.is_true(is_on_cooldown(belt))
+  end)
+
+  it("continues at a near belt when the item is gone", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    local near_belt = place_plates({{}}, at(0, 5))
+
+    grab(record)
+
+    assert.equal(near_belt, record.target.entity)
+    assert.equal("iron-plate", record.target.item_name)
+    assert.equal(1, plate_count(near_belt))
+    assert_waits_for_next_grab(record)
+    -- The squirrel stays where it sits.
+    assert.equal(belt, record.belt_ride.belt.entity)
+  end)
+
+  it("ends when a near belt has only another quality than the cargo", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    record.carrying = {name = "iron-plate", count = 1, quality = "normal"}
+    place_plates({{quality = QUALITY}}, at(0, 5))
+
+    grab(record)
+
+    assert.equal("retreat", record.mode)
+    assert.is_true(is_on_cooldown(belt))
+  end)
+
+  it("takes only normal items when the cargo has no quality", function()
+    local belt = place_plates({{quality = QUALITY}, {quality = "normal"}})
+    local record = spawn_thief(belt)
+    record.carrying = {name = "iron-plate", count = 1}
+
+    grab(record)
+
+    assert.same({name = "iron-plate", count = 2, quality = "normal"}, record.carrying)
+    assert.equal(1, plate_count(belt, QUALITY))
+  end)
+end)
 
 describe("squirrels.belt_theft of one squirrel at a belt", function()
   local squirrel_id
@@ -183,9 +399,6 @@ describe("squirrels.belt_theft in the game loop", function()
   end)
 
   describe("with items of another quality", function()
-    -- The base game has this quality besides "normal", so the test needs no other mod.
-    local QUALITY = "quality-unknown"
-
     local function spawn_beside_belt(item_name, count, quality)
       local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_ORIGIN.x + 6, y = BELT_ORIGIN.y}, game.tick)
       local belt = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 1, item_name, 0)[1]

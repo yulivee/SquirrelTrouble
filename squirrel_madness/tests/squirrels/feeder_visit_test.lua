@@ -1,21 +1,165 @@
 -- Behavioral tests for scripts/squirrels/feeder_visit.lua.
 
 local constants = require("scripts.constants")
+local belt_ops = require("scripts.squirrels.belt")
+local excursion = require("scripts.squirrels.excursion")
+local feeder_visit = require("scripts.squirrels.feeder_visit")
+local field = require("tests.squirrels.field")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
+local target_ops = require("scripts.squirrels.target")
 local theft_scene = require("tests.squirrels.theft_scene")
+local variant_ops = require("scripts.squirrels.variant")
+
+local TICK = field.TICK
+local at = field.at
+local surface = field.surface
 
 local BELT_ORIGIN = scene.BELT_ORIGIN
 local CHEST_ORIGIN = scene.CHEST_ORIGIN
 local fell_trees = theft_scene.fell_trees
 local run_real_ticks = theft_scene.run_real_ticks
 local spawn_forest = scene.spawn_forest
-local surface = scene.surface
 local track_entity = scene.track_entity
 
 local function player()
   return game.players[1]
 end
+
+describe("squirrels.feeder_visit", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  local function place_feeder(nut_count)
+    return field.place_filled(constants.names.feeder, constants.names.nut, nut_count, at(4, 0))
+  end
+
+  -- The action is due, and the visit ends with the next tick.
+  local function spawn_visitor(feeder, nibbles)
+    local record = field.spawn_squirrel(at(2, 0), at(-6, 0))
+    record.mode = "blocking"
+    record.intent = "feed"
+    record.target = target_ops.serialize_target(feeder, "feeder", constants.names.nut, 1)
+    record.feeder_nibbles_remaining = nibbles
+    record.action_due_tick = TICK
+    record.blocking_until_tick = TICK + 1
+    return record
+  end
+
+  local function perform_step(record)
+    feeder_visit.perform_feeder_visit(record, record.entity, TICK)
+  end
+
+  local function assert_went_home(record)
+    assert.equal("roam", record.mode)
+    assert.is_nil(record.target)
+    assert.is_nil(record.feeder_nibbles_remaining)
+    assert.same(at(-6, 0), record.destination)
+  end
+
+  it("starts with the end of what the squirrel did before", function()
+    local feeder = place_feeder(10)
+    local belt = field.place("transport-belt", at(0, 0))
+    local record = field.spawn_squirrel(at(0, 0), at(-6, 0))
+    record.destination = at(1, 1)
+    record.arrival_distance = 0.1
+    excursion.set_excursion_focus(record, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "steal")
+    belt_ops.begin_belt_ride(record, record.entity, belt, TICK - 100)
+    variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt.direction)
+
+    feeder_visit.start_feeder_visit(record, record.entity, feeder, TICK)
+
+    assert.equal("blocking", record.mode)
+    assert.equal("feed", record.intent)
+    assert.equal("feeder", record.target.target_type)
+    assert.equal(feeder, record.target.entity)
+    assert.equal(TICK, record.action_due_tick)
+    assert.equal(TICK + constants.squirrel_feeder_visit_duration, record.blocking_until_tick)
+    assert.equal(TICK + constants.squirrel_decision_interval, record.next_decision_tick)
+    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(defines.command.stop, record.entity.commandable.command.type)
+    assert.is_nil(record.destination)
+    assert.is_nil(record.arrival_distance)
+    assert.is_nil(record.belt_ride)
+    assert.same({}, storage.squirrel_belt_block_counts)
+    assert.is_nil(record.excursion_target)
+    assert.is_nil(record.excursion_intent)
+  end)
+
+  it("lets the squirrel eat more nuts when the habitat pressure is high", function()
+    local feeder = place_feeder(10)
+
+    for pressure, nuts in pairs({[0] = 1, [34] = 1, [35] = 2, [70] = 3}) do
+      field.set_habitat_pressure(pressure)
+      local record = field.spawn_squirrel(at(2, 0), at(-6, 0))
+      feeder_visit.start_feeder_visit(record, record.entity, feeder, TICK)
+      assert.equal(nuts, record.feeder_nibbles_remaining)
+    end
+  end)
+
+  it("goes on until the squirrel has eaten its last nut", function()
+    field.set_habitat_pressure(0)
+    local feeder, inventory = place_feeder(10)
+    local record = spawn_visitor(feeder, 2)
+
+    perform_step(record)
+
+    assert.equal(9, inventory.get_item_count(constants.names.nut))
+    assert.equal("blocking", record.mode)
+    assert.equal("feed", record.intent)
+    assert.equal(1, record.feeder_nibbles_remaining)
+    assert.equal(TICK + constants.squirrel_feeder_nibble_interval, record.action_due_tick)
+    assert.equal(defines.command.stop, record.entity.commandable.command.type)
+    -- The region counts the nuts in its feeders again.
+    assert.is_true(select(2, next(storage.regions[surface().index])).dirty)
+
+    perform_step(record)
+
+    assert.equal(8, inventory.get_item_count(constants.names.nut))
+    assert_went_home(record)
+  end)
+
+  it("ends without eating when the time is over", function()
+    local feeder, inventory = place_feeder(10)
+    local record = spawn_visitor(feeder, 2)
+    record.blocking_until_tick = TICK
+
+    perform_step(record)
+
+    assert.equal(10, inventory.get_item_count(constants.names.nut))
+    assert_went_home(record)
+  end)
+
+  it("ends without eating when the squirrel has no nut left to eat", function()
+    local feeder, inventory = place_feeder(10)
+    local record = spawn_visitor(feeder, 0)
+
+    perform_step(record)
+
+    assert.equal(10, inventory.get_item_count(constants.names.nut))
+    assert_went_home(record)
+  end)
+
+  it("ends when the feeder is empty", function()
+    local feeder, inventory = place_feeder(10)
+    local record = spawn_visitor(feeder, 2)
+    inventory.clear()
+
+    perform_step(record)
+
+    assert_went_home(record)
+  end)
+
+  it("ends when the feeder is gone", function()
+    local feeder = place_feeder(10)
+    local record = spawn_visitor(feeder, 2)
+    feeder.destroy()
+
+    perform_step(record)
+
+    assert_went_home(record)
+  end)
+end)
 
 describe("squirrels.feeder_visit in the game loop", function()
   before_each(theft_scene.set_up)

@@ -1,9 +1,12 @@
 -- Behavioral tests for scripts/squirrels/chest_theft.lua.
 
 local constants = require("scripts.constants")
+local chest_theft = require("scripts.squirrels.chest_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
+local field = require("tests.squirrels.field")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
+local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local theft_scene = require("tests.squirrels.theft_scene")
 
@@ -23,6 +26,68 @@ local track_entity = scene.track_entity
 local function player()
   return game.players[1]
 end
+
+describe("squirrels.chest_theft", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  local function spawn_thief(chest, count)
+    local record = field.spawn_squirrel(field.at(2, 0), field.at(-6, 0))
+    record.target = target_ops.serialize_target(chest, "chest", "iron-plate", count)
+    return record
+  end
+
+  local function steal(record)
+    chest_theft.perform_chest_theft(record, record.entity, field.TICK)
+  end
+
+  local function assert_went_home(record)
+    assert.equal("roam", record.mode)
+    assert.is_nil(record.carrying)
+    assert.same(field.at(-6, 0), record.destination)
+  end
+
+  it("takes nothing when another squirrel of the region stole first", function()
+    local chest, inventory = field.place_filled("wooden-chest", "iron-plate", 5)
+    local record = spawn_thief(chest, 5)
+    state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y).last_theft_tick = field.TICK - 1
+
+    steal(record)
+
+    assert_went_home(record)
+    assert.equal(5, inventory.get_item_count("iron-plate"))
+    assert.is_falsy(cooldowns.target_is_on_cooldown(chest, field.TICK))
+  end)
+
+  it("ends when the chest is gone", function()
+    local chest = field.place_filled("wooden-chest", "iron-plate", 5)
+    local record = spawn_thief(chest, 5)
+    chest.destroy()
+
+    steal(record)
+
+    assert_went_home(record)
+  end)
+
+  it("takes items of only one quality", function()
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    local before = {normal = 5, ["quality-unknown"] = 5}
+    local chest = field.place("wooden-chest")
+    local inventory = chest.get_inventory(defines.inventory.chest)
+    for quality, count in pairs(before) do
+      assert.equal(count, inventory.insert({name = "iron-plate", count = count, quality = quality}))
+    end
+    local record = spawn_thief(chest, 8)
+
+    steal(record)
+
+    assert.equal(5, record.carrying.count)
+    before[record.carrying.quality] = 0
+    for quality, count in pairs(before) do
+      assert.equal(count, inventory.get_item_count({name = "iron-plate", quality = quality}))
+    end
+  end)
+end)
 
 describe("squirrels.chest_theft of one squirrel at a chest", function()
   local record
@@ -79,7 +144,7 @@ describe("squirrels.chest_theft in the game loop", function()
     theft_scene.expect_rate_limited_thefts()
   end)
 
-  local function start_chest_scenario(trees_to_fell, on_finished, quality)
+  local function start_chest_scenario(trees_to_fell, on_finished, quality, each_tick)
     local trees = spawn_forest(18, CHEST_ORIGIN)
     remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
     player().teleport({x = CHEST_ORIGIN.x - 12, y = CHEST_ORIGIN.y}, surface())
@@ -94,7 +159,7 @@ describe("squirrels.chest_theft in the game loop", function()
 
     run_real_ticks(function()
       on_finished(inventory.get_item_count("iron-gear-wheel"))
-    end)
+    end, each_tick)
   end
 
   it("leaves chests alone while the habitat pressure is low", function()
@@ -112,12 +177,16 @@ describe("squirrels.chest_theft in the game loop", function()
 
   it("keeps the quality of loot from a chest until it is in the stash", function()
     local quality = "quality-unknown"
+    local most_stashed = 0
     start_chest_scenario(8, function()
+      assert.equal(80, most_stashed)
+    end, quality, function()
+      -- A squirrel can take the loot out of the stash again, so the last tick is not enough.
       local stashed = 0
       for _, stash in ipairs(surface().find_entities_filtered({area = square_area(CHEST_ORIGIN, 64), name = constants.names.stash})) do
         stashed = stashed + stash.get_inventory(defines.inventory.chest).get_item_count({name = "iron-gear-wheel", quality = quality})
       end
-      assert.equal(80, stashed)
-    end, quality)
+      most_stashed = math.max(most_stashed, stashed)
+    end)
   end)
 end)

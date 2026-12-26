@@ -1,6 +1,8 @@
 -- A small field with grass and nothing else, where the squirrel tests put belts, chests, and feeders
 -- around one center. No forest and no player are near, so nothing happens there on its own.
 
+local constants = require("scripts.constants")
+local record_ops = require("scripts.squirrels.record")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local storage_ops = require("scripts.squirrels.storage")
@@ -61,6 +63,14 @@ function M.place_filled(name, item_name, count, position)
   local inventory = container.get_inventory(defines.inventory.chest)
   assert.equal(count, inventory.insert({name = item_name, count = count}))
   return container, inventory
+end
+
+-- Only for calls inside a test: a squirrel from before_each could walk before the test starts.
+function M.spawn_squirrel(position, home_position)
+  local coord = regions.position_to_region_coord(M.CENTER)
+  local squirrel = surface().create_entity({name = constants.names.squirrel, position = position, force = "neutral"})
+  assert.is_not_nil(squirrel)
+  return record_ops.create_record(squirrel, home_position, coord.x, coord.y, M.TICK - 1000)
 end
 
 M.surface = surface
