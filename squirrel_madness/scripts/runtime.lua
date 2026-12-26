@@ -75,6 +75,7 @@ local function on_periodic_refresh()
   habitat.mature_ready_saplings(game.tick)
   squirrels.forget_expired_targets(game.tick)
   incidents.forget_expired_rough_handling(game.tick)
+  incidents.forget_expired_incidents(game.tick)
   regions.refresh_active_regions(true)
 end
 

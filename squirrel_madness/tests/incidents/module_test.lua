@@ -237,6 +237,21 @@ describe("incidents", function()
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
   end)
 
+  it("forgets a kill after the retaliation window and leaves the retaliation as it is", function()
+    local _, squirrel_entity = spawn_squirrel()
+    assert.is_true(squirrel_entity.die(player().force, player().character))
+    local tick = recorded_incidents()[1].tick
+
+    incidents.forget_expired_incidents(tick + constants.retaliation_window)
+    assert.equal(1, #recorded_incidents())
+
+    incidents.forget_expired_incidents(tick + constants.retaliation_window + 1)
+    assert.equal(0, #recorded_incidents())
+    local state = remote.call(constants.mod_name, "debug_get_retaliation_state", surface().index, player().index)
+    assert.equal(1, #state.recent_incidents)
+    assert.equal(constants.retaliation_death_severity, state.total_severity)
+  end)
+
   it("returns the incident from the entry point and makes the hurt squirrel flee", function()
     local squirrel_id, squirrel_entity = spawn_squirrel()
 

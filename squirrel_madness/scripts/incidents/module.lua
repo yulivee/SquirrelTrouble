@@ -125,6 +125,17 @@ local function rough_handling_on_cooldown(entity, player_index, tick)
   return false
 end
 
+-- Only the debug commands read old incidents. The retaliation keeps its own list.
+---@param tick integer
+function module.forget_expired_incidents(tick)
+  local squirrel_incidents = get_squirrel_incidents()
+  for incident_id, incident in pairs(squirrel_incidents) do
+    if incident.tick < tick - constants.retaliation_window then
+      squirrel_incidents[incident_id] = nil
+    end
+  end
+end
+
 -- Removes the cooldown windows that are over.
 ---@param tick integer
 function module.forget_expired_rough_handling(tick)
