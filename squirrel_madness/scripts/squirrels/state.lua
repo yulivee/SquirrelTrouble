@@ -2,14 +2,11 @@ local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
 
-local region_key = storage_ops.region_key
-local get_surface_region_activity = storage_ops.get_surface_region_activity
-
 local M = {}
 
 function M.get_region_activity(surface_index, region_x, region_y)
-  local activities = get_surface_region_activity(surface_index)
-  local key = region_key(region_x, region_y)
+  local activities = storage_ops.get_surface_region_activity(surface_index)
+  local key = storage_ops.region_key(region_x, region_y)
   activities[key] = activities[key] or {
     last_theft_tick = 0,
     grief_until_tick = 0,

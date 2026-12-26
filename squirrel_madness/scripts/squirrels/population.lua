@@ -7,28 +7,11 @@ local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 
-local region_report = state_ops.region_report
-local resolve_entity_reference = target_ops.resolve_entity_reference
-local clone_position = position_ops.clone
-local position_respects_player_buffer = position_ops.position_respects_player_buffer
-local nearest_player_distance_squared = position_ops.nearest_player_distance_squared
-local get_region_squirrel_entry = storage_ops.get_region_squirrel_entry
-local get_squirrel_store = storage_ops.get_squirrel_store
-local parse_region_key = storage_ops.parse_region_key
-local active_region_key = storage_ops.active_region_key
-
 local M = {}
 
 function M.install(deps)
-  local create_record = deps.create_record
-  local process_idle_decision = deps.process_idle_decision
-  local ensure_squirrel_force = deps.ensure_squirrel_force
-  local chunk_area = deps.chunk_area
-  local remove_record = deps.remove_record
-  local deposit_or_spill = deps.deposit_or_spill
-
   local function can_spawn_at(surface, position, force, minimum_player_distance)
-    return position_respects_player_buffer(surface.index, position, minimum_player_distance)
+    return position_ops.position_respects_player_buffer(surface.index, position, minimum_player_distance)
       and surface.can_place_entity({
       name = constants.names.squirrel,
       position = position,
@@ -38,7 +21,7 @@ function M.install(deps)
 
   local function spawn_position_near_anchor(surface, anchor, radius, force, minimum_player_distance)
     if can_spawn_at(surface, anchor, force, minimum_player_distance) then
-      return clone_position(anchor)
+      return position_ops.clone(anchor)
     end
 
     local max_radius = radius or 8
@@ -60,7 +43,7 @@ function M.install(deps)
     end
 
     local fallback = surface.find_non_colliding_position(constants.names.squirrel, anchor, max_radius, 0.5, false)
-    if fallback and position_respects_player_buffer(surface.index, fallback, minimum_player_distance) then
+    if fallback and position_ops.position_respects_player_buffer(surface.index, fallback, minimum_player_distance) then
       return fallback
     end
 
@@ -134,7 +117,7 @@ function M.install(deps)
       if tree and tree.valid then
         local entry = {
           tree = tree,
-          distance = nearest_player_distance_squared(surface_index, tree.position) or math.huge
+          distance = position_ops.nearest_player_distance_squared(surface_index, tree.position) or math.huge
         }
         local inserted = false
 
@@ -194,8 +177,8 @@ function M.install(deps)
 
     local anchors = region_search_anchors(area)
     table.sort(anchors, function(left, right)
-      local left_distance = nearest_player_distance_squared(surface.index, left) or math.huge
-      local right_distance = nearest_player_distance_squared(surface.index, right) or math.huge
+      local left_distance = position_ops.nearest_player_distance_squared(surface.index, left) or math.huge
+      local right_distance = position_ops.nearest_player_distance_squared(surface.index, right) or math.huge
       return left_distance > right_distance
     end)
 
@@ -248,14 +231,14 @@ function M.install(deps)
   end
 
   local function count_region_squirrels(surface_index, region_x, region_y)
-    return get_region_squirrel_entry(surface_index, region_x, region_y).count
+    return storage_ops.get_region_squirrel_entry(surface_index, region_x, region_y).count
   end
 
   -- fill_now reads a fresh region report and spawns up to the full target at
   -- once instead of one batch.
   local function ensure_population_in_region(surface, region_x, region_y, tick, fill_now)
-    local squirrel_force = ensure_squirrel_force()
-    local report = region_report(surface.index, region_x, region_y, tick, fill_now)
+    local squirrel_force = deps.ensure_squirrel_force()
+    local report = state_ops.region_report(surface.index, region_x, region_y, tick, fill_now)
     local target = squirrel_population_target(report)
     local existing = count_region_squirrels(surface.index, region_x, region_y)
     local created = 0
@@ -290,9 +273,9 @@ function M.install(deps)
         break
       end
 
-      local record = create_record(entity, position, region_x, region_y, tick)
+      local record = deps.create_record(entity, position, region_x, region_y, tick)
       if record then
-        process_idle_decision(record, entity, tick)
+        deps.process_idle_decision(record, entity, tick)
       end
       created = created + 1
     end
@@ -305,7 +288,7 @@ function M.install(deps)
       return 0
     end
 
-    local target_area = area or chunk_area(chunk_position)
+    local target_area = area or deps.chunk_area(chunk_position)
     local tree_count = living_trees.count(surface, target_area)
 
     if tree_count < constants.squirrel_chunk_seed_min_tree_count then
@@ -322,7 +305,7 @@ function M.install(deps)
       return 0
     end
 
-    local squirrel_force = ensure_squirrel_force()
+    local squirrel_force = deps.ensure_squirrel_force()
     local position = eligible_spawn_position_in_area(surface, target_area, existing, squirrel_force)
     if not position then
       return 0
@@ -340,15 +323,15 @@ function M.install(deps)
       return 0
     end
 
-    local record = create_record(entity, position, coord.x, coord.y, tick or game.tick)
+    local record = deps.create_record(entity, position, coord.x, coord.y, tick or game.tick)
     return record and 1 or 0
   end
 
   local function remove_distant_squirrels(active_lookup)
     for surface_index, regions_with_squirrels in pairs(storage.squirrel_region_index or {}) do
       for current_region_key, region_entry in pairs(regions_with_squirrels) do
-        local region_x, region_y = parse_region_key(current_region_key)
-        if region_x and region_y and not active_lookup[active_region_key(surface_index, region_x, region_y)] then
+        local region_x, region_y = storage_ops.parse_region_key(current_region_key)
+        if region_x and region_y and not active_lookup[storage_ops.active_region_key(surface_index, region_x, region_y)] then
           local squirrel_ids = {}
 
           for squirrel_id in pairs(region_entry.ids or {}) do
@@ -356,14 +339,14 @@ function M.install(deps)
           end
 
           for _, squirrel_id in ipairs(squirrel_ids) do
-            local record = get_squirrel_store()[squirrel_id]
+            local record = storage_ops.get_squirrel_store()[squirrel_id]
             if record then
               -- A vanished squirrel keeps its record here: remove_vanished_squirrels drops its loot first.
-              local entity = resolve_entity_reference(record.entity)
+              local entity = target_ops.resolve_entity_reference(record.entity)
               if entity then
-                deposit_or_spill(record, entity)
+                deps.deposit_or_spill(record, entity)
                 entity.destroy()
-                remove_record(squirrel_id)
+                deps.remove_record(squirrel_id)
               end
             end
           end

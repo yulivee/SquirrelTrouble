@@ -1,12 +1,9 @@
 local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 
-local sync_render = render_ops.sync_render
-local ensure_stash = stash_ops.ensure_stash
-
 local function clear_carrying(record, entity)
   record.carrying = nil
-  sync_render(record, entity)
+  render_ops.sync_render(record, entity)
 end
 
 local function carrying_stack_size(item_name)
@@ -33,7 +30,7 @@ local function deposit(record, entity)
     return true
   end
 
-  local stash = ensure_stash(record, record.carrying, entity.position)
+  local stash = stash_ops.ensure_stash(record, record.carrying, entity.position)
   local surface = game.surfaces[record.surface_index]
   if not surface then
     return false
@@ -85,7 +82,7 @@ local function set_carrying(record, entity, item_name, count, quality)
 
   record.carrying = {name = item_name, count = total, quality = quality}
   record.last_loot_name = item_name
-  sync_render(record, entity)
+  render_ops.sync_render(record, entity)
 end
 
 return {

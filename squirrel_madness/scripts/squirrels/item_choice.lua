@@ -3,9 +3,6 @@
 local constants = require("scripts.constants")
 local target_ops = require("scripts.squirrels.target")
 
-local BELT_TYPES = target_ops.BELT_TYPES
-local serialize_target = target_ops.serialize_target
-
 local CHEST_TYPES = {
   container = true,
   ["logistic-container"] = true
@@ -71,7 +68,7 @@ local function item_score(item_name, preferred_item_name)
 end
 
 local function choose_belt_item(entity, preferred_item_name, allow_empty, quality)
-  if not BELT_TYPES[entity.type] then
+  if not target_ops.BELT_TYPES[entity.type] then
     return nil
   end
 
@@ -89,7 +86,7 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
           local score = item_score(item_name, preferred_item_name)
 
           if not best or score > best_score then
-            best = serialize_target(entity, "belt", item_name, 1)
+            best = target_ops.serialize_target(entity, "belt", item_name, 1)
             best.line_index = line_index
             best_score = score
           end
@@ -99,7 +96,7 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
   end
 
   if not best and allow_empty then
-    best = serialize_target(entity, "belt", nil, 1)
+    best = target_ops.serialize_target(entity, "belt", nil, 1)
     best.line_index = 1
   end
 
@@ -132,7 +129,7 @@ local function choose_chest_item(entity, preferred_item_name)
     if not best or score > best_score then
       local prototype = prototypes.item[item.name]
       local stack_size = (prototype and prototype.stack_size) or 1
-      best = serialize_target(entity, "chest", item.name, math.min(item.count or 1, stack_size))
+      best = target_ops.serialize_target(entity, "chest", item.name, math.min(item.count or 1, stack_size))
       best_score = score
     end
   end
@@ -151,7 +148,7 @@ local function choose_feeder_item(entity)
     return nil
   end
 
-  return serialize_target(entity, "feeder", constants.names.nut, 1)
+  return target_ops.serialize_target(entity, "feeder", constants.names.nut, 1)
 end
 
 -- The most desirable item that the squirrel can take from the entity, as a target, or nil.

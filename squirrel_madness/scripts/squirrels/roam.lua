@@ -2,8 +2,6 @@ local constants = require("scripts.constants")
 local math2d = require("math2d")
 local position_ops = require("scripts.squirrels.position")
 
-local position_with_offset = position_ops.with_offset
-
 local M = {}
 
 function M.roam_step_distance(record)
@@ -50,7 +48,7 @@ function M.bounded_roam_destination(record, entity, max_home_distance, preferred
     step_distance = M.excursion_step_distance(record, state)
   end
 
-  local candidate = position_with_offset(origin, angle, step_distance)
+  local candidate = position_ops.with_offset(origin, angle, step_distance)
   local allowed_distance = max_home_distance or constants.squirrel_home_wander_distance
   local home_distance = math2d.position.distance(candidate, record.home_position)
 
@@ -59,7 +57,7 @@ function M.bounded_roam_destination(record, entity, max_home_distance, preferred
       candidate.y - record.home_position.y,
       candidate.x - record.home_position.x
     )
-    candidate = position_with_offset(
+    candidate = position_ops.with_offset(
       record.home_position,
       clamp_angle,
       math.max(constants.squirrel_home_wander_min_distance, allowed_distance)

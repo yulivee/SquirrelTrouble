@@ -1,8 +1,5 @@
 local position_ops = require("scripts.squirrels.position")
 
-local clone_position = position_ops.clone
-local round_position_key = position_ops.round_key
-
 local M = {}
 
 M.BELT_TYPES = {
@@ -17,7 +14,7 @@ function M.target_key(entity)
     return tostring(entity.unit_number)
   end
 
-  return entity.surface.index .. ":" .. entity.name .. ":" .. round_position_key(entity.position)
+  return entity.surface.index .. ":" .. entity.name .. ":" .. position_ops.round_key(entity.position)
 end
 
 function M.resolve_entity_reference(entity)
@@ -57,7 +54,7 @@ function M.serialize_target(entity, target_type, item_name, count)
     entity = entity,
     unit_number = entity.unit_number,
     name = entity.name,
-    position = clone_position(entity.position),
+    position = position_ops.clone(entity.position),
     item_name = item_name,
     count = count or 1
   }

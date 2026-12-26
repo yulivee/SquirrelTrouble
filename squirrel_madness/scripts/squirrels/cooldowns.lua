@@ -5,21 +5,17 @@ local state_ops = require("scripts.squirrels.state")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
-local get_region_activity = state_ops.get_region_activity
-local get_target_cooldowns = storage_ops.get_target_cooldowns
-local target_key = target_ops.target_key
-
 local function target_is_on_cooldown(entity, tick)
-  local until_tick = get_target_cooldowns()[target_key(entity)]
+  local until_tick = storage_ops.get_target_cooldowns()[target_ops.target_key(entity)]
   return until_tick and until_tick > tick
 end
 
 local function note_target_cooldown(entity, tick)
-  get_target_cooldowns()[target_key(entity)] = tick + constants.squirrel_target_cooldown
+  storage_ops.get_target_cooldowns()[target_ops.target_key(entity)] = tick + constants.squirrel_target_cooldown
 end
 
 local function region_from_record(record)
-  return get_region_activity(record.surface_index, record.region_x, record.region_y)
+  return state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y)
 end
 
 local function theft_is_available(record, tick)

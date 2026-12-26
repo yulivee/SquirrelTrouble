@@ -3,21 +3,12 @@ local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
-local resolve_entity_reference = target_ops.resolve_entity_reference
-local clone_position = position_ops.clone
-local region_key = storage_ops.region_key
-local get_stash_target_counts = storage_ops.get_stash_target_counts
-local get_region_stash_entry = storage_ops.get_region_stash_entry
-local get_surface_stashes = storage_ops.get_surface_stashes
-local next_stash_id = storage_ops.next_stash_id
-local get_surface_stashes_by_region = storage_ops.get_surface_stashes_by_region
-
 local function set_record_stash(record, stash_id)
   if not record or record.stash_id == stash_id then
     return
   end
 
-  local target_counts = get_stash_target_counts()
+  local target_counts = storage_ops.get_stash_target_counts()
   if record.stash_id then
     local remaining = (target_counts[record.stash_id] or 0) - 1
     if remaining > 0 then
@@ -37,21 +28,21 @@ end
 local function available_region_stashes(surface_index, region_x, region_y)
   local matches = {}
 
-  for stash_id in pairs(get_region_stash_entry(surface_index, region_x, region_y).ids) do
-    local stash = get_surface_stashes(surface_index)[stash_id]
+  for stash_id in pairs(storage_ops.get_region_stash_entry(surface_index, region_x, region_y).ids) do
+    local stash = storage_ops.get_surface_stashes(surface_index)[stash_id]
     if stash then
-      local entity = resolve_entity_reference(stash.entity)
+      local entity = target_ops.resolve_entity_reference(stash.entity)
       if entity and entity.valid then
         matches[#matches + 1] = {
           stash_id = stash_id,
           entity = entity,
           region_x = stash.region_x,
           region_y = stash.region_y,
-          position = clone_position(entity.position)
+          position = position_ops.clone(entity.position)
         }
       else
-        get_surface_stashes(surface_index)[stash_id] = nil
-        get_region_stash_entry(surface_index, region_x, region_y).ids[stash_id] = nil
+        storage_ops.get_surface_stashes(surface_index)[stash_id] = nil
+        storage_ops.get_region_stash_entry(surface_index, region_x, region_y).ids[stash_id] = nil
       end
     end
   end
@@ -68,32 +59,32 @@ local function register_stash(entity, region_x, region_y)
     return nil
   end
 
-  local stash_id = next_stash_id()
-  get_surface_stashes(entity.surface.index)[stash_id] = {
+  local stash_id = storage_ops.next_stash_id()
+  storage_ops.get_surface_stashes(entity.surface.index)[stash_id] = {
     stash_id = stash_id,
     entity = entity,
     surface_index = entity.surface.index,
     region_x = region_x,
     region_y = region_y,
-    position = clone_position(entity.position)
+    position = position_ops.clone(entity.position)
   }
-  get_region_stash_entry(entity.surface.index, region_x, region_y).ids[stash_id] = true
+  storage_ops.get_region_stash_entry(entity.surface.index, region_x, region_y).ids[stash_id] = true
   return stash_id
 end
 
 local function unregister_stash(surface_index, stash_id)
-  local stash = get_surface_stashes(surface_index)[stash_id]
+  local stash = storage_ops.get_surface_stashes(surface_index)[stash_id]
   if not stash then
     return
   end
 
-  get_surface_stashes(surface_index)[stash_id] = nil
-  get_stash_target_counts()[stash_id] = nil
+  storage_ops.get_surface_stashes(surface_index)[stash_id] = nil
+  storage_ops.get_stash_target_counts()[stash_id] = nil
 
-  local region_entry = get_region_stash_entry(surface_index, stash.region_x, stash.region_y)
+  local region_entry = storage_ops.get_region_stash_entry(surface_index, stash.region_x, stash.region_y)
   region_entry.ids[stash_id] = nil
   if not next(region_entry.ids) then
-    get_surface_stashes_by_region(surface_index)[region_key(stash.region_x, stash.region_y)] = nil
+    storage_ops.get_surface_stashes_by_region(surface_index)[storage_ops.region_key(stash.region_x, stash.region_y)] = nil
   end
 end
 
@@ -160,7 +151,7 @@ local function find_stash_position(surface, origin)
     return nil
   end
 
-  local visible_origin = consider(clone_position(origin))
+  local visible_origin = consider(position_ops.clone(origin))
   if visible_origin then
     return visible_origin
   end
@@ -198,8 +189,8 @@ local function ensure_stash(record, item_stack, origin_position)
     return nil
   end
 
-  local preferred = record.stash_id and get_surface_stashes(record.surface_index)[record.stash_id] or nil
-  local preferred_entity = preferred and resolve_entity_reference(preferred.entity) or nil
+  local preferred = record.stash_id and storage_ops.get_surface_stashes(record.surface_index)[record.stash_id] or nil
+  local preferred_entity = preferred and target_ops.resolve_entity_reference(preferred.entity) or nil
   if preferred_entity and stash_can_accept(preferred_entity, item_stack) then
     return preferred_entity
   end
@@ -248,13 +239,13 @@ local function cleanup_empty_stashes(surface_index)
   for current_surface_index, stashes in pairs(storage.squirrel_stashes or {}) do
     if not surface_index or current_surface_index == surface_index then
       for stash_id, stash in pairs(stashes) do
-        local entity = resolve_entity_reference(stash.entity)
+        local entity = target_ops.resolve_entity_reference(stash.entity)
         if not (entity and entity.valid) then
           unregister_stash(current_surface_index, stash_id)
         else
           local inventory = entity.get_inventory(defines.inventory.chest)
           if inventory and inventory.valid and inventory.is_empty() then
-            if not get_stash_target_counts()[stash_id] then
+            if not storage_ops.get_stash_target_counts()[stash_id] then
               entity.destroy()
               unregister_stash(current_surface_index, stash_id)
               destroyed = destroyed + 1

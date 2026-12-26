@@ -9,16 +9,6 @@ local position_ops = require("scripts.squirrels.position")
 local render_ops = require("scripts.squirrels.render")
 local variant_ops = require("scripts.squirrels.variant")
 
-local clear_belt_ride = belt_ops.clear_belt_ride
-local set_excursion_focus = excursion.set_excursion_focus
-local move_entity = movement_ops.move_entity
-local stop_entity = movement_ops.stop_entity
-local clone_position = position_ops.clone
-local player_position_for_index = position_ops.player_position_for_index
-local position_with_offset = position_ops.with_offset
-local sync_render = render_ops.sync_render
-local ensure_entity_variant = variant_ops.ensure_entity_variant
-
 local function squirrel_fear_is_active(record, tick)
   return record and record.fear_until_tick and tick < record.fear_until_tick
 end
@@ -40,12 +30,12 @@ local function current_fear_position(record, tick)
     return nil
   end
 
-  local player_position = player_position_for_index(record.surface_index, record.feared_player_index)
+  local player_position = position_ops.player_position_for_index(record.surface_index, record.feared_player_index)
   if player_position then
-    record.fear_position = clone_position(player_position)
+    record.fear_position = position_ops.clone(player_position)
   end
 
-  return record.fear_position and clone_position(record.fear_position) or nil
+  return record.fear_position and position_ops.clone(record.fear_position) or nil
 end
 
 local function set_squirrel_fear(record, player, tick)
@@ -55,7 +45,7 @@ local function set_squirrel_fear(record, player, tick)
 
   record.feared_player_index = player.index
   record.fear_until_tick = tick + constants.squirrel_fear_duration
-  record.fear_position = clone_position(player.physical_position)
+  record.fear_position = position_ops.clone(player.physical_position)
   return record.fear_until_tick
 end
 
@@ -65,7 +55,7 @@ local function reset_flee_progress(record, entity, tick)
   end
 
   record.flee_last_progress_tick = tick
-  record.flee_last_progress_position = entity and entity.valid and clone_position(entity.position) or nil
+  record.flee_last_progress_position = entity and entity.valid and position_ops.clone(entity.position) or nil
 end
 
 local function normalized_direction(from_position, to_position)
@@ -117,14 +107,14 @@ local function flee_goal_position(record, entity, avoid_position)
   local current_goal = record.flee_goal_position
   if current_goal and avoid_position then
     if math2d.position.distance_squared(current_goal, avoid_position) >= (constants.squirrel_flee_min_distance_from_player ^ 2) then
-      return clone_position(current_goal)
+      return position_ops.clone(current_goal)
     end
   elseif current_goal then
-    return clone_position(current_goal)
+    return position_ops.clone(current_goal)
   end
 
   local computed_goal = compute_flee_goal_position(record, entity, avoid_position)
-  record.flee_goal_position = computed_goal and clone_position(computed_goal) or nil
+  record.flee_goal_position = computed_goal and position_ops.clone(computed_goal) or nil
   return computed_goal
 end
 
@@ -143,7 +133,7 @@ local function next_flee_step(record, origin, goal, avoid_position)
 
   for _, angle_offset in ipairs(candidate_offsets) do
     local angle = base_angle + angle_offset
-    local candidate = position_with_offset(origin, angle, constants.squirrel_flee_step_distance)
+    local candidate = position_ops.with_offset(origin, angle, constants.squirrel_flee_step_distance)
 
     if surface then
       local resolved = surface.find_non_colliding_position(constants.names.squirrel, candidate, 1.5, 0.25, true)
@@ -201,13 +191,13 @@ local function flee_is_stuck(record, entity, tick)
 end
 
 local function start_flee(record, entity, tick, avoid_position)
-  entity = ensure_entity_variant(record, constants.names.squirrel) or entity
-  clear_belt_ride(record)
+  entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
+  belt_ops.clear_belt_ride(record)
   record.roam_step = (record.roam_step or 0) + 1
   record.mode = "flee"
   record.intent = nil
   record.target = nil
-  set_excursion_focus(record, nil, nil)
+  excursion.set_excursion_focus(record, nil, nil)
   record.feeder_nibbles_remaining = nil
   record.destination = flee_destination(record, entity, avoid_position)
   record.arrival_distance = 0.6
@@ -219,13 +209,13 @@ local function start_flee(record, entity, tick, avoid_position)
   record.next_decision_tick = record.action_due_tick
   reset_flee_progress(record, entity, tick)
   if not record.destination then
-    stop_entity(entity)
-    sync_render(record, entity)
+    movement_ops.stop_entity(entity)
+    render_ops.sync_render(record, entity)
     return
   end
 
-  move_entity(entity, record.destination)
-  sync_render(record, entity)
+  movement_ops.move_entity(entity, record.destination)
+  render_ops.sync_render(record, entity)
 end
 
 return {

@@ -3,16 +3,6 @@ local render_ops = require("scripts.squirrels.render")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
-local BELT_TYPES = target_ops.BELT_TYPES
-local direction_to_orientation = render_ops.direction_to_orientation
-local target_key = target_ops.target_key
-local serialize_target = target_ops.serialize_target
-local resolve_target_reference = target_ops.resolve_target_reference
-local resolve_entity_reference = target_ops.resolve_entity_reference
-local get_active_belt_riders = storage_ops.get_active_belt_riders
-local get_belt_block_counts = storage_ops.get_belt_block_counts
-local get_squirrel_store = storage_ops.get_squirrel_store
-
 local function belt_direction_vector(direction)
   if direction == defines.direction.north then
     return {x = 0, y = -1}
@@ -95,7 +85,7 @@ local function set_record_belt_rider(record, active)
     return
   end
 
-  local riders = get_active_belt_riders()
+  local riders = storage_ops.get_active_belt_riders()
   if active then
     riders[record.squirrel_id] = true
   else
@@ -104,12 +94,12 @@ local function set_record_belt_rider(record, active)
 end
 
 local function set_belt_block_state(belt_entity, blocked)
-  if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
+  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
     return
   end
 
-  local counts = get_belt_block_counts()
-  local key = target_key(belt_entity)
+  local counts = storage_ops.get_belt_block_counts()
+  local key = target_ops.target_key(belt_entity)
   local current = counts[key] or 0
 
   if blocked then
@@ -130,7 +120,7 @@ local function set_belt_block_state(belt_entity, blocked)
 end
 
 local function belt_output_entity(belt_entity)
-  if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
+  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
     return nil
   end
 
@@ -152,7 +142,7 @@ local function clear_belt_ride(record)
     return
   end
 
-  local belt_entity = resolve_target_reference(record.surface_index, record.belt_ride.belt)
+  local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.belt_ride.belt)
   if belt_entity then
     set_belt_block_state(belt_entity, false)
   end
@@ -167,7 +157,7 @@ local function refresh_belt_target_from_ride(record, belt_entity)
   end
 
   local current_target = record.target or {}
-  record.target = serialize_target(
+  record.target = target_ops.serialize_target(
     belt_entity,
     "belt",
     current_target.item_name,
@@ -192,7 +182,7 @@ local function begin_belt_ride(record, entity, belt_entity, tick)
 
   local line_index = record.target and record.target.line_index or 1
   record.belt_ride = {
-    belt = serialize_target(belt_entity, "belt", nil, 1),
+    belt = target_ops.serialize_target(belt_entity, "belt", nil, 1),
     line_index = line_index,
     half_offset = splitter_half_offset(belt_entity, line_index),
     progress = constants.squirrel_belt_ride_start_progress,
@@ -216,8 +206,8 @@ local function advance_belt_ride(record, entity, tick)
   end
 
   local ride = record.belt_ride ---@type BeltRide
-  local belt_entity = resolve_target_reference(record.surface_index, ride.belt)
-  if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
+  local belt_entity = target_ops.resolve_target_reference(record.surface_index, ride.belt)
+  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
     clear_belt_ride(record)
     return false
   end
@@ -230,7 +220,7 @@ local function advance_belt_ride(record, entity, tick)
   while progress > constants.squirrel_belt_ride_end_progress do
     local overflow = progress - constants.squirrel_belt_ride_end_progress
     local next_belt = belt_output_entity(belt_entity)
-    if not (next_belt and next_belt.valid and BELT_TYPES[next_belt.type]) then
+    if not (next_belt and next_belt.valid and target_ops.BELT_TYPES[next_belt.type]) then
       progress = constants.squirrel_belt_ride_end_progress
       break
     end
@@ -240,7 +230,7 @@ local function advance_belt_ride(record, entity, tick)
     ride.half_offset = continued_half_offset(next_belt, belt_entity, ride.half_offset)
     belt_entity = next_belt
     set_belt_block_state(belt_entity, true)
-    ride.belt = serialize_target(belt_entity, "belt", nil, 1)
+    ride.belt = target_ops.serialize_target(belt_entity, "belt", nil, 1)
     progress = constants.squirrel_belt_ride_start_progress + overflow
     refresh_belt_target_from_ride(record, belt_entity)
   end
@@ -248,7 +238,7 @@ local function advance_belt_ride(record, entity, tick)
   ride.progress = progress
   ride.last_tick = tick
   entity.direction = belt_entity.direction
-  entity.orientation = direction_to_orientation(belt_entity.direction)
+  entity.orientation = render_ops.direction_to_orientation(belt_entity.direction)
   entity.teleport(belt_world_position(
     belt_entity,
     progress,
@@ -280,9 +270,9 @@ local function remove_belt_item(belt_entity, item_name, count, quality)
 end
 
 local function advance_active_belt_riders(tick)
-  for squirrel_id in pairs(get_active_belt_riders()) do
-    local record = get_squirrel_store()[squirrel_id]
-    local entity = record and resolve_entity_reference(record.entity) or nil
+  for squirrel_id in pairs(storage_ops.get_active_belt_riders()) do
+    local record = storage_ops.get_squirrel_store()[squirrel_id]
+    local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
 
     if
       record
@@ -297,7 +287,7 @@ local function advance_active_belt_riders(tick)
     elseif record then
       clear_belt_ride(record)
     else
-      get_active_belt_riders()[squirrel_id] = nil
+      storage_ops.get_active_belt_riders()[squirrel_id] = nil
     end
   end
 end
