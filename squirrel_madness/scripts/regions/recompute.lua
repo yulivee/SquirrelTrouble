@@ -5,14 +5,6 @@ local factors = require("scripts.regions.factors")
 local store = require("scripts.regions.store")
 local feeder_coverage = require("scripts.feeders.coverage")
 
-local clamp = math_ops.clamp
-local round = math_ops.round
-local round_tenths = math_ops.round_tenths
-local average = math_ops.average
-
-local get_or_create = store.get_or_create
-local region_area = store.region_area
-
 local M = {}
 
 local function sample_region_pollution(surface, area)
@@ -38,7 +30,7 @@ end
 -- covers a fixed time.
 local function note_pollution(region, pollution, tick)
   local samples = region.pollution_samples
-  region.instant_pollution = round_tenths(pollution)
+  region.instant_pollution = math_ops.round_tenths(pollution)
 
   if region.last_pollution_sample_tick
     and tick - region.last_pollution_sample_tick < constants.region_update_interval
@@ -52,7 +44,7 @@ local function note_pollution(region, pollution, tick)
     table.remove(samples, 1)
   end
 
-  region.pollution = round_tenths(average(samples))
+  region.pollution = math_ops.round_tenths(math_ops.average(samples))
   return region.pollution
 end
 
@@ -74,12 +66,12 @@ local function prune_recent_events(events, tick, window)
     events[index] = nil
   end
 
-  return round_tenths(total)
+  return math_ops.round_tenths(total)
 end
 
 function M.recompute_region(surface, region_x, region_y, tick)
-  local region = get_or_create(surface.index, region_x, region_y)
-  local area = region_area(region_x, region_y)
+  local region = store.get_or_create(surface.index, region_x, region_y)
+  local area = store.region_area(region_x, region_y)
   local current_tick = tick or game.tick
 
   -- Living trees only: if dead trunks counted as canopy, clearing dead wood would lower the measured
@@ -128,48 +120,48 @@ function M.recompute_region(surface, region_x, region_y, tick)
     constants.squirrel_conflict_window
   )
   local recent_relocations = prune_recent_events(region.relocation_events, current_tick, constants.squirrel_conflict_window)
-  local canopy_score = clamp((tree_count / constants.full_canopy_tree_count) * 100, 0, 100)
-  local nut_tree_bonus = clamp(
+  local canopy_score = math_ops.clamp((tree_count / constants.full_canopy_tree_count) * 100, 0, 100)
+  local nut_tree_bonus = math_ops.clamp(
     (nut_tree_count + harvested_nut_tree_count) * constants.nut_tree_bonus_per_tree,
     0,
     constants.max_nut_tree_bonus
   )
-  local stocked_feeder_bonus = clamp(
+  local stocked_feeder_bonus = math_ops.clamp(
     stocked_feeder_credit,
     0,
     constants.max_stocked_feeder_bonus
   )
-  local reforestation_bonus = clamp(
+  local reforestation_bonus = math_ops.clamp(
     sapling_count * constants.reforestation_bonus_per_sapling,
     0,
     constants.max_reforestation_bonus
   )
-  local empty_feeder_penalty = clamp(
+  local empty_feeder_penalty = math_ops.clamp(
     empty_feeders * constants.empty_feeder_penalty_per_feeder,
     0,
     constants.max_empty_feeder_penalty
   )
-  local rolling_pollution_penalty = clamp(
+  local rolling_pollution_penalty = math_ops.clamp(
     rolling_pollution * constants.pollution_penalty_multiplier,
     0,
     constants.max_pollution_penalty
   )
-  local recent_tree_loss_penalty = clamp(
+  local recent_tree_loss_penalty = math_ops.clamp(
     recent_tree_loss * constants.tree_loss_penalty_per_tree,
     0,
     constants.max_tree_loss_penalty
   )
-  local squirrel_death_penalty = clamp(
+  local squirrel_death_penalty = math_ops.clamp(
     recent_squirrel_deaths * constants.squirrel_death_penalty_per_event,
     0,
     constants.max_squirrel_death_penalty
   )
-  local rough_handling_penalty = clamp(
+  local rough_handling_penalty = math_ops.clamp(
     recent_rough_handling * constants.squirrel_rough_handling_penalty_per_event,
     0,
     constants.max_squirrel_rough_handling_penalty
   )
-  local relocation_bonus = clamp(
+  local relocation_bonus = math_ops.clamp(
     recent_relocations * constants.relocation_bonus_per_event,
     0,
     constants.max_relocation_bonus
@@ -186,25 +178,25 @@ function M.recompute_region(surface, region_x, region_y, tick)
   region.recent_squirrel_deaths = recent_squirrel_deaths
   region.recent_rough_handling = recent_rough_handling
   region.recent_relocations = recent_relocations
-  region.canopy_score = round(canopy_score)
-  region.nut_tree_bonus = round(nut_tree_bonus)
-  region.stocked_feeder_bonus = round(stocked_feeder_bonus)
-  region.reforestation_bonus = round(reforestation_bonus)
-  region.relocation_bonus = round(relocation_bonus)
-  region.empty_feeder_penalty = round(empty_feeder_penalty)
-  region.recent_tree_loss_penalty = round(recent_tree_loss_penalty)
-  region.squirrel_death_penalty = round(squirrel_death_penalty)
-  region.rough_handling_penalty = round(rough_handling_penalty)
-  region.rolling_pollution_penalty = round(rolling_pollution_penalty)
+  region.canopy_score = math_ops.round(canopy_score)
+  region.nut_tree_bonus = math_ops.round(nut_tree_bonus)
+  region.stocked_feeder_bonus = math_ops.round(stocked_feeder_bonus)
+  region.reforestation_bonus = math_ops.round(reforestation_bonus)
+  region.relocation_bonus = math_ops.round(relocation_bonus)
+  region.empty_feeder_penalty = math_ops.round(empty_feeder_penalty)
+  region.recent_tree_loss_penalty = math_ops.round(recent_tree_loss_penalty)
+  region.squirrel_death_penalty = math_ops.round(squirrel_death_penalty)
+  region.rough_handling_penalty = math_ops.round(rough_handling_penalty)
+  region.rolling_pollution_penalty = math_ops.round(rolling_pollution_penalty)
   -- Feeders are deliberately absent here. A placed feeder is a diversion tool and says nothing about
   -- the health of a forest; only canopy, nut trees, and saplings raise it. Feeders still act on
   -- squirrel unrest, trust, and habitat pressure below.
-  region.forest_health = round(clamp(
+  region.forest_health = math_ops.round(math_ops.clamp(
     canopy_score + nut_tree_bonus + reforestation_bonus - rolling_pollution_penalty - recent_tree_loss_penalty,
     0,
     100
   ))
-  region.squirrel_unrest = round(clamp(
+  region.squirrel_unrest = math_ops.round(math_ops.clamp(
     10
       + recent_tree_loss_penalty
       + squirrel_death_penalty
@@ -223,7 +215,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
   -- No tree, no home for the squirrel, so trust in a bare region settles low and only climbs as real
   -- canopy returns. The tree-loss weight is reduced accordingly, since felling now also shows up here
   -- as lost canopy rather than only as a decaying event.
-  region.squirrel_trust = round(clamp(
+  region.squirrel_trust = math_ops.round(math_ops.clamp(
     45
       + (canopy_score * 0.2)
       + stocked_feeder_bonus
@@ -238,7 +230,7 @@ function M.recompute_region(surface, region_x, region_y, tick)
     0,
     100
   ))
-  region.habitat_pressure = round(clamp(
+  region.habitat_pressure = math_ops.round(math_ops.clamp(
     ((100 - region.forest_health) * 0.55)
       + (region.squirrel_unrest * 0.65)
       + empty_feeder_penalty
@@ -273,7 +265,7 @@ function M.region_needs_recompute(region, tick)
 end
 
 function M.ensure_region_recomputed(surface, region_x, region_y, tick)
-  local region = get_or_create(surface.index, region_x, region_y)
+  local region = store.get_or_create(surface.index, region_x, region_y)
   if M.region_needs_recompute(region, tick) then
     return M.recompute_region(surface, region_x, region_y, tick)
   end

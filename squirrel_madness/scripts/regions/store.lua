@@ -3,8 +3,6 @@ local living_trees = require("scripts.living_trees")
 local math_ops = require("scripts.regions.math")
 local factors = require("scripts.regions.factors")
 
-local region_key = math_ops.region_key
-
 local M = {}
 
 function M.position_to_region_coord(position)
@@ -82,7 +80,7 @@ end
 
 function M.get_or_create(surface_index, region_x, region_y)
   local surface_regions = M.get_surface_regions(surface_index)
-  local key = region_key(region_x, region_y)
+  local key = math_ops.region_key(region_x, region_y)
   surface_regions[key] = surface_regions[key] or M.default_region(surface_index, region_x, region_y)
   return M.ensure_region_shape(surface_regions[key], surface_index, region_x, region_y)
 end

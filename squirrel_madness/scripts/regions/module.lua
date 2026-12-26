@@ -5,14 +5,9 @@ local recompute = require("scripts.regions.recompute")
 local cluster = require("scripts.regions.cluster")
 local queue = require("scripts.regions.queue")
 
-local get_or_create = store.get_or_create
-local position_to_region_coord = store.position_to_region_coord
-local ensure_region_recomputed = recompute.ensure_region_recomputed
-local build_forest_cluster = cluster.build_forest_cluster
-
 local regions = {}
 
-regions.position_to_region_coord = position_to_region_coord
+regions.position_to_region_coord = store.position_to_region_coord
 regions.region_area = store.region_area
 
 ---@return RegionReport
@@ -32,8 +27,8 @@ function regions.serialize(region)
 end
 
 function regions.note_tree_loss(surface_index, position, amount, tick)
-  local coord = position_to_region_coord(position)
-  local region = get_or_create(surface_index, coord.x, coord.y)
+  local coord = store.position_to_region_coord(position)
+  local region = store.get_or_create(surface_index, coord.x, coord.y)
   region.tree_loss_events[#region.tree_loss_events + 1] = {
     tick = tick or game.tick,
     amount = amount or 1
@@ -44,8 +39,8 @@ function regions.note_tree_loss(surface_index, position, amount, tick)
 end
 
 local function note_recent_region_event(surface_index, position, field_name, amount, tick)
-  local coord = position_to_region_coord(position)
-  local region = get_or_create(surface_index, coord.x, coord.y)
+  local coord = store.position_to_region_coord(position)
+  local region = store.get_or_create(surface_index, coord.x, coord.y)
   region[field_name][#region[field_name] + 1] = {
     tick = tick or game.tick,
     amount = amount or 1
@@ -75,8 +70,8 @@ function regions.note_successful_relocation(surface_index, position, amount, tic
 end
 
 function regions.mark_dirty(surface_index, position)
-  local coord = position_to_region_coord(position)
-  local region = get_or_create(surface_index, coord.x, coord.y)
+  local coord = store.position_to_region_coord(position)
+  local region = store.get_or_create(surface_index, coord.x, coord.y)
   region.dirty = true
   queue.enqueue_if_active(surface_index, position, game.tick)
   return region
@@ -99,17 +94,17 @@ end
 ---@return RegionReport
 function regions.get_region_report_by_coord(surface, region_x, region_y, options)
   if options and options.fresh then
-    return regions.serialize(ensure_region_recomputed(surface, region_x, region_y, options.tick or game.tick))
+    return regions.serialize(recompute.ensure_region_recomputed(surface, region_x, region_y, options.tick or game.tick))
   end
 
-  return regions.serialize(get_or_create(surface.index, region_x, region_y))
+  return regions.serialize(store.get_or_create(surface.index, region_x, region_y))
 end
 
 -- Returns the region report at a map position. Same options as
 -- get_region_report_by_coord.
 ---@return RegionReport
 function regions.get_region_report_at_position(surface, position, options)
-  local coord = position_to_region_coord(position)
+  local coord = store.position_to_region_coord(position)
   return regions.get_region_report_by_coord(surface, coord.x, coord.y, options)
 end
 
@@ -117,7 +112,7 @@ end
 -- forest around position, not one region.
 ---@return ClusterReport
 function regions.get_forest_cluster_report_at_position(surface, position, tick)
-  return build_forest_cluster(surface, position, tick)
+  return cluster.build_forest_cluster(surface, position, tick)
 end
 
 return regions

@@ -3,8 +3,6 @@ local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
 local player_places = require("scripts.util.player_places")
 
-local position_to_region_coord = store.position_to_region_coord
-
 local M = {}
 ---@type {dx: integer, dy: integer, distance_squared: integer, manhattan: integer}[]
 local ACTIVE_REGION_OFFSETS
@@ -102,7 +100,7 @@ local function active_centers()
     centers[#centers + 1] = {
       key = place.key,
       surface = place.surface,
-      center = position_to_region_coord(place.position)
+      center = store.position_to_region_coord(place.position)
     }
   end
 
@@ -110,12 +108,10 @@ local function active_centers()
 end
 
 local function in_active_area(surface_index, region_x, region_y)
-  local radius = constants.active_region_radius
-
   for _, entry in ipairs(active_centers()) do
     if entry.surface.index == surface_index
-      and math.abs(region_x - entry.center.x) <= radius
-      and math.abs(region_y - entry.center.y) <= radius then
+      and math.abs(region_x - entry.center.x) <= constants.active_region_radius
+      and math.abs(region_y - entry.center.y) <= constants.active_region_radius then
       return true
     end
   end
@@ -126,7 +122,7 @@ end
 -- Queues the region at position when it lies in a connected player's active
 -- area. Regions outside every active area stay dirty until refresh reaches them.
 function M.enqueue_if_active(surface_index, position, tick)
-  local coord = position_to_region_coord(position)
+  local coord = store.position_to_region_coord(position)
   if not in_active_area(surface_index, coord.x, coord.y) then
     return false
   end
