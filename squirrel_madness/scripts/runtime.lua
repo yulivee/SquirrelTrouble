@@ -76,6 +76,8 @@ local function on_periodic_refresh()
   squirrels.forget_expired_targets(game.tick)
   incidents.forget_expired_rough_handling(game.tick)
   incidents.forget_expired_incidents(game.tick)
+  regions.forget_expired_events(game.tick)
+  squirrels.forget_unused_belt_blocks()
   regions.refresh_active_regions(true)
 end
 

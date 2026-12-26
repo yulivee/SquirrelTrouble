@@ -112,6 +112,41 @@ function regions.mark_dirty(surface_index, position)
   return region
 end
 
+-- A recompute removes old events too, but only regions near a player are recomputed.
+-- The first event of a list is the oldest, so a list with a recent first event needs no call. This check runs
+-- for every region, so it stands directly in the loop. A region from an old save can lack a list.
+---@param tick integer
+function regions.forget_expired_events(tick)
+  local tree_loss_window = constants.recent_tree_loss_window
+  local conflict_window = constants.squirrel_conflict_window
+  local tree_loss_cutoff = tick - tree_loss_window
+  local conflict_cutoff = tick - conflict_window
+
+  for _, surface_regions in pairs(storage.regions) do
+    for _, region in pairs(surface_regions) do
+      local events = region.tree_loss_events ---@type RegionEvent[]?
+      if events and events[1] and events[1].tick < tree_loss_cutoff then
+        recompute.prune_recent_events(events, tick, tree_loss_window)
+      end
+
+      events = region.squirrel_death_events
+      if events and events[1] and events[1].tick < conflict_cutoff then
+        recompute.prune_recent_events(events, tick, conflict_window)
+      end
+
+      events = region.rough_handling_events
+      if events and events[1] and events[1].tick < conflict_cutoff then
+        recompute.prune_recent_events(events, tick, conflict_window)
+      end
+
+      events = region.relocation_events
+      if events and events[1] and events[1].tick < conflict_cutoff then
+        recompute.prune_recent_events(events, tick, conflict_window)
+      end
+    end
+  end
+end
+
 -- Called from the runtime tick dispatcher: recomputes up to limit queued regions.
 ---@param limit integer?
 ---@param tick integer?

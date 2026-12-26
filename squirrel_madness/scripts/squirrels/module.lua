@@ -62,6 +62,8 @@ squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
 squirrels.forget_expired_targets = cooldowns.forget_expired_targets
 
+squirrels.forget_unused_belt_blocks = belt_ops.forget_unused_belt_blocks
+
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
 ---@param chunk_position ChunkPosition

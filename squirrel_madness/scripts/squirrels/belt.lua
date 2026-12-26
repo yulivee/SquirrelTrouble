@@ -130,6 +130,35 @@ local function set_belt_block_state(belt_entity, blocked)
   counts[key] = current - 1
 end
 
+-- Ends the block of the belt under a squirrel. When the belt is gone, belt_entity is nil or a new belt on the
+-- same tile. Then the count of the old belt goes away for all its squirrels, and the new belt stays as it is.
+---@param ride BeltRide
+---@param belt_entity LuaEntity?
+local function release_ridden_belt(ride, belt_entity)
+  if belt_entity and belt_entity.unit_number == ride.belt.unit_number then
+    set_belt_block_state(belt_entity, false)
+  else
+    storage_ops.get_belt_block_counts()[tostring(ride.belt.unit_number)] = nil
+  end
+end
+
+-- Removes the counts of belts without a squirrel, which older versions left behind.
+local function forget_unused_belt_blocks()
+  local used = {} ---@type table<string, true>
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    if record.belt_ride then
+      used[tostring(record.belt_ride.belt.unit_number)] = true
+    end
+  end
+
+  local counts = storage_ops.get_belt_block_counts()
+  for key in pairs(counts) do
+    if not used[key] then
+      counts[key] = nil
+    end
+  end
+end
+
 ---@param belt_entity LuaEntity?
 ---@return LuaEntity?
 local function belt_output_entity(belt_entity)
@@ -157,9 +186,7 @@ local function clear_belt_ride(record)
   end
 
   local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.belt_ride.belt)
-  if belt_entity then
-    set_belt_block_state(belt_entity, false)
-  end
+  release_ridden_belt(record.belt_ride, belt_entity)
 
   record.belt_ride = nil
   set_record_belt_rider(record, false)
@@ -249,7 +276,7 @@ local function advance_belt_ride(record, entity, tick)
       break
     end
 
-    set_belt_block_state(belt_entity, false)
+    release_ridden_belt(ride, belt_entity)
     -- The line belongs to the belt where the ride began. On the next belts, only its side counts.
     ride.half_offset = continued_half_offset(next_belt, belt_entity, ride.half_offset)
     belt_entity = next_belt
@@ -328,5 +355,6 @@ return {
   begin_belt_ride = begin_belt_ride,
   advance_belt_ride = advance_belt_ride,
   remove_belt_item = remove_belt_item,
-  advance_active_belt_riders = advance_active_belt_riders
+  advance_active_belt_riders = advance_active_belt_riders,
+  forget_unused_belt_blocks = forget_unused_belt_blocks
 }
