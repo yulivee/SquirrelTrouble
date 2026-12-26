@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the older run of a pull request. On `main`, every merge keeps its run for the dashboard.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -53,6 +54,9 @@ jobs:
       FACTORIO_SHA256: 5f207455970c4cfb9eee40c258c08122c7544a2b1f2bcf9d02bb94d901c33cbb
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The dashboard counts the commits of each file.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -76,6 +80,47 @@ jobs:
         run: npm run check:crap
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - name: Measure the branch coverage for the dashboard
+        run: npm run test:branches
+        env:
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - name: Collect the metrics for the dashboard
+        run: node scripts/collect-metrics.js | tee "$RUNNER_TEMP/metrics.json"
+        shell: bash
+      - uses: actions/upload-artifact@v6
+        with:
+          name: metrics
+          path: ${{ runner.temp }}/metrics.json
       - name: Show the Factorio log
         if: ${{ failure() }}
         run: cat ../.factorio-test/factorio-current.log
+
+  dashboard:
+    name: Publish the dashboard
+    if: ${{ github.event_name == 'push' }}
+    needs: [static, types, runtime]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    concurrency:
+      group: dashboard
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}metrics/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: metrics
+          path: ${{ runner.temp }}
+      - name: Add the metrics to the history on the metrics branch
+        run: bash scripts/publish-metrics.sh "$RUNNER_TEMP/metrics.json" "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deploy
+        uses: actions/deploy-pages@v5

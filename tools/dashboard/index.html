@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quality dashboard: squirrel_madness</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f4f1, #121110);
+    --surface: light-dark(#ffffff, #191919);
+    --text: light-dark(#191919, #efefef);
+    --muted: light-dark(#666666, #9c9c9c);
+    --line: light-dark(#e4e1dc, #33302d);
+    --series: light-dark(#b4531f, #e0763a);
+    --heat-0: light-dark(#f3d3bd, #4a2c1a); --ink-0: light-dark(#191919, #ffffff);
+    --heat-1: light-dark(#e39a6a, #804620); --ink-1: light-dark(#191919, #ffffff);
+    --heat-2: light-dark(#b4531f, #c46b33); --ink-2: light-dark(#ffffff, #191919);
+    --heat-3: light-dark(#833a12, #e99a6c); --ink-3: light-dark(#ffffff, #191919);
+    --heat-4: light-dark(#54220a, #fbd0b8); --ink-4: light-dark(#ffffff, #191919);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 56px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 36px 0 4px; }
+  p { margin: 0; color: var(--muted); }
+  a { color: inherit; text-underline-offset: 3px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-top: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px 10px; min-width: 0; }
+  .card h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .value { font-size: 34px; font-weight: 600; line-height: 1.2; margin-right: 8px; }
+  .delta, .hint { color: var(--muted); font-size: 13px; }
+  .plot { position: relative; margin-top: 10px; }
+  svg { display: block; width: 100%; height: 150px; border-radius: 4px; }
+  svg:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+  svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 9px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px #0002; }
+  .tip b { display: block; font-size: 15px; }
+  .tip span { color: var(--muted); }
+  .scroll { overflow-x: auto; margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 14px; border-top: 1px solid var(--line); white-space: nowrap; }
+  thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 13px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  td small { display: block; color: var(--muted); font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin-top: 12px; font-size: 14px; }
+  .controls fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; margin: 0; padding: 0; }
+  .controls legend { float: left; margin-right: 12px; color: var(--muted); }
+  .controls input { accent-color: var(--series); margin: 0 6px 0 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 13px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  #path { margin-top: 12px; font-weight: 600; }
+  #map { position: relative; height: 440px; margin-top: 8px; }
+  .tile { position: absolute; overflow: hidden; border: 1px solid var(--page); border-radius: 5px; padding: 6px 9px; text-align: left;
+    font: 13px/1.35 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  .tile b, .tile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile:hover, .tile:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; z-index: 1; }
+  .tile.none { background: var(--line); color: var(--text); }
+  #map .tip { z-index: 2; }
+  #risk { position: relative; margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  #risk svg { height: 340px; }
+  .bar { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--series); }
+  td.wide { width: 40%; }
+  summary { cursor: pointer; margin-top: 36px; font-size: 17px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quality of squirrel_madness</h1>
+  <p id="status">Loading the history…</p>
+  <div class="cards" id="cards"></div>
+  <section id="details" hidden>
+    <h2>Heatmap</h2>
+    <p>The area shows the number of lines, and a stronger color shows a weaker spot. Click a tile to go from module to file to function, and from there to the code on GitHub.</p>
+    <div class="controls">
+      <fieldset id="measures"><legend>Color by</legend></fieldset>
+      <div class="legend" id="legend"></div>
+    </div>
+    <nav id="path" aria-label="Selected module and file"></nav>
+    <div id="map"></div>
+    <h2>Risk: complexity against line coverage</h2>
+    <p>One dot per function, or a larger dot for several with the same values. Functions above the curve break the CRAP limit. A tile of the heatmap limits this and the lists below to its module or file.</p>
+    <div id="risk"></div>
+    <h2>Where refactoring pays off first</h2>
+    <p>Files that change often and hold a function with a high CRAP score. The rank is the number of commits in the last 90 days times the highest CRAP score.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>File</th><th class="num">Commits</th><th class="num">Highest CRAP</th><th class="num">Commits × CRAP</th><th></th></tr></thead>
+      <tbody id="hotspots"></tbody>
+    </table></div>
+    <h2 id="functions-title"></h2>
+    <p>A CRAP score rises with the complexity of a function and falls with its line coverage. New functions may score at most <span id="limit"></span>.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Function</th><th class="num">CRAP</th><th class="num">Complexity</th><th class="num">Lines covered</th><th class="num">Branches covered</th></tr></thead>
+      <tbody id="functions"></tbody>
+    </table></div>
+    <details>
+      <summary>All merges</summary>
+      <div class="scroll"><table>
+        <thead><tr id="history-head"><th>Merge</th><th>Date</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table></div>
+    </details>
+  </section>
+</main>
+<script type="module">
+const REPO = "https://github.com/yulivee/SquirrelTrouble";
+const METRICS = [
+  { title: "Runtime tests", hint: "passed", get: (p) => p.tests },
+  { title: "Functions above the CRAP limit", hint: "fewer is better", get: (p) => p.aboveLimit },
+  { title: "Line coverage", hint: "of all lines inside functions", unit: " %", get: (p) => p.lineCoverage },
+  { title: "Branch coverage", hint: "of both outcomes of each condition", unit: " %", get: (p) => p.branchCoverage },
+];
+// The steps are the lower limits of the colors 1 to 4.
+const uncovered = { steps: [5, 10, 20, 40], legend: ["95–100 %", "90–95 %", "80–90 %", "60–80 %", "below 60 %"] };
+const MEASURES = [
+  { title: "Line coverage", ...uncovered, value: (n) => share(n.hit, n.lines), heat: (n) => 100 * (1 - n.hit / n.lines) },
+  { title: "Branch coverage", ...uncovered, value: (n) => n.branches ? share(n.taken, n.branches) : "no branches",
+    heat: (n) => n.branches ? 100 * (1 - n.taken / n.branches) : undefined },
+  { title: "Highest CRAP score", steps: [5.1, 10.1, 15.1, 30.1], legend: ["up to 5", "up to 10", "up to 15", "up to 30", "above 30"],
+    value: (n) => String(n.crap), heat: (n) => n.crap },
+];
+const byId = (id) => document.getElementById(id);
+const day = (point) => new Date(point.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const round = (value) => Math.round(value * 10) / 10;
+const share = (part, whole) => `${round((part / whole) * 100)} %`;
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+function svg(tag, attributes, text = "") {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.textContent = text;
+  return node;
+}
+
+function commitLink(point) {
+  return el("a", { href: `${REPO}/commit/${point.sha}` }, point.sha.slice(0, 7));
+}
+
+function drawChart(plot, points, metric) {
+  const values = points.map(metric.get);
+  const width = plot.clientWidth, height = 150, left = 44, right = width - 12, top = 12, bottom = height - 26;
+  let low = Math.min(...values), high = Math.max(...values);
+  if (low === high) { low -= 1; high += 1; }
+  const x = (i) => points.length === 1 ? (left + right) / 2 : left + (i / (points.length - 1)) * (right - left);
+  const y = (value) => bottom - ((value - low) / (high - low)) * (bottom - top);
+
+  const chart = svg("svg", { viewBox: `0 0 ${width} ${height}`, tabindex: 0, role: "img",
+    "aria-label": `${metric.title}, one point per merge. The table “All merges” has all values.` });
+  for (const value of [low, high]) {
+    chart.append(
+      svg("line", { x1: left, x2: right, y1: y(value), y2: y(value), stroke: "var(--line)" }),
+      svg("text", { x: left - 8, y: y(value) + 4, "text-anchor": "end" }, String(round(value)))
+    );
+  }
+  if (points.length === 1) {
+    chart.append(svg("text", { x: x(0), y: height - 6, "text-anchor": "middle" }, day(points[0])));
+  } else {
+    chart.append(
+      svg("text", { x: left, y: height - 6 }, day(points[0])),
+      svg("text", { x: right, y: height - 6, "text-anchor": "end" }, day(points.at(-1))),
+      svg("polyline", { points: values.map((value, i) => `${x(i)},${y(value)}`).join(" "), fill: "none",
+        stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round" })
+    );
+  }
+  const guide = svg("line", { y1: top, y2: bottom, stroke: "var(--muted)", visibility: "hidden" });
+  const dot = svg("circle", { r: 4, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2 });
+  chart.append(guide, dot);
+  const tip = el("div", { class: "tip", hidden: "" });
+
+  let current = points.length - 1;
+  function place(i) {
+    current = i;
+    dot.setAttribute("cx", x(i));
+    dot.setAttribute("cy", y(values[i]));
+  }
+  function show(i) {
+    place(i);
+    guide.setAttribute("x1", x(i));
+    guide.setAttribute("x2", x(i));
+    guide.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("b", {}, `${values[i]}${metric.unit ?? ""}`), el("span", {}, `${points[i].sha.slice(0, 7)}, ${day(points[i])}`));
+    tip.hidden = false;
+    const space = x(i) + 12 + tip.offsetWidth;
+    tip.style.left = `${Math.max(0, space > width ? x(i) - 12 - tip.offsetWidth : x(i) + 12)}px`;
+  }
+  function hide() {
+    place(points.length - 1);
+    guide.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  }
+  chart.addEventListener("pointermove", (event) => {
+    const position = (event.clientX - chart.getBoundingClientRect().left - left) / (right - left);
+    show(Math.max(0, Math.min(points.length - 1, Math.round(position * (points.length - 1)))));
+  });
+  chart.addEventListener("pointerleave", hide);
+  chart.addEventListener("focus", () => show(current));
+  chart.addEventListener("blur", hide);
+  chart.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    show(Math.max(0, Math.min(points.length - 1, current + step)));
+  });
+  place(current);
+  plot.replaceChildren(chart, tip);
+}
+
+// Splits a rectangle into tiles whose areas follow `lines` and whose shapes stay close to squares.
+function layOut(nodes, x, y, width, height) {
+  const tiles = [];
+  let rest = [...nodes].sort((a, b) => b.lines - a.lines);
+  let area = rest.reduce((sum, node) => sum + node.lines, 0);
+  while (rest.length > 0) {
+    const side = Math.min(width, height);
+    const scale = (width * height) / area;
+    let count = 0, row = 0, worst = Infinity;
+    while (count < rest.length) {
+      const sum = row + rest[count].lines;
+      const depth = (sum * scale) / side;
+      const ratio = Math.max(...[rest[0], rest[count]].map((node) => {
+        const length = (node.lines * scale) / depth;
+        return Math.max(length / depth, depth / length);
+      }));
+      if (ratio > worst) break;
+      worst = ratio;
+      row = sum;
+      count += 1;
+    }
+    const depth = (row * scale) / side;
+    let offset = 0;
+    for (const node of rest.slice(0, count)) {
+      const length = (node.lines * scale) / depth;
+      tiles.push(width >= height
+        ? { node, x, y: y + offset, width: depth, height: length }
+        : { node, x: x + offset, y, width: length, height: depth });
+      offset += length;
+    }
+    if (width >= height) { x += depth; width -= depth; } else { y += depth; height -= depth; }
+    rest = rest.slice(count);
+    area -= row;
+  }
+  return tiles;
+}
+
+function combine(name, path, functions) {
+  const sum = (key) => functions.reduce((total, fn) => total + fn[key], 0);
+  return { name, path, functions, lines: sum("lines"), hit: sum("hit"), branches: sum("branches"), taken: sum("taken"),
+    crap: Math.max(...functions.map((fn) => fn.crap)) };
+}
+
+function drawRisk(functions, limit, github) {
+  const box = byId("risk");
+  const width = box.clientWidth, height = 340, left = 48, right = width - 24, top = 16, bottom = height - 56;
+  // A logarithmic axis, because most functions are simple and a few are very complex.
+  const highest = Math.max(50, ...functions.map((fn) => fn.complexity));
+  const x = (coverage) => left + coverage * (right - left);
+  const y = (complexity) => bottom - (Math.log(complexity) / Math.log(highest)) * (bottom - top);
+  const chart = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img",
+    "aria-label": "Complexity against line coverage of each function. The table of functions below has the values." });
+  for (const value of [1, 2, 5, 10, 20, 50]) {
+    chart.append(
+      svg("line", { x1: left, x2: right, y1: y(value), y2: y(value), stroke: "var(--line)" }),
+      svg("text", { x: left - 10, y: y(value) + 4, "text-anchor": "end" }, String(value))
+    );
+  }
+  for (const value of [0, 0.25, 0.5, 0.75, 1]) {
+    chart.append(svg("text", { x: x(value), y: bottom + 31, "text-anchor": "middle" }, `${value * 100} %`));
+  }
+  chart.append(
+    svg("text", { x: (left + right) / 2, y: height - 7, "text-anchor": "middle" }, "Line coverage"),
+    svg("text", { x: 14, y: (top + bottom) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(top + bottom) / 2})` }, "Complexity")
+  );
+
+  // The complexity c at the limit solves c² × (1 − coverage)³ + c = limit.
+  const curve = Array.from({ length: 101 }, (_, i) => {
+    const missing = (1 - i / 100) ** 3;
+    const complexity = missing < 1e-9 ? limit : (Math.sqrt(1 + 4 * missing * limit) - 1) / (2 * missing);
+    return `${x(i / 100)},${y(complexity)}`;
+  });
+  chart.append(
+    svg("polyline", { points: curve.join(" "), fill: "none", stroke: "var(--muted)", "stroke-width": 1.5 }),
+    svg("text", { x: x(0) + 8, y: y((Math.sqrt(1 + 4 * limit) - 1) / 2) - 10 }, `CRAP limit ${limit}`)
+  );
+
+  const groups = Object.values(Object.groupBy(functions, (fn) => `${Math.round((fn.hit / fn.lines) * 100)}/${fn.complexity}`));
+  // Large dots first, so that small ones stay visible.
+  const dots = groups.sort((a, b) => b.length - a.length).map((group) => {
+    const risky = group.some((fn) => fn.crap > limit);
+    const dot = { group, x: x(Math.round((group[0].hit / group[0].lines) * 100) / 100), y: y(group[0].complexity) };
+    dot.mark = svg("circle", { cx: dot.x, cy: dot.y, r: 3.5 + Math.sqrt(group.length), "stroke-width": 1.5, stroke: "var(--surface)",
+      fill: risky ? "var(--series)" : "var(--muted)" });
+    chart.append(dot.mark);
+    return dot;
+  });
+
+  const tip = el("div", { class: "tip", hidden: "" });
+  let nearest;
+  const mark = (dot) => {
+    nearest?.mark.setAttribute("stroke", "var(--surface)");
+    dot?.mark.setAttribute("stroke", "var(--text)");
+    nearest = dot;
+    chart.style.cursor = dot?.group.length === 1 ? "pointer" : "";
+    tip.hidden = !dot;
+  };
+  chart.addEventListener("pointermove", (event) => {
+    const area = chart.getBoundingClientRect();
+    const distance = (dot) => Math.hypot(dot.x - (event.clientX - area.left), dot.y - (event.clientY - area.top));
+    const closest = dots.reduce((best, dot) => distance(dot) < distance(best) ? dot : best);
+    if (distance(closest) > 24) return mark(undefined);
+    mark(closest);
+    const { group } = closest;
+    tip.replaceChildren(
+      el("b", {}, group.length === 1 ? group[0].name : `${group.length} functions`),
+      el("div", {}, `complexity ${group[0].complexity}, ${share(group[0].hit, group[0].lines)} of lines covered`),
+      ...(group.length === 1
+        ? [el("div", {}, `CRAP score ${group[0].crap}`), el("span", {}, group[0].file)]
+        : group.slice(0, 5).map((fn) => el("div", {}, el("span", {}, `${fn.file}: ${fn.name}`)))),
+      ...(group.length > 5 ? [el("span", {}, `and ${group.length - 5} more`)] : [])
+    );
+    const before = closest.x + 14 + tip.offsetWidth > width;
+    tip.style.left = `${Math.max(0, before ? closest.x - 14 - tip.offsetWidth : closest.x + 14)}px`;
+    tip.style.top = `${Math.max(0, Math.min(closest.y, height - tip.offsetHeight))}px`;
+  });
+  chart.addEventListener("pointerleave", () => mark(undefined));
+  chart.addEventListener("click", () => { if (nearest?.group.length === 1) location.href = github(nearest.group[0]); });
+  box.replaceChildren(chart, tip);
+}
+
+// The address holds the selection as #module or #module/file.lua, so the back button and links work.
+function drawDetails({ sha, details, commits, limit }) {
+  let measure = MEASURES[0];
+  const map = byId("map");
+  const tip = el("div", { class: "tip", hidden: "" });
+  const github = (fn) => `${REPO}/blob/${sha}/squirrel_madness/scripts/${fn.file}#L${fn.line}`;
+
+  function children(path) {
+    const inside = details.filter((fn) => !path || fn.file === path || fn.file.startsWith(`${path}/`));
+    const groups = path.endsWith(".lua") ? undefined
+      : Object.groupBy(inside, (fn) => path ? fn.file : fn.file.split("/")[0]);
+    const names = Object.keys(groups ?? {});
+    // A module with one file shows its functions at once.
+    if (!groups || (path && names.length === 1)) return { inside, nodes: inside };
+    return { inside, nodes: names.map((name) => combine(path ? name.slice(path.length + 1) : name, name, groups[name])) };
+  }
+
+  function drawTile({ node, x, y, width, height }) {
+    const heat = measure.heat(node);
+    const step = measure.steps.filter((limit) => heat >= limit).length;
+    const facts = [
+      `${share(node.hit, node.lines)} of ${node.lines} lines covered`,
+      node.branches ? `${share(node.taken, node.branches)} of ${node.branches} branches covered` : "no branches",
+      node.functions
+        ? `${node.functions.length} functions, highest CRAP score ${node.crap}, ${node.functions.filter((fn) => fn.crap > limit).length} above the limit`
+        : `CRAP score ${node.crap}, complexity ${node.complexity}`,
+    ];
+    const tile = el("a", {
+      class: heat === undefined ? "tile none" : "tile",
+      href: node.functions ? `#${node.path}` : github(node),
+      "aria-label": `${node.name}: ${facts.join(", ")}`,
+      style: `left:${x}px;top:${y}px;width:${width}px;height:${height}px`
+        + (heat === undefined ? "" : `;background:var(--heat-${step});color:var(--ink-${step})`),
+    });
+    if (width >= 64 && height >= 48) tile.append(el("b", {}, node.name), el("span", {}, measure.value(node)));
+    else tile.style.padding = "0";
+    const show = () => {
+      tip.replaceChildren(el("b", {}, node.name), ...facts.map((fact) => el("div", {}, fact)));
+      tip.hidden = false;
+      tip.style.left = `${Math.max(0, Math.min(x + 12, map.clientWidth - tip.offsetWidth))}px`;
+      const below = y + Math.min(height, 48) + 8;
+      tip.style.top = `${below + tip.offsetHeight > map.clientHeight ? Math.max(0, y - tip.offsetHeight - 8) : below}px`;
+    };
+    tile.addEventListener("pointerenter", show);
+    tile.addEventListener("focus", show);
+    tile.addEventListener("pointerleave", () => { tip.hidden = true; });
+    tile.addEventListener("blur", () => { tip.hidden = true; });
+    return tile;
+  }
+
+  function draw() {
+    const wanted = decodeURIComponent(location.hash.slice(1));
+    const path = details.some((fn) => fn.file === wanted || fn.file.startsWith(`${wanted}/`)) ? wanted : "";
+    const { inside, nodes } = children(path);
+
+    const crumbs = [el("a", { href: "#" }, "All modules")];
+    path.split("/").filter(Boolean).forEach((part, i, parts) =>
+      crumbs.push(" / ", i === parts.length - 1 ? part : el("a", { href: `#${parts.slice(0, i + 1).join("/")}` }, part)));
+    byId("path").replaceChildren(...crumbs);
+
+    tip.hidden = true;
+    map.replaceChildren(...layOut(nodes, 0, 0, map.clientWidth, map.clientHeight).map(drawTile), tip);
+    byId("legend").replaceChildren(...measure.legend.map((label, i) =>
+      el("span", {}, el("i", { style: `background:var(--heat-${i})` }), label)));
+
+    drawRisk(inside, limit, github);
+    const files = Object.entries(Object.groupBy(inside, (fn) => fn.file))
+      .map(([file, functions]) => ({ ...combine(file, file, functions), commits: commits[file] ?? 0 }))
+      .map((file) => ({ ...file, score: Math.round(file.commits * file.crap) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+    byId("hotspots").replaceChildren(...files.map((file) => el("tr", {},
+      el("td", {}, el("a", { href: `#${file.path}` }, file.name)),
+      ...[file.commits, file.crap, file.score].map((value) => el("td", { class: "num" }, String(value))),
+      el("td", { class: "wide" }, el("span", { class: "bar", style: `width:${(file.score / (files[0].score || 1)) * 100}%` })))));
+
+    byId("functions-title").textContent = path ? `Functions in ${path}` : "Functions with the highest CRAP scores";
+    byId("functions").replaceChildren(...(path ? inside : inside.slice(0, 15)).map((fn) => el("tr", {},
+      el("td", {}, el("a", { href: github(fn) }, fn.name), el("small", {}, fn.file)),
+      ...[fn.crap, fn.complexity, share(fn.hit, fn.lines), fn.branches ? share(fn.taken, fn.branches) : "–"]
+        .map((value) => el("td", { class: "num" }, String(value))))));
+  }
+
+  for (const option of MEASURES) {
+    const input = el("input", { type: "radio", name: "measure" });
+    input.checked = option === measure;
+    input.addEventListener("change", () => { measure = option; draw(); });
+    byId("measures").append(el("label", {}, input, option.title));
+  }
+  addEventListener("hashchange", draw);
+  addEventListener("resize", draw);
+  draw();
+}
+
+function render(points, newest) {
+  const latest = points.at(-1), previous = points.at(-2);
+  byId("status").replaceChildren("Last merge into main that passed all checks: ", commitLink(latest), `, ${day(latest)}`);
+  byId("limit").textContent = latest.limit;
+
+  const plots = METRICS.map((metric) => {
+    const change = previous && round(metric.get(latest) - metric.get(previous));
+    const delta = !previous ? "first point" : change === 0 ? "same as the merge before" : `${change > 0 ? "+" : "−"}${Math.abs(change)} since the merge before`;
+    const plot = el("div", { class: "plot" });
+    byId("cards").append(el("section", { class: "card" },
+      el("h2", {}, metric.title, " ", el("span", { class: "hint", style: "font-weight:400" }, metric.hint)),
+      el("span", { class: "value" }, `${metric.get(latest)}${metric.unit ?? ""}`),
+      el("span", { class: "delta" }, delta),
+      plot));
+    return () => drawChart(plot, points, metric);
+  });
+  const drawAll = () => plots.forEach((draw) => draw());
+  drawAll();
+  addEventListener("resize", drawAll);
+
+  for (const metric of METRICS) byId("history-head").append(el("th", { class: "num" }, metric.title));
+  for (const point of points.toReversed()) {
+    byId("history").append(el("tr", {}, el("td", {}, commitLink(point)), el("td", {}, day(point)),
+      ...METRICS.map((metric) => el("td", { class: "num" }, `${metric.get(point)}${metric.unit ?? ""}`))));
+  }
+  // The charts need the width of the visible section.
+  byId("details").hidden = false;
+  drawDetails(newest);
+}
+
+try {
+  const [history, latest] = await Promise.all(["history.jsonl", "latest.json"].map(async (file) => {
+    const response = await fetch(file, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.text();
+  }));
+  const points = history.trim().split("\n").map((line) => JSON.parse(line));
+  render(points.sort((a, b) => new Date(a.date) - new Date(b.date)), JSON.parse(latest));
+} catch (error) {
+  byId("status").textContent = `Could not load the history: ${error.message}`;
+}
+</script>
+</body>
+</html>
