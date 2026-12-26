@@ -419,4 +419,110 @@ describe("feeders.module change between empty and filled", function()
       assert.equal(3, magazine.ammo)
     end)
   end
+
+  ---@param position MapPosition
+  ---@return LuaEntity
+  local function feeder_at(position)
+    local found = surface().find_entities_filtered({position = position, radius = 0.5, name = constants.feeder_entity_names})
+    assert.equal(1, #found)
+    return found[1] --[[@as LuaEntity]]
+  end
+
+  -- A burner inserter between the feeder and a chest next to it.
+  ---@param feeder LuaEntity
+  ---@param direction defines.direction
+  ---@return LuaEntity inserter
+  ---@return LuaEntity chest
+  local function add_inserter(feeder, direction)
+    local position = feeder.position --[[@as MapPosition.struct]]
+    local chest = create("wooden-chest", {x = position.x + 2, y = position.y})
+    local inserter = create("burner-inserter", {x = position.x + 1, y = position.y})
+    inserter.direction = direction
+    inserter.get_fuel_inventory().insert({name = "coal", count = 5})
+    return inserter, chest
+  end
+
+  it("still gets nuts from an inserter after its first nut", function()
+    async(1800)
+    local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+    feeders.register(feeder)
+    local position = feeder.position
+    local inserter, chest = add_inserter(feeder, defines.direction.east)
+    slots(chest).insert({name = NUT, count = 4})
+
+    on_tick(function()
+      if slots(feeder_at(position)).get_item_count(NUT) < 4 then
+        return
+      end
+
+      local filled = feeder_at(position)
+      assert.is_false(feeder.valid)
+      assert.equal(constants.names.steel_feeder, filled.name)
+      assert.equal(filled, inserter.drop_target)
+      done()
+    end)
+  end)
+
+  it("still gives nuts to an inserter after it was empty and refilled", function()
+    async(1800)
+    local feeder = create(constants.names.steel_feeder, ORIGIN)
+    slots(feeder).insert({name = NUT, count = 2})
+    feeders.register(feeder)
+    local position = feeder.position
+    local inserter, chest = add_inserter(feeder, defines.direction.west)
+    local refilled = false
+
+    on_tick(function()
+      local current = feeder_at(position)
+      -- An inserter looks for its new source only when its hand is back, so wait until it is idle.
+      if current.name ~= constants.names.steel_feeder_empty
+        or inserter.status ~= defines.entity_status.waiting_for_source_items then
+        return
+      end
+
+      assert.equal(current, inserter.pickup_target)
+      if not refilled then
+        assert.equal(2, slots(chest).get_item_count(NUT))
+        slots(current).insert({name = NUT, count = 2})
+        refilled = true
+      elseif slots(chest).get_item_count(NUT) == 4 then
+        done()
+      end
+    end)
+  end)
+
+  it("keeps red and green wires when two connected feeders change one after the other", function()
+    local GREEN = defines.wire_connector_id.circuit_green
+    local first = create(constants.names.steel_feeder_empty, ORIGIN)
+    local second = create(constants.names.steel_feeder_empty, {x = ORIGIN.x + 2, y = ORIGIN.y})
+    local chest = create("wooden-chest", {x = ORIGIN.x, y = ORIGIN.y + 2})
+
+    ---@param entity LuaEntity
+    ---@param id defines.wire_connector_id
+    ---@return LuaWireConnector
+    local function connector(entity, id)
+      return entity.get_wire_connector(id, true) --[[@as LuaWireConnector]]
+    end
+
+    for _, id in ipairs({RED, GREEN}) do
+      assert.is_true(connector(first, id).connect_to(connector(second, id)))
+      assert.is_true(connector(first, id).connect_to(connector(chest, id)))
+    end
+
+    for _, feeder in ipairs({first, second}) do
+      slots(feeder).insert({name = NUT, count = 1})
+    end
+    local new_first = feeders.sync_entity(first) --[[@as LuaEntity]]
+    local new_second = feeders.sync_entity(second) --[[@as LuaEntity]]
+    assert.is_false(first.valid)
+    assert.is_false(second.valid)
+
+    for _, id in ipairs({RED, GREEN}) do
+      assert.equal(2, connector(new_first, id).connection_count)
+      assert.equal(1, connector(new_second, id).connection_count)
+      assert.equal(1, connector(chest, id).connection_count)
+      assert.is_true(connector(new_first, id).is_connected_to(connector(new_second, id)))
+      assert.is_true(connector(new_first, id).is_connected_to(connector(chest, id)))
+    end
+  end)
 end)
