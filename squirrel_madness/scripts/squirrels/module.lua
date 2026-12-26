@@ -1,9 +1,9 @@
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local decisions = require("scripts.squirrels.decisions")
 local flee = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
-local excursion_ops = require("scripts.squirrels.excursion")
 local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
 local targeting = require("scripts.squirrels.targeting")
@@ -16,18 +16,13 @@ local population_module = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 local modes = require("scripts.squirrels.modes")
-local feeder_visit = require("scripts.squirrels.feeder_visit")
 local belt_theft = require("scripts.squirrels.belt_theft")
-local chest_theft = require("scripts.squirrels.chest_theft")
 local movement_ops = require("scripts.squirrels.movement")
 local record_ops = require("scripts.squirrels.record")
 local variant_ops = require("scripts.squirrels.variant")
 
 local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
-
-local process_idle_decision
-local clear_belt_ride
 
 local function is_squirrel_entity_name(name)
   return constants.squirrel_entity_names[name] == true
@@ -65,20 +60,14 @@ local get_squirrel_store = storage_ops.get_squirrel_store
 local get_entity_squirrel_index = storage_ops.get_entity_squirrel_index
 
 local get_region_activity = state_ops.get_region_activity
-local squirrel_state_for_region = state_ops.squirrel_state_for_region
 
 local resolve_entity_reference = target_ops.resolve_entity_reference
-local resolve_target_reference = target_ops.resolve_target_reference
 
 local state_wander_distance = intent_ops.state_wander_distance
 local find_local_target = targeting.find_local_target
 local find_excursion_target = targeting.find_excursion_target
 
-local function resolve_target(record)
-  return resolve_target_reference(record.surface_index, record.target)
-end
-
-clear_belt_ride = belt_ops.clear_belt_ride
+local clear_belt_ride = belt_ops.clear_belt_ride
 local advance_belt_ride = belt_ops.advance_belt_ride
 local advance_active_belt_riders = belt_ops.advance_active_belt_riders
 
@@ -99,26 +88,12 @@ local stop_entity = movement_ops.stop_entity
 local enter_idle = modes.enter_idle
 local send_home = modes.send_home
 local start_retreat = modes.start_retreat
-local start_roam = modes.start_roam
-local start_target_run = modes.start_target_run
 
-local start_feeder_visit = feeder_visit.start_feeder_visit
-local perform_feeder_visit = feeder_visit.perform_feeder_visit
+local approach_excursion_target = decisions.approach_excursion_target
+local process_arrival = decisions.process_arrival
+local process_idle_decision = decisions.process_idle_decision
 local start_belt_block = belt_theft.start_belt_block
-local finish_belt_inspection = belt_theft.finish_belt_inspection
 local perform_belt_theft = belt_theft.perform_belt_theft
-local perform_chest_theft = chest_theft.perform_chest_theft
-
--- Returns whether the squirrel has reached the target of its excursion and now approaches it.
-local function approach_excursion_target(record, entity, tick)
-  local target, intent = excursion_ops.target_on_arrival(record, entity, tick)
-  if not target then
-    return false
-  end
-
-  start_target_run(record, entity, target, intent, tick)
-  return true
-end
 
 local function chunk_area(chunk_position)
   local left = chunk_position.x * constants.chunk_size
@@ -138,39 +113,7 @@ local set_squirrel_fear = flee.set_squirrel_fear
 local flee_is_stuck = flee.flee_is_stuck
 local start_flee = flee.start_flee
 
-local deposit = carrying_ops.deposit
 local spill = carrying_ops.spill
-
-process_idle_decision = function(record, entity, tick)
-  local fear_position = current_fear_position(record, tick)
-  if fear_position then
-    start_flee(record, entity, tick, fear_position)
-    return
-  end
-
-  local state, report = squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick)
-  record.state = state
-  local origin_position = (entity and entity.valid and entity.position) or record.home_position
-
-  if record.carrying then
-    start_retreat(record, entity, tick)
-    return
-  end
-
-  local local_target, local_intent = find_local_target(record, state, report, tick, origin_position)
-  if local_target and local_intent then
-    start_target_run(record, entity, local_target, local_intent, tick)
-    return
-  end
-
-  local excursion_target, excursion_intent = find_excursion_target(record, state, report, tick, origin_position)
-  if excursion_target then
-    start_roam(record, entity, tick, report, excursion_target, excursion_intent)
-    return
-  end
-
-  start_roam(record, entity, tick, report)
-end
 
 local population_ops = population_module.install({
   create_record = create_record,
@@ -189,75 +132,6 @@ local cull_inactive_squirrels = population_ops.cull_inactive_squirrels
 
 squirrels.ensure_population_in_region = population_ops.ensure_population_in_region
 squirrels.seed_chunk_population = population_ops.seed_chunk_population
-
-local function process_arrival(record, entity, tick)
-  local target_entity = resolve_target(record)
-
-  if record.mode == "roam" then
-    if approach_excursion_target(record, entity, tick) then
-      return
-    end
-    enter_idle(record, entity, tick)
-    return
-  end
-
-  if record.mode == "approach" then
-    if not target_entity then
-      send_home(record, entity, tick)
-      return
-    end
-
-    if record.target.target_type == "belt" then
-      start_belt_block(record, entity, target_entity, tick)
-      return
-    end
-
-    if record.target.target_type == "feeder" then
-      start_feeder_visit(record, entity, target_entity, tick)
-      return
-    end
-
-    if record.target.target_type == "chest" then
-      if record.intent == "steal" then
-        perform_chest_theft(record, entity, tick)
-      else
-        record.mode = "inspect"
-        record.destination = nil
-        record.arrival_distance = nil
-        record.action_due_tick = tick + constants.squirrel_curious_pause_duration
-        stop_entity(entity)
-      end
-      return
-    end
-
-    send_home(record, entity, tick)
-    return
-  end
-
-  if record.mode == "inspect" then
-    enter_idle(record, entity, tick)
-    return
-  end
-
-  if record.mode == "blocking" then
-    if record.intent == "inspect" then
-      finish_belt_inspection(record, entity, tick)
-    elseif record.intent == "feed" then
-      perform_feeder_visit(record, entity, tick)
-    else
-      perform_belt_theft(record, entity, tick)
-    end
-    return
-  end
-
-  if record.mode == "retreat" then
-    if deposit(record, entity) then
-      send_home(record, entity, tick)
-    else
-      enter_idle(record, entity, tick)
-    end
-  end
-end
 
 local function cleanup_invalid_squirrels(tick)
   storage.squirrel_last_cleanup_tick = storage.squirrel_last_cleanup_tick or 0
