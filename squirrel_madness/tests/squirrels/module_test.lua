@@ -149,3 +149,55 @@ describe("squirrels.module game loop", function()
     assert.is_nil(storage.squirrels[squirrel_id])
   end)
 end)
+
+describe("squirrels.module relocation", function()
+  local squirrel_id ---@type integer
+  local record ---@type SquirrelRecord
+
+  before_each(function()
+    theft_scene.set_up()
+    -- The game loop removes a squirrel that is more than one region away from every player.
+    player().teleport({x = BELT_ORIGIN.x + 3, y = BELT_ORIGIN.y}, surface())
+    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, game.tick) --[[@as integer]]
+    record = storage.squirrels[squirrel_id]
+    assert.is_not_nil(record)
+  end)
+
+  after_each(function()
+    squirrels.debug_clear_surface(surface().index)
+    theft_scene.tear_down()
+  end)
+
+  local function scare_and_relocate()
+    squirrels.on_hurt(record.entity, game.tick, player())
+    assert.equal("flee", record.mode)
+    -- Only a squirrel that rests during its flight has this value.
+    record.flee_goal_min_distance_squared = 1
+
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, game.tick))
+  end
+
+  it("lets a scared squirrel forget its fear and its flight", function()
+    scare_and_relocate()
+
+    assert.is_nil(record.feared_player_index)
+    assert.is_nil(record.fear_until_tick)
+    assert.is_nil(record.fear_position)
+    assert.is_nil(record.flee_goal_position)
+    assert.is_nil(record.flee_nearest_goal_distance)
+    assert.is_nil(record.flee_nearest_goal_tick)
+    assert.is_nil(record.flee_goal_min_distance_squared)
+  end)
+
+  it("lets a scared squirrel stay calm at its first decision in the new home", function()
+    scare_and_relocate()
+
+    -- Shorter than the fear.
+    squirrels.debug_advance_runtime(constants.squirrel_decision_interval + constants.squirrel_update_interval)
+
+    assert.equal(record, storage.squirrels[squirrel_id])
+    assert.are_not.equal("idle", record.mode)
+    assert.are_not.equal("flee", record.mode)
+  end)
+end)

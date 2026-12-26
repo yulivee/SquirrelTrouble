@@ -314,6 +314,7 @@ local function start_flee(record, entity, tick, avoid_position)
 end
 
 return {
+  clear_squirrel_fear = clear_squirrel_fear,
   current_fear_position = current_fear_position,
   set_squirrel_fear = set_squirrel_fear,
   flee_is_stuck = flee_is_stuck,
