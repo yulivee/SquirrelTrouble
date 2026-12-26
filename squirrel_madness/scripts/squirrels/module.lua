@@ -4,6 +4,9 @@ local feeders = require("scripts.feeders.module")
 local flee_module = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
+local cooldowns = require("scripts.squirrels.cooldowns")
+local intent_ops = require("scripts.squirrels.intent")
+local item_choice = require("scripts.squirrels.item_choice")
 local targeting_module = require("scripts.squirrels.targeting")
 local render_ops = require("scripts.squirrels.render")
 local carrying_module = require("scripts.squirrels.carrying")
@@ -19,23 +22,12 @@ local roam_ops = require("scripts.squirrels.roam")
 local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
-local CHEST_TYPES = {
-  container = true,
-  ["logistic-container"] = true
-}
-
 local stop_entity
 local process_idle_decision
-local theft_is_available
 local start_target_run
 local destroy_render
 local sync_render
 local direction_to_orientation
-local note_target_cooldown
-local item_desirability
-local choose_belt_item
-local state_wander_distance
-local state_local_target_radius
 local find_local_target
 local find_excursion_target
 local find_nearby_belt_target
@@ -83,7 +75,6 @@ local get_surface_region_index = storage_ops.get_surface_region_index
 local get_region_squirrel_entry = storage_ops.get_region_squirrel_entry
 local get_entity_squirrel_index = storage_ops.get_entity_squirrel_index
 local get_stash_target_counts = storage_ops.get_stash_target_counts
-local get_target_cooldowns = storage_ops.get_target_cooldowns
 local get_ignored_removals = storage_ops.get_ignored_removals
 
 local get_region_activity = state_ops.get_region_activity
@@ -93,6 +84,10 @@ local squirrel_state_for_region = state_ops.squirrel_state_for_region
 local resolve_entity_reference = target_ops.resolve_entity_reference
 local serialize_target = target_ops.serialize_target
 local resolve_target_reference = target_ops.resolve_target_reference
+
+local note_target_cooldown = cooldowns.note_target_cooldown
+local theft_is_available = cooldowns.theft_is_available
+local state_wander_distance = intent_ops.state_wander_distance
 
 direction_to_orientation = render_ops.direction_to_orientation
 
@@ -362,15 +357,6 @@ local function region_from_record(record)
   return get_region_activity(record.surface_index, record.region_x, record.region_y)
 end
 
-theft_is_available = function(record, tick)
-  if tick < (record.last_action_tick + constants.squirrel_action_cooldown) then
-    return false
-  end
-
-  local activity = region_from_record(record)
-  return tick >= (activity.last_theft_tick + constants.squirrel_region_action_cooldown)
-end
-
 local function start_retreat(record, entity, tick)
   local stash = ensure_stash(record, record.carrying, record.home_position)
   clear_belt_ride(record)
@@ -435,19 +421,11 @@ start_target_run = function(record, entity, target, intent, tick)
 end
 
 local targeting_ops = targeting_module.install({
-  CHEST_TYPES = CHEST_TYPES,
-  get_target_cooldowns = get_target_cooldowns,
-  theft_is_available = theft_is_available,
   start_target_run = start_target_run,
   reached_position = reached_position,
   set_excursion_focus = set_excursion_focus
 })
 
-note_target_cooldown = targeting_ops.note_target_cooldown
-item_desirability = targeting_ops.item_desirability
-choose_belt_item = targeting_ops.choose_belt_item
-state_wander_distance = targeting_ops.state_wander_distance
-state_local_target_radius = targeting_ops.state_local_target_radius
 find_local_target = targeting_ops.find_local_target
 find_excursion_target = targeting_ops.find_excursion_target
 find_nearby_belt_target = targeting_ops.find_nearby_belt_target
@@ -1098,7 +1076,7 @@ end
 
 local view_ops = view_module.install({
   is_squirrel_entity = is_squirrel_entity,
-  state_local_target_radius = state_local_target_radius,
+  state_local_target_radius = intent_ops.state_local_target_radius,
   state_wander_distance = state_wander_distance
 })
 
@@ -1110,14 +1088,14 @@ local debug_ops = debug_module.install({
   ensure_squirrel_force = ensure_squirrel_force,
   spawn_position_near_anchor = spawn_position_near_anchor,
   remove_record = remove_record,
-  choose_belt_item = choose_belt_item,
+  choose_belt_item = item_choice.choose_belt_item,
   start_belt_block = start_belt_block,
   advance_belt_ride = advance_belt_ride,
   perform_belt_theft = perform_belt_theft,
   find_local_target = find_local_target,
   find_excursion_target = find_excursion_target,
   inventory_total_count = inventory_total_count,
-  item_desirability = item_desirability,
+  item_desirability = item_choice.item_desirability,
   on_tick = squirrels.on_tick,
   snapshot = view_ops.snapshot
 })

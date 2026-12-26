@@ -3,6 +3,7 @@
 -- and feeders on a roam: what it commits to, and when it gives up.
 
 local constants = require("scripts.constants")
+local cooldowns = require("scripts.squirrels.cooldowns")
 local position_ops = require("scripts.squirrels.position")
 local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
@@ -15,8 +16,6 @@ local TICK = 100000
 
 local squirrel
 local targeting
-local theft_available
-local theft_check
 local started_run
 
 local function surface()
@@ -65,17 +64,9 @@ local function set_up()
   squirrel = surface().create_entity({name = constants.names.squirrel, position = at(1.3, 0), force = "neutral"})
   assert.is_not_nil(squirrel)
 
-  theft_available = true
-  theft_check = nil
   started_run = nil
 
   targeting = targeting_module.install({
-    CHEST_TYPES = {container = true, ["logistic-container"] = true},
-    get_target_cooldowns = storage_ops.get_target_cooldowns,
-    theft_is_available = function(record, tick)
-      theft_check = {record = record, tick = tick}
-      return theft_available
-    end,
     start_target_run = function(record, entity, target, intent, tick)
       started_run = {record = record, entity = entity, target = target, intent = intent, tick = tick}
     end,
@@ -111,7 +102,7 @@ local function place_filled(name, item_name, count, position)
   return container, inventory
 end
 
--- A squirrel that roams towards a target which it saw from far away.
+-- A squirrel that roams towards a target which it saw from far away. It may steal again from TICK on.
 local function roaming_to(entity, target_type, item_name, intent)
   local coord = regions.position_to_region_coord(TARGET)
   return {
@@ -120,6 +111,7 @@ local function roaming_to(entity, target_type, item_name, intent)
     region_x = coord.x,
     region_y = coord.y,
     mode = "roam",
+    last_action_tick = TICK - constants.squirrel_action_cooldown,
     excursion_target = target_ops.serialize_target(entity, target_type, item_name, 1),
     excursion_intent = intent
   }
@@ -127,7 +119,6 @@ end
 
 local function assert_commits(record, expected)
   local tick = expected.tick or TICK
-  theft_check = nil
   started_run = nil
 
   assert.is_true(targeting.maybe_commit_roam_target(record, squirrel, tick))
@@ -141,13 +132,6 @@ local function assert_commits(record, expected)
   assert.equal(expected.count, started_run.target.count)
   assert.equal(expected.intent, started_run.intent)
   assert.equal(tick, started_run.tick)
-
-  -- A calm squirrel eats from a feeder without a theft check.
-  if expected.intent ~= "feed" then
-    assert.is_not_nil(theft_check)
-    assert.equal(record, theft_check.record)
-    assert.equal(tick, theft_check.tick)
-  end
 end
 
 local function assert_gives_up(record)
@@ -175,9 +159,9 @@ describe("squirrels.targeting arrival on a roam", function()
 
   it("only inspects the belt when it may not steal yet", function()
     set_habitat_pressure(constants.squirrel_mischief_pressure)
-    theft_available = false
     local belt = place_belt("iron-plate")
     local record = roaming_to(belt, "belt", "iron-plate", "steal")
+    record.last_action_tick = record.last_action_tick + 1
 
     assert_commits(record, {entity = belt, target_type = "belt", item_name = "iron-plate", count = 1, intent = "inspect"})
   end)
@@ -296,7 +280,7 @@ describe("squirrels.targeting gives up on arrival", function()
     local belt, record, expected = arrive_at_belt()
     assert_commits(record, expected)
 
-    targeting.note_target_cooldown(belt, TICK)
+    cooldowns.note_target_cooldown(belt, TICK)
     expected.tick = TICK + constants.squirrel_target_cooldown
     assert_commits(record, expected)
 
@@ -309,7 +293,7 @@ describe("squirrels.targeting gives up on arrival", function()
     assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
     assert.is_not_nil(record.excursion_target)
 
-    targeting.note_target_cooldown(belt, TICK)
+    cooldowns.note_target_cooldown(belt, TICK)
 
     assert_gives_up(record)
   end)
