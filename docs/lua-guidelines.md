@@ -92,6 +92,7 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 
 - `npm run check:types` and the editor both use EmmyLua, and both check the scripts and the tests. A finding blocks the merge. Shared settings are in `.emmyrc.json`.
 - Fix the cause of a warning, usually with a type annotation. Turn a warning off only on its own line, with the reason in a comment. Never turn off `undefined-field`, because it finds misspelled field names.
+- New code needs type annotations: write `---@param` and `---@return` for every new function in `scripts/`, local functions included, and add them to a function when you change its parameters or results. Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it. Without a type, the value is `any`, and no check sees a misspelled field. Do not write `any` to get around this.
 - Give a parameter that takes a region report or a cluster report its type, `RegionReport` or `ClusterReport` from `scripts/regions/factors.lua`. Without it, no check sees a misspelled field.
 - A `local` without a value that a `before_each` fills needs a type, for example `local squirrel ---@type LuaEntity?`.
 
