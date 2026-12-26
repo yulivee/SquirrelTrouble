@@ -15,6 +15,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # No `paths-ignore` above: the required jobs would then never report, and the pull request could not be merged.
+  changes:
+    name: Find changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needs-tests: ${{ steps.find.outputs.needs-tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: find
+        env:
+          # A pull request is checked out as a merge commit, and its first parent is `main`.
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then git fetch --depth 1 origin "$BASE"; fi
+          result="$(node scripts/needs-tests.js "$BASE")"
+          echo "needs-tests=$result" | tee -a "$GITHUB_OUTPUT"
+
   static:
     name: Node tests and luacheck
     runs-on: ubuntu-latest
@@ -32,6 +52,9 @@ jobs:
 
   types:
     name: Type check
+    needs: changes
+    # GitHub counts a skipped job as passed. When `changes` fails, its output is empty, and this job must run.
+    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +68,8 @@ jobs:
 
   runtime:
     name: Runtime tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
