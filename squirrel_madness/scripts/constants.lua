@@ -99,6 +99,7 @@ constants.squirrel_flee_min_distance_from_player = constants.chunk_size / 2
 constants.squirrel_flee_stuck_ticks = 8
 constants.squirrel_flee_progress_distance = 0.2
 constants.squirrel_flee_min_step_distance = 0.9
+constants.squirrel_flee_detour_ticks = 60 * 3
 constants.squirrel_belt_block_duration = 60 * 6
 constants.squirrel_belt_inspect_duration = 60 * 5
 constants.squirrel_belt_grab_interval = 10
