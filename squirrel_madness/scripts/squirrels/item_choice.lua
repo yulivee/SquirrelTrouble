@@ -76,6 +76,7 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
   end
 
   local best
+  local best_score
   local max_line_index = math.min(entity.get_max_transport_line_index(), constants.squirrel_transport_line_scan_limit)
 
   for line_index = 1, max_line_index do
@@ -87,10 +88,10 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
           local item_name = detail.stack.name
           local score = item_score(item_name, preferred_item_name)
 
-          if not best or score > best.score then
+          if not best or score > best_score then
             best = serialize_target(entity, "belt", item_name, 1)
             best.line_index = line_index
-            best.score = score
+            best_score = score
           end
         end
       end
@@ -100,7 +101,6 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
   if not best and allow_empty then
     best = serialize_target(entity, "belt", nil, 1)
     best.line_index = 1
-    best.score = 4
   end
 
   return best
@@ -118,21 +118,22 @@ local function choose_chest_item(entity, preferred_item_name)
   end
 
   local best
+  local best_score
   for _, item in ipairs(inventory.get_contents()) do
     local score = item_score(item.name, preferred_item_name)
 
-    if not best or score > best.score then
+    if not best or score > best_score then
       local prototype = prototypes.item[item.name]
       local stack_size = (prototype and prototype.stack_size) or 1
       best = serialize_target(entity, "chest", item.name, math.min(item.count or 1, stack_size))
-      best.score = score
+      best_score = score
     end
   end
 
   return best
 end
 
-local function choose_feeder_item(entity, report)
+local function choose_feeder_item(entity)
   if not constants.feeder_variant_by_name[entity.name] then
     return nil
   end
@@ -143,22 +144,18 @@ local function choose_feeder_item(entity, report)
     return nil
   end
 
-  local target = serialize_target(entity, "feeder", constants.names.nut, 1)
-  target.score = item_desirability(constants.names.nut)
-    + constants.squirrel_feeder_target_bonus
-    + math.min((report and report.habitat_pressure or 0) / 8, 10)
-  return target
+  return serialize_target(entity, "feeder", constants.names.nut, 1)
 end
 
 -- The most desirable item that the squirrel can take from the entity, as a target, or nil.
 -- With allow_empty_belt, an empty belt is a target without an item: a squirrel can still sit on it.
-local function choose_item(entity, target_type, preferred_item_name, report, allow_empty_belt)
+local function choose_item(entity, target_type, preferred_item_name, allow_empty_belt)
   if target_type == "belt" then
     return choose_belt_item(entity, preferred_item_name, allow_empty_belt)
   elseif target_type == "chest" then
     return choose_chest_item(entity, preferred_item_name)
   elseif target_type == "feeder" then
-    return choose_feeder_item(entity, report)
+    return choose_feeder_item(entity)
   end
 
   return nil

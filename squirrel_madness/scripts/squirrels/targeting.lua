@@ -50,7 +50,7 @@ function M.install(deps)
     end
 
     local candidate = serialize_target(entity, opportunity.target_type, opportunity.item_name, opportunity.count)
-    candidate.score = opportunity.base_score or 0
+    candidate.score = 0
     if candidate.item_name and record.last_loot_name == candidate.item_name then
       candidate.score = candidate.score + constants.squirrel_repeat_item_bonus
     end
@@ -86,7 +86,7 @@ function M.install(deps)
       return nil, nil
     end
 
-    local opportunity = choose_item(entity, target_type, record.last_loot_name, search.report, intent == "inspect")
+    local opportunity = choose_item(entity, target_type, record.last_loot_name, intent == "inspect")
     if not opportunity then
       return nil, nil
     end
@@ -188,12 +188,12 @@ function M.install(deps)
     return best
   end
 
-  local function refresh_target_from_entity(target_entity, target_type, preferred_item_name, report)
+  local function refresh_target_from_entity(target_entity, target_type, preferred_item_name)
     if target_type == "belt" and belt_is_protected(target_entity.surface.index, target_entity.position) then
       return nil
     end
 
-    local opportunity = choose_item(target_entity, target_type, preferred_item_name, report)
+    local opportunity = choose_item(target_entity, target_type, preferred_item_name)
     if not opportunity then
       return nil
     end
@@ -225,7 +225,7 @@ function M.install(deps)
     local state, report = squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick)
     record.state = state
 
-    local refreshed_target = refresh_target_from_entity(target_entity, focus.target_type, focus.item_name, report)
+    local refreshed_target = refresh_target_from_entity(target_entity, focus.target_type, focus.item_name)
     if not refreshed_target then
       set_excursion_focus(record, nil, nil)
       return false
