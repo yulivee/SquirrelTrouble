@@ -401,7 +401,7 @@ function M.install(deps)
 
           for _, squirrel_id in ipairs(squirrel_ids) do
             local record = storage_ops.get_squirrel_store()[squirrel_id]
-            if record then
+            if record and not record.relocated then
               -- A vanished squirrel keeps its record here: remove_vanished_squirrels drops its loot first.
               local entity = target_ops.resolve_entity_reference(record.entity)
               if entity then

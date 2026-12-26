@@ -17,6 +17,7 @@ local storage_ops = require("scripts.squirrels.storage")
 ---@field region_x integer
 ---@field region_y integer
 ---@field home_position MapPosition.struct
+---@field relocated true? a player relocated the squirrel, so it stays when no player is near
 ---@field state SquirrelState
 ---@field mode SquirrelMode
 ---@field intent SquirrelIntent? nil in the mode "blocking" means "steal"

@@ -261,6 +261,7 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   record.region_x = region_x
   record.region_y = region_y
   record.home_position = position_ops.clone(destination)
+  record.relocated = true
   flee.clear_squirrel_fear(record)
   record.state = "calm"
   record.mode = "idle"
