@@ -1015,6 +1015,42 @@ describe("runtime periodic refresh", function()
     assert.same({kept}, remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index))
   end)
 
+  it("forgets old region events far from every player and keeps the recent ones", function()
+    local windows = {
+      tree_loss_events = constants.recent_tree_loss_window,
+      squirrel_death_events = constants.squirrel_conflict_window,
+      rough_handling_events = constants.squirrel_conflict_window,
+      relocation_events = constants.squirrel_conflict_window
+    }
+    local note = {
+      tree_loss_events = regions.note_tree_loss,
+      squirrel_death_events = regions.note_squirrel_death,
+      rough_handling_events = regions.note_rough_handling,
+      relocation_events = regions.note_successful_relocation
+    }
+    local far = at(3000, 0)
+    local region ---@type Region
+    for field_name, window in pairs(windows) do
+      note[field_name](surface().index, far, 1, game.tick - window - 1)
+      region = note[field_name](surface().index, far, 1, game.tick - window)
+    end
+
+    run_refresh()
+
+    for field_name, window in pairs(windows) do
+      assert.same({{tick = game.tick - window, amount = 1}}, region[field_name], field_name)
+    end
+    assert.is_true(region.dirty)
+  end)
+
+  it("forgets the count of a belt without a squirrel", function()
+    storage.squirrel_belt_block_counts = {["1"] = 1}
+
+    run_refresh()
+
+    assert.same({}, storage.squirrel_belt_block_counts)
+  end)
+
   it("queues the regions again although the player did not move", function()
     run_refresh()
     storage.region_refresh_queue = {}

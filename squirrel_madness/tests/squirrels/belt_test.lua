@@ -115,6 +115,98 @@ describe("squirrels.belt submodule", function()
     assert.is_nil(record.belt_ride)
   end)
 
+  describe("with two squirrels on one belt", function()
+    local second_rider ---@type LuaEntity
+    local records ---@type SquirrelRecord[]
+
+    before_each(function()
+      second_rider = surface().create_entity({
+        name = constants.names.squirrel,
+        position = BELT_POS,
+        force = game.forces[constants.squirrel_force_name] or game.forces.player
+      }) --[[@as LuaEntity]]
+      records = {}
+      for id, entity in ipairs({rider, second_rider}) do
+        records[id] = ({squirrel_id = id, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
+        storage.squirrels[id] = records[id]
+        belt.begin_belt_ride(records[id], entity, belt_entity, 100)
+      end
+      assert.same({[tostring(belt_entity.unit_number)] = 2}, storage.squirrel_belt_block_counts)
+    end)
+
+    after_each(function()
+      second_rider.destroy()
+    end)
+
+    it("keeps the count through the cleanup until the last squirrel leaves", function()
+      local key = tostring(belt_entity.unit_number)
+
+      belt.forget_unused_belt_blocks()
+      assert.same({[key] = 2}, storage.squirrel_belt_block_counts)
+
+      belt.clear_belt_ride(records[1])
+      belt.forget_unused_belt_blocks()
+      assert.same({[key] = 1}, storage.squirrel_belt_block_counts)
+
+      belt.clear_belt_ride(records[2])
+      assert.same({}, storage.squirrel_belt_block_counts)
+    end)
+
+    it("forgets the count when the belt is gone", function()
+      belt_entity.destroy()
+
+      belt.clear_belt_ride(records[1])
+      assert.same({}, storage.squirrel_belt_block_counts)
+
+      belt.clear_belt_ride(records[2])
+      assert.same({}, storage.squirrel_belt_block_counts)
+    end)
+
+    it("keeps the count of a new belt on the same tile", function()
+      belt_entity.destroy()
+      belt_entity = surface().create_entity({
+        name = "transport-belt",
+        position = BELT_POS,
+        force = game.forces.player,
+        direction = defines.direction.east
+      }) --[[@as LuaEntity]]
+      belt.clear_belt_ride(records[2])
+      belt.begin_belt_ride(records[2], second_rider, belt_entity, 110)
+
+      belt.clear_belt_ride(records[1])
+
+      assert.same({[tostring(belt_entity.unit_number)] = 1}, storage.squirrel_belt_block_counts)
+    end)
+  end)
+
+  it("forgets the count of a replaced belt when the squirrel rides on to the next belt", function()
+    belt_entity.destroy()
+    local belts = {} ---@type LuaEntity[]
+    for index = 1, 2 do
+      belts[index] = surface().create_entity({
+        name = "transport-belt",
+        position = {x = BELT_POS.x + index - 1, y = BELT_POS.y},
+        force = game.forces.player,
+        direction = defines.direction.east
+      }) --[[@as LuaEntity]]
+    end
+    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
+    belt.begin_belt_ride(record, rider, belts[1], 100)
+    belts[1].destroy()
+    belt_entity = surface().create_entity({
+      name = "transport-belt",
+      position = BELT_POS,
+      force = game.forces.player,
+      direction = defines.direction.east
+    }) --[[@as LuaEntity]]
+
+    belt.advance_belt_ride(record, rider, 130)
+
+    assert.equal(belts[2], record.belt_ride.belt.entity)
+    assert.same({[tostring(belts[2].unit_number)] = 1}, storage.squirrel_belt_block_counts)
+    belts[2].destroy()
+  end)
+
   describe("on an underground belt", function()
     local entrance ---@type LuaEntity?
     local exit ---@type LuaEntity?

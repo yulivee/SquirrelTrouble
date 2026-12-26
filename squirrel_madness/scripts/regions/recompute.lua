@@ -59,7 +59,7 @@ end
 ---@param tick integer
 ---@param window integer
 ---@return number
-local function prune_recent_events(events, tick, window)
+function M.prune_recent_events(events, tick, window)
   local cutoff_tick = tick - window
   local total = 0 ---@type number
   local write_index = 1
@@ -128,14 +128,14 @@ function M.recompute_region(surface, region_x, region_y, tick)
 
   local empty_feeders = math.max(feeder_count - stocked_feeders, 0)
   local rolling_pollution = note_pollution(region, sample_region_pollution(surface, area), current_tick)
-  local recent_tree_loss = prune_recent_events(region.tree_loss_events, current_tick, constants.recent_tree_loss_window)
-  local recent_squirrel_deaths = prune_recent_events(region.squirrel_death_events, current_tick, constants.squirrel_conflict_window)
-  local recent_rough_handling = prune_recent_events(
+  local recent_tree_loss = M.prune_recent_events(region.tree_loss_events, current_tick, constants.recent_tree_loss_window)
+  local recent_squirrel_deaths = M.prune_recent_events(region.squirrel_death_events, current_tick, constants.squirrel_conflict_window)
+  local recent_rough_handling = M.prune_recent_events(
     region.rough_handling_events,
     current_tick,
     constants.squirrel_conflict_window
   )
-  local recent_relocations = prune_recent_events(region.relocation_events, current_tick, constants.squirrel_conflict_window)
+  local recent_relocations = M.prune_recent_events(region.relocation_events, current_tick, constants.squirrel_conflict_window)
   local canopy_score = math_ops.clamp((tree_count / constants.full_canopy_tree_count) * 100, 0, 100)
   local nut_tree_bonus = math_ops.clamp(
     (nut_tree_count + harvested_nut_tree_count) * constants.nut_tree_bonus_per_tree,
