@@ -127,12 +127,13 @@ local function dirties_region(action)
   return raw_region(ORIGIN).dirty
 end
 
----@param entries table
----@return table
+---@generic T
+---@param entries table<any, T>
+---@return T
 local function only_entry(entries)
   assert.equal(1, table_size(entries))
   local _, entry = next(entries)
-  ---@cast entry table
+  ---@cast entry -?
   return entry
 end
 
@@ -320,7 +321,7 @@ describe("runtime entity creation", function()
     end))
 
     assert.same({"message.squirrel-madness-feeder-placed"}, messages)
-    local record = only_entry(storage.feeders)
+    local record = only_entry(storage.feeders --[[@as table<integer, FeederRecord>]])
     assert.equal(surface().index, record.surface_index)
     assert.equal(0, record.nut_count)
     assert.is_true(feeders.is_feeder_entity(surface().find_entities_filtered({
@@ -452,7 +453,7 @@ describe("runtime entity removal", function()
       return #storage.pending_entity_replacements == 0
     end, function()
       assert.is_not_nil(surface().find_entity(constants.names.nut_tree_harvested, position))
-      assert.same(position, only_entry(storage.harvested_nut_trees).position)
+      assert.same(position, only_entry(storage.harvested_nut_trees --[[@as table<integer, TrackedTree>]]).position)
     end)
   end)
 
@@ -574,7 +575,7 @@ describe("runtime entity removal", function()
     squirrel.die(player().force, player().character)
 
     assert.same({death = 1}, incidents_by_kind())
-    assert.equal(player().index, only_entry(storage.squirrel_incidents).player_index)
+    assert.equal(player().index, only_entry(storage.squirrel_incidents --[[@as table<integer, Incident>]]).player_index)
     assert.equal(1, report_at(ORIGIN).recent_squirrel_deaths)
     assert.is_nil(selection.squirrel.state(player().index))
     assert.equal(0, table_size(storage.squirrels))
@@ -646,7 +647,7 @@ describe("runtime squirrel damage", function()
   it("reports rough handling when the engineer is the cause", function()
     hurt_by(player().character, spawn("car", at(-10, 0)))
 
-    local incident = only_entry(storage.squirrel_incidents)
+    local incident = only_entry(storage.squirrel_incidents --[[@as table<integer, Incident>]])
     assert.equal("rough-handling", incident.kind)
     assert.equal(player().index, incident.player_index)
     assert.equal(game.tick, incident.tick)
@@ -708,7 +709,7 @@ describe("runtime player events", function()
 
       step_to(at(10, 0))
 
-      local incident = only_entry(storage.squirrel_incidents)
+      local incident = only_entry(storage.squirrel_incidents --[[@as table<integer, Incident>]])
       assert.equal("rough-handling", incident.kind)
       assert.equal(player().index, incident.player_index)
       assert.equal(game.tick, incident.tick)
@@ -752,7 +753,7 @@ describe("runtime player events", function()
 
     step_to(at(10, 0))
 
-    assert.same(at(10, 0.25), only_entry(storage.squirrel_incidents).position)
+    assert.same(at(10, 0.25), only_entry(storage.squirrel_incidents --[[@as table<integer, Incident>]]).position)
   end)
 
   it("shows a feeder's radius while the player selects it", function()
@@ -944,7 +945,7 @@ describe("runtime tick", function()
   it("starts the retaliation wave three seconds after a kill", function()
     local squirrel = spawn_squirrel(at(5, 0))
     squirrel.die(player().force, player().character)
-    local state = only_entry(storage.squirrel_retaliation)
+    local state = only_entry(storage.squirrel_retaliation --[[@as table<string, RetaliationState>]])
 
     run_tick(game.tick + 179)
     assert.is_nil(state.last_wave)
