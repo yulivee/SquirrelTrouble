@@ -11,6 +11,7 @@ local target_is_on_cooldown = cooldowns.target_is_on_cooldown
 local theft_is_available = cooldowns.theft_is_available
 local choose_belt_item = item_choice.choose_belt_item
 local choose_item = item_choice.choose_item
+local item_desirability = item_choice.item_desirability
 local state_wander_distance = intent_ops.state_wander_distance
 local state_local_target_radius = intent_ops.state_local_target_radius
 local local_target_intent = intent_ops.local_target_intent
@@ -59,6 +60,26 @@ local function belt_is_protected(surface_index, position)
   return feeders.find_protecting_feeder(surface_index, position) ~= nil
 end
 
+-- How much a squirrel likes what it finds at a target. The bonus for the item that it stole last is not
+-- part of it, because build_squirrel_target adds that bonus.
+---@param target_type string
+---@param item_name string? nil for an empty belt
+---@param report RegionReport?
+---@return number
+local function target_desirability(target_type, item_name, report)
+  if not item_name then
+    return 4
+  end
+
+  local desirability = item_desirability(item_name)
+  if target_type == "feeder" then
+    local habitat_pressure = report and report.habitat_pressure or 0
+    desirability = desirability + 18 + math.min(habitat_pressure / 8, 10)
+  end
+
+  return desirability
+end
+
 -- Returns the entity as a target and what the squirrel wants to do there, or nil.
 local function consider_scanned_target(search, entity, target_type)
   local record = search.record
@@ -82,7 +103,12 @@ local function consider_scanned_target(search, entity, target_type)
   end
 
   local candidate = build_squirrel_target(record, opportunity, search.origin_position, search.max_distance_from_origin, search.max_distance_from_home)
-  if candidate and intent == "inspect" then
+  if not candidate then
+    return nil, nil
+  end
+
+  candidate.score = candidate.score + target_desirability(target_type, candidate.item_name, search.report)
+  if intent == "inspect" then
     candidate.score = candidate.score + search.inspect_bonus
   end
 
