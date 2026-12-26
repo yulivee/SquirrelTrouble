@@ -112,6 +112,18 @@ describe("squirrels.chest_theft of one squirrel at a chest", function()
     assert.is_falsy(cooldowns.target_is_on_cooldown(chest, TICK))
   end)
 
+  it("ends when an old save sent the squirrel to steal from a forest stash", function()
+    local stash = place(constants.names.stash, BELT_POSITION)
+    assert.equal(5, stash.insert({name = "iron-plate", count = 5}))
+
+    start_theft(record, "approach", target_ops.serialize_target(stash, "chest", "iron-plate", 3))
+    squirrels.on_tick(TICK)
+
+    assert_went_home_without_theft(record)
+    assert.equal(5, stash.get_item_count("iron-plate"))
+    assert.is_falsy(cooldowns.target_is_on_cooldown(stash, TICK))
+  end)
+
   it("puts the chest on cooldown and makes the squirrel wait", function()
     local chest = place("wooden-chest", BELT_POSITION)
     assert.equal(5, chest.insert({name = "iron-plate", count = 5}))
@@ -144,49 +156,58 @@ describe("squirrels.chest_theft in the game loop", function()
     theft_scene.expect_rate_limited_thefts()
   end)
 
-  local function start_chest_scenario(trees_to_fell, on_finished, quality, each_tick)
+  local function start_container_scenario(name, trees_to_fell, on_finished, quality, each_tick)
     local trees = spawn_forest(18, CHEST_ORIGIN)
     remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
     player().teleport({x = CHEST_ORIGIN.x - 12, y = CHEST_ORIGIN.y}, surface())
-    local chest = track_entity(surface().create_entity({
-      name = "wooden-chest",
+    local container = track_entity(surface().create_entity({
+      name = name,
       position = {x = CHEST_ORIGIN.x + 8, y = CHEST_ORIGIN.y - 4},
       force = game.forces.player
     }))
-    local inventory = chest.get_inventory(defines.inventory.chest)
+    local inventory = container.get_inventory(defines.inventory.chest)
     assert.equal(80, inventory.insert({name = "iron-gear-wheel", count = 80, quality = quality}))
     fell_trees(trees, trees_to_fell)
 
     run_real_ticks(function()
       on_finished(inventory.get_item_count("iron-gear-wheel"))
-    end, each_tick)
+    end, each_tick and function()
+      each_tick(inventory.get_item_count("iron-gear-wheel"))
+    end)
   end
 
   it("leaves chests alone while the habitat pressure is low", function()
-    start_chest_scenario(0, function(remaining)
+    start_container_scenario("wooden-chest", 0, function(remaining)
       assert.equal(80, remaining)
     end)
   end)
 
   it("steals from a chest under high habitat pressure and stashes the loot", function()
-    start_chest_scenario(8, function(remaining)
+    start_container_scenario("wooden-chest", 8, function(remaining)
       assert.equal(0, remaining)
       assert.equal(80, theft_scene.stolen_total(CHEST_ORIGIN, "iron-gear-wheel"))
     end)
   end)
 
+  -- The same place and pressure as in the test before, where a squirrel empties a chest.
+  it("leaves a forest stash alone under high habitat pressure", function()
+    local fewest = 80
+    start_container_scenario(constants.names.stash, 8, function()
+      assert.equal(80, fewest)
+    end, nil, function(remaining)
+      -- A squirrel can bring its loot back, so the last tick is not enough.
+      fewest = math.min(fewest, remaining)
+    end)
+  end)
+
   it("keeps the quality of loot from a chest until it is in the stash", function()
     local quality = "quality-unknown"
-    local most_stashed = 0
-    start_chest_scenario(8, function()
-      assert.equal(80, most_stashed)
-    end, quality, function()
-      -- A squirrel can take the loot out of the stash again, so the last tick is not enough.
+    start_container_scenario("wooden-chest", 8, function()
       local stashed = 0
       for _, stash in ipairs(surface().find_entities_filtered({area = square_area(CHEST_ORIGIN, 64), name = constants.names.stash})) do
         stashed = stashed + stash.get_inventory(defines.inventory.chest).get_item_count({name = "iron-gear-wheel", quality = quality})
       end
-      most_stashed = math.max(most_stashed, stashed)
-    end)
+      assert.equal(80, stashed)
+    end, quality)
   end)
 end)

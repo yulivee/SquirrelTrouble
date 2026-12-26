@@ -119,6 +119,13 @@ describe("squirrels.item_choice rules", function()
     assert.is_nil(item_choice.choose_item(place_belt({"wood"}), "chest"))
   end)
 
+  it("does not treat a forest stash as a chest", function()
+    local stash = place(constants.names.stash)
+    assert.equal(5, stash.insert({name = "iron-plate", count = 5}))
+
+    assert.is_nil(item_choice.choose_item(stash, "chest"))
+  end)
+
   it("treats a chest neither as a feeder nor as a belt", function()
     local chest = place("wooden-chest")
     assert.equal(5, chest.insert({name = constants.names.nut, count = 5}))

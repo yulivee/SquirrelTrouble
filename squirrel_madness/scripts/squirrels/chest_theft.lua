@@ -1,5 +1,6 @@
 -- A squirrel steals from a chest.
 
+local constants = require("scripts.constants")
 local carrying_ops = require("scripts.squirrels.carrying")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local modes = require("scripts.squirrels.modes")
@@ -29,8 +30,10 @@ end
 local function perform_chest_theft(record, entity, tick)
   local chest = resolve_target_reference(record.surface_index, record.target)
   local inventory = chest and chest.get_inventory(defines.inventory.chest)
+  -- Squirrels do not steal from a forest stash, but one from an old save can still be on its way to it.
+  local is_stash = chest and chest.name == constants.names.stash
   -- Another squirrel of the region can have stolen since this one set out.
-  if not (inventory and theft_is_available(record, tick)) then
+  if is_stash or not (inventory and theft_is_available(record, tick)) then
     send_home(record, entity, tick)
     return
   end
