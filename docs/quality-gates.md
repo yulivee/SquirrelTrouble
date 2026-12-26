@@ -1,6 +1,6 @@
 # Quality Gates — squirrel_madness
 
-`npm run lint:lua` runs luacheck and first `npm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
+`npm run lint:lua` runs luacheck and `npm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
 Two gates go beyond `npm test`: the **CRAP check** finds complex functions with too few tests and blocks a merge. **Mutation tests** find tests that do not notice wrong code, and block nothing.
 
