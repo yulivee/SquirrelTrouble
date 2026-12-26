@@ -11,6 +11,24 @@ local CHEST_TYPES = {
   ["logistic-container"] = true
 }
 
+-- An item gets the bonus of each row that has a word in the item name.
+local NAME_BONUSES = {
+  {bonus = 60, words = {"science-pack"}},
+  {bonus = 45, words = {"circuit", "module"}},
+  {bonus = 25, words = {"steel", "iron", "copper"}},
+  {bonus = 20, words = {"wood", "gear", "stick", "coal"}}
+}
+
+local function contains_any(text, words)
+  for _, word in ipairs(words) do
+    if string.find(text, word, 1, true) then
+      return true
+    end
+  end
+
+  return false
+end
+
 local function item_desirability(item_name)
   local prototype = prototypes.item[item_name]
   if not prototype then
@@ -24,29 +42,10 @@ local function item_desirability(item_name)
     score = score + 75
   end
 
-  if string.find(lower_name, "science%-pack") then
-    score = score + 60
-  end
-
-  if string.find(lower_name, "circuit", 1, true) or string.find(lower_name, "module", 1, true) then
-    score = score + 45
-  end
-
-  if
-    string.find(lower_name, "steel", 1, true)
-    or string.find(lower_name, "iron", 1, true)
-    or string.find(lower_name, "copper", 1, true)
-  then
-    score = score + 25
-  end
-
-  if
-    string.find(lower_name, "wood", 1, true)
-    or string.find(lower_name, "gear", 1, true)
-    or string.find(lower_name, "stick", 1, true)
-    or string.find(lower_name, "coal", 1, true)
-  then
-    score = score + 20
+  for _, row in ipairs(NAME_BONUSES) do
+    if contains_any(lower_name, row.words) then
+      score = score + row.bonus
+    end
   end
 
   if prototype.fuel_value and prototype.fuel_value > 0 then
@@ -58,6 +57,16 @@ local function item_desirability(item_name)
   end
 
   score = score + math.min((prototype.stack_size or 1) / 20, 10)
+  return score
+end
+
+-- A squirrel likes an item more when it is the preferred one, for example the one it stole last.
+local function item_score(item_name, preferred_item_name)
+  local score = item_desirability(item_name)
+  if item_name == preferred_item_name then
+    score = score + constants.squirrel_repeat_item_bonus
+  end
+
   return score
 end
 
@@ -76,10 +85,7 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
       for _, detail in ipairs(line.get_detailed_contents()) do
         if detail.stack and detail.stack.valid_for_read and (not quality or detail.stack.quality.name == quality) then
           local item_name = detail.stack.name
-          local score = item_desirability(item_name)
-          if preferred_item_name and preferred_item_name == item_name then
-            score = score + constants.squirrel_repeat_item_bonus
-          end
+          local score = item_score(item_name, preferred_item_name)
 
           if not best or score > best.score then
             best = serialize_target(entity, "belt", item_name, 1)
@@ -100,8 +106,9 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
   return best
 end
 
+-- A feeder is a container too, but a squirrel eats from it and does not steal from it.
 local function choose_chest_item(entity, preferred_item_name)
-  if not CHEST_TYPES[entity.type] or entity.type == "infinity-container" then
+  if not CHEST_TYPES[entity.type] or constants.feeder_variant_by_name[entity.name] then
     return nil
   end
 
@@ -112,10 +119,7 @@ local function choose_chest_item(entity, preferred_item_name)
 
   local best
   for _, item in ipairs(inventory.get_contents()) do
-    local score = item_desirability(item.name)
-    if preferred_item_name and preferred_item_name == item.name then
-      score = score + constants.squirrel_repeat_item_bonus
-    end
+    local score = item_score(item.name, preferred_item_name)
 
     if not best or score > best.score then
       local prototype = prototypes.item[item.name]
@@ -146,9 +150,22 @@ local function choose_feeder_item(entity, report)
   return target
 end
 
+-- The most desirable item that the squirrel can take from the entity, as a target, or nil.
+-- With allow_empty_belt, an empty belt is a target without an item: a squirrel can still sit on it.
+local function choose_item(entity, target_type, preferred_item_name, report, allow_empty_belt)
+  if target_type == "belt" then
+    return choose_belt_item(entity, preferred_item_name, allow_empty_belt)
+  elseif target_type == "chest" then
+    return choose_chest_item(entity, preferred_item_name)
+  elseif target_type == "feeder" then
+    return choose_feeder_item(entity, report)
+  end
+
+  return nil
+end
+
 return {
   item_desirability = item_desirability,
   choose_belt_item = choose_belt_item,
-  choose_chest_item = choose_chest_item,
-  choose_feeder_item = choose_feeder_item
+  choose_item = choose_item
 }

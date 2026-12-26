@@ -86,6 +86,7 @@ local serialize_target = target_ops.serialize_target
 local resolve_target_reference = target_ops.resolve_target_reference
 
 local note_target_cooldown = cooldowns.note_target_cooldown
+local note_theft = cooldowns.note_theft
 local theft_is_available = cooldowns.theft_is_available
 local state_wander_distance = intent_ops.state_wander_distance
 
@@ -353,10 +354,6 @@ local deposit = carrying_ops.deposit
 local spill = carrying_ops.spill
 local set_carrying = carrying_ops.set_carrying
 
-local function region_from_record(record)
-  return get_region_activity(record.surface_index, record.region_x, record.region_y)
-end
-
 local function start_retreat(record, entity, tick)
   local stash = ensure_stash(record, record.carrying, record.home_position)
   clear_belt_ride(record)
@@ -596,9 +593,7 @@ local function perform_belt_theft(record, entity, tick)
   set_carrying(record, entity, item_name, removed, quality)
 
   if started_empty_handed then
-    record.last_action_tick = tick
-    local activity = region_from_record(record)
-    activity.last_theft_tick = tick
+    note_theft(record, tick)
   end
 
   if carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then
@@ -651,10 +646,8 @@ local function perform_chest_scavenge(record, entity, tick)
   end
 
   set_carrying(record, entity, item_name, removed, quality)
-  record.last_action_tick = tick
+  note_theft(record, tick)
   note_target_cooldown(chest, tick)
-  local activity = region_from_record(record)
-  activity.last_theft_tick = tick
   start_retreat(record, entity, tick)
   return true
 end

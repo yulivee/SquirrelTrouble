@@ -39,11 +39,10 @@ local function state_local_target_radius(state)
   return nil
 end
 
-local function state_can_steal(state)
-  return state == "mischievous" or state == "agitated" or state == "grieving"
-end
-
-local function local_target_intent(state, report, target_type, can_theft)
+-- What the squirrel does with the target ("feed", "inspect", or "steal"), or nil when it leaves the
+-- target alone. theft_available is the answer of cooldowns.theft_is_available; the state and the
+-- habitat pressure are checked here.
+local function local_target_intent(state, report, target_type, theft_available)
   if target_type == "feeder" then
     return "feed"
   end
@@ -52,7 +51,7 @@ local function local_target_intent(state, report, target_type, can_theft)
     return target_type == "belt" and "inspect" or nil
   end
 
-  if can_theft then
+  if theft_available then
     if target_type == "belt" then
       return "steal"
     end
@@ -68,6 +67,5 @@ end
 return {
   state_wander_distance = state_wander_distance,
   state_local_target_radius = state_local_target_radius,
-  state_can_steal = state_can_steal,
   local_target_intent = local_target_intent
 }

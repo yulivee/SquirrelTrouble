@@ -31,8 +31,15 @@ local function theft_is_available(record, tick)
   return tick >= (activity.last_theft_tick + constants.squirrel_region_action_cooldown)
 end
 
+-- From now on, the squirrel and its region wait before the next theft.
+local function note_theft(record, tick)
+  record.last_action_tick = tick
+  region_from_record(record).last_theft_tick = tick
+end
+
 return {
   target_is_on_cooldown = target_is_on_cooldown,
   note_target_cooldown = note_target_cooldown,
-  theft_is_available = theft_is_available
+  theft_is_available = theft_is_available,
+  note_theft = note_theft
 }
