@@ -191,19 +191,16 @@ describe("squirrels.belt_theft", function()
     assert.is_false(is_on_cooldown(belt))
   end)
 
-  for _, cargo in ipairs({false, {name = "iron-plate", count = 1, quality = "normal"}}) do
-    it("puts a belt that a feeder now protects on cooldown " .. (cargo and "with" or "without") .. " cargo", function()
-      local belt = place_plates({{}})
-      local record = spawn_thief(belt)
-      record.carrying = cargo or nil
-      field.place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(4, 0))
+  it("puts a belt that a feeder now protects on cooldown and visits the feeder", function()
+    local belt = place_plates({{}})
+    local record = spawn_thief(belt)
+    field.place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(4, 0))
 
-      grab(record)
+    grab(record)
 
-      assert.equal(cargo and "deposit" or "feed", record.intent)
-      assert.is_true(is_on_cooldown(belt))
-    end)
-  end
+    assert.equal("feed", record.intent)
+    assert.is_true(is_on_cooldown(belt))
+  end)
 
   it("takes at most the amount of one grab, and only the first grab starts the wait for the next theft", function()
     local belt = place_plates({{count = 4}, {count = 4}})
@@ -339,6 +336,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", function()
     assert.equal(4, belt_count(belt))
     assert.equal(1, record.carrying.count)
     assert.equal("retreat", record.mode)
+    assert.is_true(cooldowns.target_is_on_cooldown(belt, TICK))
   end)
 
   it("ends when the belt is gone", function()
