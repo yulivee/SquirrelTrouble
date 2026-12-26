@@ -10,7 +10,7 @@ local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
 local targeting = require("scripts.squirrels.targeting")
 local render_ops = require("scripts.squirrels.render")
-local carrying_module = require("scripts.squirrels.carrying")
+local carrying_ops = require("scripts.squirrels.carrying")
 local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
 local debug_module = require("scripts.squirrels.debug")
@@ -96,7 +96,6 @@ local sync_render = render_ops.sync_render
 
 local set_record_stash = stash_ops.set_record_stash
 local inventory_total_count = stash_ops.inventory_total_count
-local ensure_stash = stash_ops.ensure_stash
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
@@ -159,11 +158,6 @@ local current_fear_position = flee_ops.current_fear_position
 local set_squirrel_fear = flee_ops.set_squirrel_fear
 local flee_is_stuck = flee_ops.flee_is_stuck
 local start_flee = flee_ops.start_flee
-
-local carrying_ops = carrying_module.install({
-  sync_render = sync_render,
-  ensure_stash = ensure_stash
-})
 
 local carrying_remaining_capacity = carrying_ops.carrying_remaining_capacity
 local deposit = carrying_ops.deposit
