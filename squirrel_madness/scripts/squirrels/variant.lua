@@ -12,6 +12,24 @@ local get_squirrel_store = storage_ops.get_squirrel_store
 local get_ignored_removals = storage_ops.get_ignored_removals
 local resolve_entity_reference = target_ops.resolve_entity_reference
 
+local function create_variant_entity(entity, name, direction)
+  local replacement = entity.surface.create_entity({
+    name = name,
+    position = entity.position,
+    force = entity.force,
+    create_build_effect_smoke = false,
+    spawn_decorations = false
+  })
+  if not (replacement and replacement.valid) then
+    return nil
+  end
+
+  replacement.health = math.min(entity.health or replacement.health, replacement.max_health or replacement.health)
+  replacement.direction = direction
+  replacement.orientation = direction_to_orientation(direction)
+  return replacement
+end
+
 local function ensure_entity_variant(record, desired_name, direction)
   local entity = record and resolve_entity_reference(record.entity) or nil
   if not (record and entity and entity.valid) then
@@ -28,20 +46,10 @@ local function ensure_entity_variant(record, desired_name, direction)
 
   destroy_render(record)
 
-  local replacement = entity.surface.create_entity({
-    name = desired_name,
-    position = entity.position,
-    force = entity.force,
-    create_build_effect_smoke = false,
-    spawn_decorations = false
-  })
-  if not (replacement and replacement.valid) then
+  local replacement = create_variant_entity(entity, desired_name, direction or entity.direction)
+  if not replacement then
     return entity
   end
-
-  replacement.health = math.min(entity.health or replacement.health, replacement.max_health or replacement.health)
-  replacement.direction = direction or entity.direction
-  replacement.orientation = direction_to_orientation(direction or entity.direction)
 
   if entity.unit_number then
     get_ignored_removals()[entity.unit_number] = true

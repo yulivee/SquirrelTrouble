@@ -18,7 +18,6 @@ local next_squirrel_id = storage_ops.next_squirrel_id
 local get_surface_region_index = storage_ops.get_surface_region_index
 local get_region_squirrel_entry = storage_ops.get_region_squirrel_entry
 local get_entity_squirrel_index = storage_ops.get_entity_squirrel_index
-local get_stash_target_counts = storage_ops.get_stash_target_counts
 
 local function replace_record_entity(record, replacement)
   if not (record and replacement and replacement.valid and replacement.unit_number) then
@@ -49,11 +48,6 @@ local function index_record(record)
 
   if record.entity_unit_number then
     get_entity_squirrel_index()[record.entity_unit_number] = record.squirrel_id
-  end
-
-  if record.stash_id then
-    local target_counts = get_stash_target_counts()
-    target_counts[record.stash_id] = (target_counts[record.stash_id] or 0) + 1
   end
 end
 
