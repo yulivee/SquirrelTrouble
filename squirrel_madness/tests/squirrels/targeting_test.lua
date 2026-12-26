@@ -1,6 +1,7 @@
 -- Behavioral tests for scripts/squirrels/targeting.lua. In the first group, a squirrel in a
--- forest searches for a target. In the second group, it chooses among several real belts,
--- chests, and feeders on an empty field.
+-- forest searches for a target. In the second group, a squirrel in a forest picks a target by
+-- itself while the game runs. In the third group, it chooses among several real belts, chests,
+-- and feeders on an empty field.
 
 local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
@@ -201,7 +202,7 @@ describe("squirrels.targeting search among several targets", function()
     assert.equal(far_feeder, targeting.find_excursion_target(record, "calm", field.report(0), TICK, at(0, 0)).entity)
 
     belt.destroy()
-    belt_at(-9, -9, "automation-science-pack")
+    belt_at(-10, -6, "automation-science-pack")
     local near_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(1, 0))
 
     assert.equal(near_feeder, local_target(record, "calm").entity)
