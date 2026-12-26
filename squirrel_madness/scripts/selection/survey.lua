@@ -7,7 +7,7 @@ local technologies = require("scripts.util.technologies")
 ---@class SurveySelectionState : SelectionState
 ---@field powered boolean?
 ---@field region_count integer
----@field member_regions RegionCoord[]
+---@field member_regions ClusterMember[]
 ---@field exact_radius number
 ---@field tree_count integer
 ---@field forest_health number

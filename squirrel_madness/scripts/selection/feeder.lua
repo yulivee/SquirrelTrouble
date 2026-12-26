@@ -12,6 +12,7 @@ local lifecycle = require("scripts.selection.lifecycle")
 return lifecycle.new({
   storage_key = "feeder_selection_overlays",
   matches = feeders.is_feeder_entity,
+  ---@param _ LuaPlayer
   ---@param feeder LuaEntity
   ---@return SelectionContent?
   describe = function(_, feeder)

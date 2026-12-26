@@ -7,7 +7,7 @@ local recompute = require("scripts.regions.recompute")
 
 local M = {}
 
----@param members {region_x: integer, region_y: integer}[]
+---@param members ClusterMember[]
 local function sort_cluster_members(members)
   table.sort(members, function(left, right)
     if left.region_x ~= right.region_x then

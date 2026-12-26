@@ -54,6 +54,11 @@ local factors = {}
 ---@field recent_conflict_window_ticks integer
 ---@field last_updated_tick integer
 
+-- A region that a cluster report sums up.
+---@class ClusterMember
+---@field region_x integer
+---@field region_y integer
+
 ---@class ClusterReport : RegionReportBase
 ---@field scope "cluster"
 ---@field anchor_region_x integer
@@ -61,7 +66,7 @@ local factors = {}
 ---@field seed_region_x integer
 ---@field seed_region_y integer
 ---@field region_count integer
----@field member_regions {region_x: integer, region_y: integer}[]
+---@field member_regions ClusterMember[]
 ---@field bounds {min_region_x: integer, max_region_x: integer, min_region_y: integer, max_region_y: integer}
 
 -- name         field of the region
