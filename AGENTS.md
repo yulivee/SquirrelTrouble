@@ -36,7 +36,7 @@
   - one group of tests while you work: `node scripts/test-factorio.js run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space)
   - watch mode: `npm run test:watch`
   - with a game window: `npm run test:gui`
-- After a change to Lua code, also run `npm run lint:lua` (2 s) and `npm run check:types` (about 30 s), and fix every finding. They need no game ([scripts/check-lua.sh](scripts/check-lua.sh)).
+- After a change to Lua code, also run `npm run lint:lua` (2 s) and `npm run check:types` (about 10 s), and fix every finding. They need no game ([scripts/check-lua.sh](scripts/check-lua.sh)).
 - After a change to Lua code in `scripts/`, also run `npm run check:crap` (about 1 minute). It fails when a function is complex and badly tested. When it fails, before you change `tools/crap-baseline.json`, to set up a new machine (Windows, WSL, or Linux), and to find weak tests with mutation tests, read and follow [docs/quality-gates.md](docs/quality-gates.md).
 - GitHub Actions runs the Node tests, both Lua checks, all runtime tests, and the CRAP check on every pull request ([.github/workflows/checks.yml](.github/workflows/checks.yml)). A failure blocks the merge into `main`. Keep the zip in `tools/factorio-test/`: it is the FactorioTest mod that this job installs, not a release of our mod, and [its README](tools/factorio-test/README.md) says why it is committed.
 - Start Factorio only through these commands, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.

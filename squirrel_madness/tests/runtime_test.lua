@@ -775,7 +775,8 @@ describe("runtime map and research events", function()
       surface().request_to_generate_chunks({x = chunk.x * 32 + 16, y = chunk.y * 32 + 16}, 0)
       surface().force_generate_chunk_requests()
 
-      assert.is_true(storage.seeded_chunks[surface().index]["180,-165"])
+      local seeded_chunks = storage.seeded_chunks ---@type table<integer, table<string, boolean>>?
+      assert.is_true(seeded_chunks[surface().index]["180,-165"])
     end)
   end)
 
@@ -788,7 +789,8 @@ describe("runtime map and research events", function()
     technology.researched = true
     technology.researched = researched
 
-    assert.is_true(storage.force_tutorials[player().force.index].arboriculture_hint)
+    local tutorials = storage.force_tutorials ---@type table<integer, table<string, boolean>>?
+    assert.is_true(tutorials[player().force.index].arboriculture_hint)
   end)
 end)
 
