@@ -87,9 +87,18 @@ local function copy_orders(source, target)
   if last_user then
     target.last_user = last_user
   end
+  -- With the player, because undo could not cancel an order otherwise. This adds an entry to the undo list.
   if source.to_be_deconstructed() then
-    -- With the player, because undo could not cancel the order otherwise. This adds an entry to the undo list.
     target.order_deconstruction(source.force, last_user)
+  end
+  local upgrade, upgrade_quality = source.get_upgrade_target()
+  if upgrade then
+    -- The game upgrades a feeder only to another quality of the same variant.
+    target.order_upgrade({
+      target = {name = target.name, quality = upgrade_quality},
+      force = source.force,
+      player = last_user
+    })
   end
 end
 
@@ -135,6 +144,8 @@ local function replace_variant(entity, target_name)
     force = entity.force,
     direction = entity.direction,
     quality = entity.quality,
+    -- A superforced blueprint puts a ghost on a feeder that robots still have to remove.
+    preserve_ghosts_and_corpses = true,
     spill = false
   })
   if not (replacement and replacement.valid) then
