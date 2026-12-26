@@ -171,6 +171,34 @@ describe("feeders.module tracking", function()
     assert.is_not_nil(storage.feeders[swapped.unit_number])
   end)
 
+  it("keeps the quality of a feeder when it gets its first nuts and when it becomes empty", function()
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    local quality = "quality-unknown"
+    local feeder = surface().create_entity({
+      name = constants.names.feeder_empty,
+      position = ORIGIN,
+      force = "player",
+      quality = quality
+    })
+    assert.is_not_nil(feeder)
+    ---@cast feeder -?
+    assert.equal(quality, feeder.quality.name)
+    feeder.get_inventory(defines.inventory.chest).insert({name = constants.names.nut, count = 1})
+
+    local filled = feeders.sync_entity(feeder)
+    assert.is_not_nil(filled)
+    ---@cast filled -?
+    assert.equal(constants.names.feeder, filled.name)
+    assert.equal(quality, filled.quality.name)
+
+    filled.get_inventory(defines.inventory.chest).clear()
+    local emptied = feeders.sync_entity(filled)
+    assert.is_not_nil(emptied)
+    ---@cast emptied -?
+    assert.equal(constants.names.feeder_empty, emptied.name)
+    assert.equal(quality, emptied.quality.name)
+  end)
+
   it("sync_entity marks the region dirty when an empty feeder is refilled", function()
     local feeder = new_feeder()
     feeders.register(feeder)

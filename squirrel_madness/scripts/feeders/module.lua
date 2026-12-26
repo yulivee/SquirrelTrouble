@@ -65,6 +65,7 @@ local function replace_variant(entity, target_name)
   local direction = entity.direction
   local old_unit_number = entity.unit_number
   local health = entity.health
+  local quality = entity.quality
 
   if inventory and inventory.valid then
     inventory.clear()
@@ -77,6 +78,7 @@ local function replace_variant(entity, target_name)
     position = position,
     force = force,
     direction = direction,
+    quality = quality,
     spill = false
   })
   if not (replacement and replacement.valid) then
