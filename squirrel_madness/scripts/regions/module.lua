@@ -112,24 +112,37 @@ function regions.mark_dirty(surface_index, position)
   return region
 end
 
----@param events RegionEvent[]? nil in a region from a save of an older version
----@param tick integer
----@param window integer
-local function forget_old_events(events, tick, window)
-  if events and #events > 0 then
-    recompute.prune_recent_events(events, tick, window)
-  end
-end
-
 -- A recompute removes old events too, but only regions near a player are recomputed.
+-- The first event of a list is the oldest, so a list with a recent first event needs no call. This check runs
+-- for every region, so it stands directly in the loop. A region from an old save can lack a list.
 ---@param tick integer
 function regions.forget_expired_events(tick)
+  local tree_loss_window = constants.recent_tree_loss_window
+  local conflict_window = constants.squirrel_conflict_window
+  local tree_loss_cutoff = tick - tree_loss_window
+  local conflict_cutoff = tick - conflict_window
+
   for _, surface_regions in pairs(storage.regions) do
     for _, region in pairs(surface_regions) do
-      forget_old_events(region.tree_loss_events, tick, constants.recent_tree_loss_window)
-      forget_old_events(region.squirrel_death_events, tick, constants.squirrel_conflict_window)
-      forget_old_events(region.rough_handling_events, tick, constants.squirrel_conflict_window)
-      forget_old_events(region.relocation_events, tick, constants.squirrel_conflict_window)
+      local events = region.tree_loss_events ---@type RegionEvent[]?
+      if events and events[1] and events[1].tick < tree_loss_cutoff then
+        recompute.prune_recent_events(events, tick, tree_loss_window)
+      end
+
+      events = region.squirrel_death_events
+      if events and events[1] and events[1].tick < conflict_cutoff then
+        recompute.prune_recent_events(events, tick, conflict_window)
+      end
+
+      events = region.rough_handling_events
+      if events and events[1] and events[1].tick < conflict_cutoff then
+        recompute.prune_recent_events(events, tick, conflict_window)
+      end
+
+      events = region.relocation_events
+      if events and events[1] and events[1].tick < conflict_cutoff then
+        recompute.prune_recent_events(events, tick, conflict_window)
+      end
     end
   end
 end
