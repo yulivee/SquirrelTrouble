@@ -1,0 +1,112 @@
+-- Behavioral tests for scripts/squirrels/module.lua: the game loop over all squirrels and regions.
+-- decisions_test.lua covers what a single squirrel does.
+
+local constants = require("scripts.constants")
+local scene = require("tests.squirrels.scene")
+local squirrels = require("scripts.squirrels.module")
+local theft_scene = require("tests.squirrels.theft_scene")
+
+local BELT_ORIGIN = scene.BELT_ORIGIN
+local spawn_forest = scene.spawn_forest
+local surface = scene.surface
+
+local function player()
+  return game.players[1]
+end
+
+describe("squirrels.module game loop", function()
+  before_each(theft_scene.set_up)
+  after_each(theft_scene.tear_down)
+
+  it("refills active squirrel populations gradually instead of spawning a full region burst", function()
+    spawn_forest(18, BELT_ORIGIN)
+    player().teleport(BELT_ORIGIN, surface())
+    remote.call(constants.mod_name, "force_recompute_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+
+    squirrels.on_tick(constants.squirrel_update_interval)
+    local first = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    squirrels.on_tick(constants.squirrel_update_interval * 2)
+    local second = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.equal(1, #first.squirrels)
+    assert.is_true(#second.squirrels >= 2)
+  end)
+
+  it("keeps spawned squirrels present across multiple runtime updates", function()
+    spawn_forest(24, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport(BELT_ORIGIN, surface())
+
+    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+    local before_ids = {}
+
+    for _, squirrel in ipairs(before.squirrels) do
+      before_ids[squirrel.squirrel_id] = true
+    end
+
+    local after = remote.call(
+      constants.mod_name,
+      "debug_advance_squirrel_runtime",
+      constants.squirrel_move_timeout + constants.squirrel_decision_interval + 180
+    )
+
+    assert.is_true(#before.squirrels >= 2)
+    assert.is_true(#after.squirrels >= #before.squirrels)
+
+    for _, squirrel in ipairs(after.squirrels) do
+      before_ids[squirrel.squirrel_id] = nil
+    end
+
+    assert.equal(0, table_size(before_ids))
+  end)
+
+  it("culls squirrels outside the active player region set", function()
+    spawn_forest(24, BELT_ORIGIN)
+    player().teleport(BELT_ORIGIN, surface())
+    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+
+    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    player().teleport({x = 0, y = 0}, surface())
+
+    local after = remote.call(
+      constants.mod_name,
+      "debug_advance_squirrel_runtime",
+      constants.squirrel_update_interval
+    )
+
+    assert.is_true(#before.squirrels >= 2)
+    assert.equal(0, #after.squirrels)
+  end)
+
+  it("throttles the invalid-squirrel safety sweep instead of scanning every tick", function()
+    spawn_forest(18, BELT_ORIGIN)
+    player().teleport(BELT_ORIGIN, surface())
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+    local entity = surface().find_entities_filtered({
+      position = report.squirrels[1].position,
+      name = constants.names.squirrel,
+      limit = 1
+    })[1]
+
+    assert.is_number(squirrel_id)
+    assert.is_not_nil(entity)
+
+    local baseline_tick = game.tick
+    entity.destroy()
+    storage.squirrel_last_cleanup_tick = baseline_tick
+
+    assert.is_not_nil(storage.squirrels[squirrel_id])
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_update_interval)
+    assert.equal(baseline_tick, storage.squirrel_last_cleanup_tick)
+    assert.is_not_nil(storage.squirrels[squirrel_id])
+
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_cleanup_interval)
+
+    assert.is_true(storage.squirrel_last_cleanup_tick > baseline_tick)
+    assert.is_nil(storage.squirrels[squirrel_id])
+  end)
+end)
