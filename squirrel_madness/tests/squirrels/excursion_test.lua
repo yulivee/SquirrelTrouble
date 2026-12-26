@@ -9,7 +9,6 @@ local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
-local targeting_module = require("scripts.squirrels.targeting")
 
 local TICK = field.TICK
 local at = field.at
@@ -19,8 +18,6 @@ local set_habitat_pressure = field.set_habitat_pressure
 local surface = field.surface
 
 local squirrel
-local excursion_ops
-local started_run
 
 local function set_up()
   field.set_up()
@@ -28,15 +25,6 @@ local function set_up()
   -- Close enough to count as arrived.
   squirrel = surface().create_entity({name = constants.names.squirrel, position = at(1.3, 0), force = "neutral"})
   assert.is_not_nil(squirrel)
-
-  started_run = nil
-
-  excursion_ops = excursion.install({
-    start_target_run = function(record, entity, target, intent, tick)
-      started_run = {record = record, entity = entity, target = target, intent = intent, tick = tick}
-    end,
-    refresh_target_from_entity = targeting_module.install().refresh_target_from_entity
-  })
 end
 
 local function place_belt(item_name)
@@ -62,27 +50,19 @@ end
 
 local function assert_commits(record, expected)
   local tick = expected.tick or TICK
-  started_run = nil
+  local target, intent = excursion.target_on_arrival(record, squirrel, tick)
 
-  assert.is_true(excursion_ops.maybe_commit_roam_target(record, squirrel, tick))
-
-  assert.is_not_nil(started_run)
-  assert.equal(record, started_run.record)
-  assert.equal(squirrel, started_run.entity)
-  assert.equal(expected.entity, started_run.target.entity)
-  assert.equal(expected.target_type, started_run.target.target_type)
-  assert.equal(expected.item_name, started_run.target.item_name)
-  assert.equal(expected.count, started_run.target.count)
-  assert.equal(expected.intent, started_run.intent)
-  assert.equal(tick, started_run.tick)
+  assert.is_not_nil(target)
+  assert.equal(expected.entity, target.entity)
+  assert.equal(expected.target_type, target.target_type)
+  assert.equal(expected.item_name, target.item_name)
+  assert.equal(expected.count, target.count)
+  assert.equal(expected.intent, intent)
 end
 
 local function assert_gives_up(record)
-  started_run = nil
+  assert.is_nil(excursion.target_on_arrival(record, squirrel, TICK))
 
-  assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
-
-  assert.is_nil(started_run)
   assert.is_nil(record.excursion_target)
   assert.is_nil(record.excursion_intent)
 end
@@ -197,9 +177,8 @@ describe("squirrels.excursion arrival on a roam", function()
     local focus = record.excursion_target
     assert.is_true(squirrel.teleport(at(1.5, 0)))
 
-    assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
+    assert.is_nil(excursion.target_on_arrival(record, squirrel, TICK))
 
-    assert.is_nil(started_run)
     assert.equal(focus, record.excursion_target)
     assert.equal("steal", record.excursion_intent)
   end)
@@ -209,9 +188,7 @@ describe("squirrels.excursion arrival on a roam", function()
     local record = roaming_to(place_belt("iron-plate"), "belt", "iron-plate", "steal")
     record.mode = "retreat"
 
-    assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
-
-    assert.is_nil(started_run)
+    assert.is_nil(excursion.target_on_arrival(record, squirrel, TICK))
   end)
 end)
 
@@ -257,7 +234,7 @@ describe("squirrels.excursion gives up on arrival", function()
   it("while the target is on cooldown, also before it arrives", function()
     local belt, record = arrive_at_belt()
     assert.is_true(squirrel.teleport(at(1.5, 0)))
-    assert.is_false(excursion_ops.maybe_commit_roam_target(record, squirrel, TICK))
+    assert.is_nil(excursion.target_on_arrival(record, squirrel, TICK))
     assert.is_not_nil(record.excursion_target)
 
     cooldowns.note_target_cooldown(belt, TICK)
@@ -343,7 +320,7 @@ describe("squirrels.excursion in the game loop", function()
     assert.is_true(record.entity.teleport({x = belt.position.x + 1, y = belt.position.y}))
     assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
     record.mode = "roam"
-    record.action_due_tick = LOOP_TICK + constants.squirrel_move_timeout
+    record.action_due_tick = LOOP_TICK + 1
     excursion.set_excursion_focus(record, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "inspect")
 
     squirrels.on_tick(LOOP_TICK)
@@ -351,6 +328,7 @@ describe("squirrels.excursion in the game loop", function()
     assert.equal("approach", record.mode)
     assert.equal("inspect", record.intent)
     assert.equal(belt, record.target.entity)
+    assert.equal(LOOP_TICK + constants.squirrel_move_timeout, record.action_due_tick)
     assert.is_nil(record.excursion_target)
   end)
 end)

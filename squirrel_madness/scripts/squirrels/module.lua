@@ -5,10 +5,10 @@ local flee_module = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local cooldowns = require("scripts.squirrels.cooldowns")
-local excursion_module = require("scripts.squirrels.excursion")
+local excursion_ops = require("scripts.squirrels.excursion")
 local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
-local targeting_module = require("scripts.squirrels.targeting")
+local targeting = require("scripts.squirrels.targeting")
 local render_ops = require("scripts.squirrels.render")
 local carrying_module = require("scripts.squirrels.carrying")
 local stash_ops = require("scripts.squirrels.stash")
@@ -27,10 +27,6 @@ local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
 local process_idle_decision
-local find_local_target
-local find_excursion_target
-local find_nearby_belt_target
-local maybe_commit_roam_target
 local clear_belt_ride
 
 local function is_squirrel_entity_name(name)
@@ -82,6 +78,9 @@ local note_target_cooldown = cooldowns.note_target_cooldown
 local note_theft = cooldowns.note_theft
 local theft_is_available = cooldowns.theft_is_available
 local state_wander_distance = intent_ops.state_wander_distance
+local find_local_target = targeting.find_local_target
+local find_excursion_target = targeting.find_excursion_target
+local find_nearby_belt_target = targeting.find_nearby_belt_target
 
 local function resolve_target(record)
   return resolve_target_reference(record.surface_index, record.target)
@@ -113,12 +112,23 @@ squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 local move_entity = movement_ops.move_entity
 local stop_entity = movement_ops.stop_entity
 
-local set_excursion_focus = excursion_module.set_excursion_focus
+local set_excursion_focus = excursion_ops.set_excursion_focus
 local enter_idle = modes.enter_idle
 local send_home = modes.send_home
 local start_retreat = modes.start_retreat
 local start_roam = modes.start_roam
 local start_target_run = modes.start_target_run
+
+-- Returns whether the squirrel has reached the target of its excursion and now approaches it.
+local function approach_excursion_target(record, entity, tick)
+  local target, intent = excursion_ops.target_on_arrival(record, entity, tick)
+  if not target then
+    return false
+  end
+
+  start_target_run(record, entity, target, intent, tick)
+  return true
+end
 
 local function chunk_area(chunk_position)
   local left = chunk_position.x * constants.chunk_size
@@ -159,17 +169,6 @@ local carrying_remaining_capacity = carrying_ops.carrying_remaining_capacity
 local deposit = carrying_ops.deposit
 local spill = carrying_ops.spill
 local set_carrying = carrying_ops.set_carrying
-
-local targeting_ops = targeting_module.install()
-local excursion_ops = excursion_module.install({
-  start_target_run = start_target_run,
-  refresh_target_from_entity = targeting_ops.refresh_target_from_entity
-})
-
-find_local_target = targeting_ops.find_local_target
-find_excursion_target = targeting_ops.find_excursion_target
-find_nearby_belt_target = targeting_ops.find_nearby_belt_target
-maybe_commit_roam_target = excursion_ops.maybe_commit_roam_target
 
 local function feeder_nibble_target(report)
   local habitat_pressure = report and report.habitat_pressure or 0
@@ -448,7 +447,7 @@ local function process_arrival(record, entity, tick)
   local target_entity = resolve_target(record)
 
   if record.mode == "roam" then
-    if maybe_commit_roam_target(record, entity, tick) then
+    if approach_excursion_target(record, entity, tick) then
       return
     end
     enter_idle(record, entity, tick)
@@ -583,7 +582,7 @@ function squirrels.on_tick(tick)
       if entity and entity.valid then
         if record.mode == "idle" and tick >= record.next_decision_tick then
           process_idle_decision(record, entity, tick)
-        elseif record.mode == "roam" and maybe_commit_roam_target(record, entity, tick) then -- luacheck: ignore 542
+        elseif record.mode == "roam" and approach_excursion_target(record, entity, tick) then -- luacheck: ignore 542
           -- Roaming excursions commit to real targets once the squirrel reaches them.
         elseif
           record.mode == "roam"

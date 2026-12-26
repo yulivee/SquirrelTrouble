@@ -7,7 +7,7 @@ local cooldowns = require("scripts.squirrels.cooldowns")
 local field = require("tests.squirrels.field")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
-local targeting = require("scripts.squirrels.targeting").install()
+local targeting = require("scripts.squirrels.targeting")
 
 local TICK = field.TICK
 local at = field.at
