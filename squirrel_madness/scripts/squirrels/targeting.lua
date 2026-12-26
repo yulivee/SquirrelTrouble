@@ -40,6 +40,7 @@ local function build_squirrel_target(record, opportunity, origin_position, max_d
   end
 
   local candidate = serialize_target(entity, opportunity.target_type, opportunity.item_name, opportunity.count)
+  candidate.line_index = opportunity.line_index
   candidate.score = 0
   if candidate.item_name and record.last_loot_name == candidate.item_name then
     candidate.score = candidate.score + constants.squirrel_repeat_item_bonus
@@ -185,12 +186,7 @@ local function refresh_target_from_entity(target_entity, target_type, preferred_
     return nil
   end
 
-  local opportunity = choose_item(target_entity, target_type, preferred_item_name)
-  if not opportunity then
-    return nil
-  end
-
-  return serialize_target(target_entity, target_type, opportunity.item_name, opportunity.count)
+  return choose_item(target_entity, target_type, preferred_item_name)
 end
 
 return {

@@ -213,6 +213,16 @@ describe("squirrels.targeting search among several targets", function()
     assert.is_nil(next_belt())
   end)
 
+  it("remembers on which line of the next belt the item lies", function()
+    local belt = belt_at(3, 0)
+    assert.is_true(belt.get_transport_line(2).insert_at(0.5, {name = "iron-plate", count = 1}))
+
+    local target = targeting.find_nearby_belt_target(resident(), "agitated", {habitat_pressure = HIGH}, TICK, at(0, 0), "iron-plate", "normal")
+
+    assert.equal(belt, target.entity)
+    assert.equal(2, target.line_index)
+  end)
+
   it("steals from chests only within 40 tiles of its home, but from belts farther away", function()
     local chest = place_filled("wooden-chest", "iron-plate", 5, at(-4, 0))
     local record = resident()
