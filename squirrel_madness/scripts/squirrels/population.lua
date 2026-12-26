@@ -356,13 +356,13 @@ function M.install(deps)
           for _, squirrel_id in ipairs(squirrel_ids) do
             local record = get_squirrel_store()[squirrel_id]
             if record then
+              -- A vanished squirrel keeps its record here: the cleanup in the hub drops its cargo first.
               local entity = resolve_entity_reference(record.entity)
-              if entity and entity.valid then
+              if entity then
                 deposit_or_spill(record, entity)
                 entity.destroy()
+                remove_record(squirrel_id)
               end
-
-              remove_record(squirrel_id)
             end
           end
         end
