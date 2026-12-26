@@ -47,14 +47,23 @@ local function assert_position(expected, actual)
   assert.is_true(math2d.position.distance(expected, actual) < 0.01)
 end
 
-local function assert_walks_to(record, destination, arrival_distance)
+local function assert_walks_to(record, destination, arrival_distance, duration)
   local command = record.entity.commandable.command
   assert.equal(defines.command.go_to_location, command.type)
   assert_position(destination, command.destination)
   assert_position(destination, record.destination)
   assert.equal(arrival_distance, record.arrival_distance)
-  assert.equal(TICK + constants.squirrel_move_timeout, record.action_due_tick)
+  assert.equal(TICK + (duration or constants.squirrel_move_timeout), record.action_due_tick)
   assert.equal(TICK + constants.squirrel_decision_interval, record.next_decision_tick)
+end
+
+-- The squirrel has the time to run straight to the destination, and the usual time for detours.
+local function assert_retreats_to(record, destination)
+  local entity = record.entity
+  local straight_run = math.ceil(math2d.position.distance(entity.position, destination) / entity.speed)
+  assert.equal(constants.names.squirrel, entity.name)
+  assert.is_true(straight_run > 0)
+  assert_walks_to(record, destination, constants.squirrel_stash_reach, straight_run + constants.squirrel_move_timeout)
 end
 
 local function assert_left_the_belt(record)
@@ -121,7 +130,7 @@ describe("squirrels.modes", function()
     assert.equal("stash", record.target.target_type)
     local stash = record.target.entity
     assert.equal(constants.names.stash, stash.name)
-    assert_walks_to(record, stash.position, 0.8)
+    assert_retreats_to(record, stash.position)
     assert.equal(stash, storage.squirrel_stashes[surface().index][record.stash_id].entity)
     assert.equal(1, storage.squirrel_stash_target_counts[record.stash_id])
     assert.same({name = "iron-plate", count = 3, quality = "normal"}, record.carrying)
@@ -138,7 +147,7 @@ describe("squirrels.modes", function()
 
     assert.equal("retreat", record.mode)
     assert.is_nil(record.target)
-    assert_walks_to(record, at(-6, 0), 0.8)
+    assert_retreats_to(record, at(-6, 0))
   end)
 
   it("lets a squirrel roam", function()
