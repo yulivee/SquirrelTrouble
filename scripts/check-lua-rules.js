@@ -8,13 +8,16 @@ const MOD = "squirrel_madness";
 const STORAGE_FILE = "scripts/storage.lua";
 const EVENTS_FILE = "scripts/runtime.lua";
 
+const BLOCK = Symbol("block");
+
 const MESSAGES = {
   require: "Move this require to the top of the file. Factorio allows it only while control.lua loads, so here it crashes on the first call. Break a cycle with install(deps) instead.",
-  copy: "Use the field through its module at each place, without a local copy. The use then shows which file the value comes from, and a search for its name finds every use.",
+  copy: "Use the field through its module at each place, without a local copy. The use then shows which file the value comes from, and a search for its name finds every use. If the value changes at runtime and you need the earlier one, get it from a function of the module.",
   event: `Register the event in ${EVENTS_FILE} and call your function from there. A second registration for the same event or interval silently replaces the first one.`,
   storage: (key) => `Give storage.${key} a default value in ensure() in ${STORAGE_FILE}. Otherwise it is nil in a new game and in old saves.`,
+  removedStorage: (key) => `Do not use storage.${key}: ensure() in ${STORAGE_FILE} removes this old key, so it is always nil here.`,
   contents: "Use ipairs and read name and count of each element. get_contents() returns an array of objects, not counts by item name.",
-  active: "Write disabled_by_script instead: true freezes the entity, false releases it. LuaEntity.active is read-only since Factorio 2.1.",
+  active: "For a LuaEntity, write disabled_by_script instead: true freezes it, false releases it. Its active is read-only since Factorio 2.1. For a table of our own, use another field name, because this check cannot tell the two apart.",
   spill: "Set allow_belts, usually to false. Without it, items can land on belts.",
   load: (name) => `Move this into it(), before_each() or another hook. A describe body and the top of a test file run at load time, when ${name} is not ready.`,
   lookup: "Store the LuaEntity itself instead of its unit number. This lookup returns nil unless the prototype has the flag get-by-unit-number, and spawners, belts, containers and our own entities do not have it.",
@@ -39,16 +42,24 @@ function rootOf(node) {
 }
 
 const isCall = (node) => /^(String|Table)?CallExpression$/.test(node?.type);
-const argumentsOf = (call) => call.arguments ?? [call.argument];
+// f{...} and f"..." have one node here instead of a list.
+const argumentsOf = (call) => [call.arguments ?? call.argument].flat();
 const isGetContents = (node) => isCall(node) && node.base.identifier?.name === "get_contents";
 
+// The key of `storage.key` or `storage["key"]`.
+function storageKey(node) {
+  if (node.base?.name !== "storage") return undefined;
+  if (node.type === "MemberExpression") return node.identifier.name;
+  return node.type === "IndexExpression" ? /^["'](\w+)["']$/.exec(node.index.raw)?.[1] : undefined;
+}
+
 // ensure() gives each key a default value, and sets a removed key to nil.
-function storageKeys(ast) {
+function readStorageKeys(ast) {
   const ensured = new Set(), removed = new Set();
   (function walk(node) {
     if (node.type === "AssignmentStatement") {
       node.variables.forEach((variable, i) => {
-        const key = /^storage\.(\w+)$/.exec(dottedName(variable))?.[1];
+        const key = storageKey(variable);
         if (key) (node.init[i]?.type === "NilLiteral" ? removed : ensured).add(key);
       });
     }
@@ -57,30 +68,49 @@ function storageKeys(ast) {
   return { ensured, removed };
 }
 
-function checkFile(file, ast, { ensured, removed }) {
+function checkFile(file, ast, storageKeys) {
   const findings = [];
-  const copies = [];
+  const bindings = [];
   const inScripts = file.startsWith("scripts/");
   const inTests = file.startsWith("tests/");
-  // Tests and migrations may use removed keys, because old saves have them.
-  const isKnownKey = (key) => ensured.has(key) || (removed.has(key) && (!inScripts || file === STORAGE_FILE));
   const report = (node, message) =>
     findings.push({ file, line: node.loc.start.line, column: node.loc.start.column + 1, message });
 
-  // A scope maps each local name to {kind, assigned}. The kind is "module", "contents" or undefined.
-  const child = (scope) => Object.create(scope);
-  const declare = (scope, name, kind) => (scope[name] = { kind, assigned: false });
+  // A scope maps each local name to its binding. The kind is "module", "contents" or undefined.
+  // `values` counts the values that the local gets, and `copy` is the place where it gets a module field.
+  // BLOCK is the innermost branch or loop: a value from there is not the only one, because the block may not run.
+  const child = (scope, block = scope[BLOCK]) => Object.assign(Object.create(scope), { [BLOCK]: block });
+  function declare(scope, name, kind) {
+    scope[name] = { kind, block: scope[BLOCK], values: 0, copy: undefined };
+    bindings.push(scope[name]);
+    return scope[name];
+  }
+  function assign(binding, scope, node, value) {
+    binding.values += 1;
+    const isCertain = !scope[BLOCK] || scope[BLOCK] === binding.block;
+    if (inScripts && isCertain && isModuleField(value, scope)) binding.copy = node;
+  }
 
-  function kindOf(init, scope) {
+  function kindOf(init) {
     if (isGetContents(init)) return "contents";
     if (isCall(init) && (dottedName(init.base) === "require" || init.base.identifier?.name === "install")) return "module";
     return undefined;
   }
 
+  // Only a path of names is a copy. A call or an index in it computes a value.
   function isModuleField(node, scope) {
     if (node?.type !== "MemberExpression") return false;
-    const root = rootOf(node);
-    return root.type === "Identifier" && (scope[root.name]?.kind === "module" || root.name === "deps");
+    const [root] = dottedName(node).split(".");
+    return root === "deps" || scope[root]?.kind === "module";
+  }
+
+  function checkStorageKey(node, scope) {
+    const key = storageKey(node);
+    // Without keys, storage.lua itself has a syntax error.
+    if (!key || scope.storage || !storageKeys || storageKeys.ensured.has(key)) return;
+    if (!storageKeys.removed.has(key)) report(node, MESSAGES.storage(key));
+    // Tests and migrations may use removed keys, because old saves have them.
+    else if (inScripts && file !== STORAGE_FILE) report(node, MESSAGES.removedStorage(key));
   }
 
   function checkCall(node, scope, inFunction) {
@@ -114,17 +144,15 @@ function checkFile(file, ast, { ensured, removed }) {
       case "LocalStatement":
         visit(node.init);
         node.variables.forEach((variable, i) => {
-          const init = node.init[i];
-          const isCopy = inScripts && isModuleField(init, scope);
-          const binding = declare(scope, variable.name, kindOf(init, scope));
-          if (isCopy) copies.push({ node, binding });
+          const binding = declare(scope, variable.name, kindOf(node.init[i]));
+          if (node.init[i]) assign(binding, scope, node, node.init[i]);
         });
         return;
       case "AssignmentStatement":
-        for (const variable of node.variables) {
-          if (variable.type === "Identifier" && scope[variable.name]) scope[variable.name].assigned = true;
+        node.variables.forEach((variable, i) => {
+          if (variable.type === "Identifier" && scope[variable.name]) assign(scope[variable.name], scope, node, node.init[i]);
           if (variable.type === "MemberExpression" && variable.identifier.name === "active") report(variable, MESSAGES.active);
-        }
+        });
         break;
       case "FunctionDeclaration":
         if (node.isLocal) declare(scope, node.identifier.name);
@@ -134,7 +162,7 @@ function checkFile(file, ast, { ensured, removed }) {
       case "ForGenericStatement": {
         const { variable, variables = [variable], iterators = [node.start, node.end, node.step].filter(Boolean), body } = node;
         visit(iterators);
-        const inner = child(scope);
+        const inner = child(scope, node);
         variables.forEach(({ name }) => declare(inner, name));
         visit(body, inner);
         return;
@@ -142,7 +170,7 @@ function checkFile(file, ast, { ensured, removed }) {
       case "IfStatement":
         for (const clause of node.clauses) {
           if (clause.condition) visit([clause.condition]);
-          visit(clause.body, child(scope));
+          visit(clause.body, child(scope, clause));
         }
         return;
       case "RepeatStatement": {
@@ -152,19 +180,22 @@ function checkFile(file, ast, { ensured, removed }) {
         return;
       }
       case "WhileStatement":
+        visit([node.condition]);
+        visit(node.body, child(scope, node));
+        return;
       case "DoStatement":
-        if (node.condition) visit([node.condition]);
         visit(node.body, child(scope));
         return;
       case "TableKeyString":
         visit([node.value]);
         return;
       case "MemberExpression":
-        if (dottedName(node.base) === "storage" && !scope.storage && !isKnownKey(node.identifier.name)) {
-          report(node, MESSAGES.storage(node.identifier.name));
-        }
+        checkStorageKey(node, scope);
         visit([node.base]);
         return;
+      case "IndexExpression":
+        checkStorageKey(node, scope);
+        break;
       case "Identifier":
         if (atLoad && /^(game|storage)$/.test(node.name) && !scope[node.name]) report(node, MESSAGES.load(node.name));
         return;
@@ -173,7 +204,7 @@ function checkFile(file, ast, { ensured, removed }) {
   }
 
   function walkFunction(node, scope, atLoad) {
-    const inner = child(scope);
+    const inner = child(scope, null);
     node.parameters.forEach(({ name }) => name && declare(inner, name));
     node.body.forEach((next) => walk(next, inner, true, atLoad));
   }
@@ -181,25 +212,35 @@ function checkFile(file, ast, { ensured, removed }) {
   const top = Object.create(null);
   ast.body.forEach((node) => walk(node, top, false, inTests));
 
-  // A local that gets another value later is not a copy but a running value.
-  for (const { node, binding } of copies) if (!binding.assigned) report(node, MESSAGES.copy);
+  // A local that gets a second value is not a copy but a running value.
+  for (const { values, copy } of bindings) if (values === 1 && copy) report(copy, MESSAGES.copy);
   return findings.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
 // Takes {path inside the mod: source}, returns [{file, line, column, message}].
 function checkRules(sources) {
-  const keys = storageKeys(parse(sources[STORAGE_FILE] ?? ""));
-  return Object.entries(sources).flatMap(([file, source]) => {
-    let ast;
+  if (!(STORAGE_FILE in sources)) throw new Error(`Cannot find ${STORAGE_FILE}, which lists the storage keys`);
+  const asts = {};
+  const syntaxErrors = [];
+  for (const [file, source] of Object.entries(sources)) {
     try {
-      ast = parse(source);
+      asts[file] = parse(source);
     } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
+      if (!(error instanceof SyntaxError)) throw new Error(`Cannot check ${file}: ${error.message}`, { cause: error });
       const message = `${error.message.replace(/^\[.*?\] /, "")}. Factorio runs Lua 5.2, without later syntax such as // and bitwise operators.`;
-      return [{ file, line: error.line, column: error.column + 1, message }];
+      syntaxErrors.push({ file, line: error.line, column: error.column + 1, message });
     }
-    return checkFile(file, ast, keys);
+  }
+
+  const keys = asts[STORAGE_FILE] ? readStorageKeys(asts[STORAGE_FILE]) : undefined;
+  const findings = Object.entries(asts).flatMap(([file, ast]) => {
+    try {
+      return checkFile(file, ast, keys);
+    } catch (error) {
+      throw new Error(`Cannot check ${file}: ${error.message}`, { cause: error });
+    }
   });
+  return [...syntaxErrors, ...findings];
 }
 
 module.exports = { checkRules };
