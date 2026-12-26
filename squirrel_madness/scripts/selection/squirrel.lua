@@ -5,7 +5,6 @@ local regions = require("scripts.regions.module")
 local squirrels = require("scripts.squirrels.module")
 local technologies = require("scripts.util.technologies")
 
-local SQUIRREL_SELECTION_HOLD_TICKS = constants.squirrel_selection_hold_ticks
 local LOCK_REFRESH_INTERVAL_TICKS = 10
 local LOCK_CLEAR_GRACE_TICKS = 20
 
@@ -168,7 +167,7 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
   if squirrel then
     local lock = get_locks()[player.index]
     local squirrel_id = squirrels.squirrel_id_for_entity(squirrel)
-    local expires_tick = tick + SQUIRREL_SELECTION_HOLD_TICKS
+    local expires_tick = tick + constants.squirrel_selection_hold_ticks
 
     if
       lock
