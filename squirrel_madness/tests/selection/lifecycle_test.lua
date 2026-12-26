@@ -8,7 +8,7 @@ local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3400, y = 3000}
 local SURVEY_PANEL = "squirrel_madness_survey_station_panel"
-local spawned
+local spawned ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]

@@ -78,19 +78,24 @@ function scoreFunctions(functions, coverage) {
     const inner = functions.filter(
       (other) => other !== fn && other.file === fn.file && other.start >= fn.start && other.end <= fn.end
     );
-    let total = 0;
+    // The first line of a function runs in the code around it.
+    const isOwn = (line) =>
+      (line > fn.start || fn.start === fn.end) && line <= fn.end &&
+      !inner.some((other) => line > other.start && line <= other.end);
+    let lines = 0;
     let hit = 0;
     for (const [line, hits] of coverage[fn.file] ?? []) {
-      // The first line of a function runs in the code around it.
-      const own = (line > fn.start || fn.start === fn.end) && line <= fn.end;
-      if (!own || inner.some((other) => line > other.start && line <= other.end)) continue;
-      total += 1;
+      if (!isOwn(line)) continue;
+      // Lua never runs the line of the last `end` when the function returns before it.
+      if (hits === 0 && line === fn.end && fn.start !== fn.end) continue;
+      lines += 1;
       if (hits > 0) hit += 1;
     }
-    // Coverage has no lines for a function that no test calls.
-    const covered = total === 0 ? 0 : hit / total;
+    // Coverage has no lines for a function that no test calls, so count its lines in the source.
+    if (lines === 0) for (let line = fn.start; line <= fn.end; line += 1) if (isOwn(line) && (line < fn.end || fn.start === fn.end)) lines += 1;
+    const covered = lines === 0 ? 0 : hit / lines;
     const crap = fn.complexity ** 2 * (1 - covered) ** 3 + fn.complexity;
-    return { ...fn, key: `${fn.file}:${fn.name}`, coverage: covered, crap: Math.round(crap * 10) / 10 };
+    return { ...fn, key: `${fn.file}:${fn.name}`, lines, hit, coverage: covered, crap: Math.round(crap * 10) / 10 };
   });
 }
 
@@ -98,9 +103,8 @@ function findRegressions(functions, baseline) {
   return functions.filter((fn) => fn.crap > LIMIT && !(fn.crap <= baseline[fn.key]));
 }
 
-function main(args) {
-  const update = args.includes("--update-baseline");
-  const lcovPath = args.find((arg) => !arg.startsWith("--"));
+// Returns the scores of all functions of the mod, the highest first.
+function scoreMod(lcovPath) {
   const coverage = parseLcov(fs.readFileSync(lcovPath, "utf8"));
   if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcovPath}`);
 
@@ -112,6 +116,12 @@ function main(args) {
   const measured = files.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(ROOT, file), "utf8")));
   const functions = scoreFunctions(measured, coverage).sort((a, b) => b.crap - a.crap);
   if (functions.length === 0) throw new Error("Found no functions");
+  return functions;
+}
+
+function main(args) {
+  const update = args.includes("--update-baseline");
+  const functions = scoreMod(args.find((arg) => !arg.startsWith("--")));
 
   console.log("  CRAP   CC   Cov  Function");
   for (const fn of functions.slice(0, 15)) {
@@ -147,6 +157,6 @@ function main(args) {
   }
 }
 
-module.exports = { parseLcov, measureFunctions, scoreFunctions, findRegressions };
+module.exports = { LIMIT, parseLcov, measureFunctions, scoreFunctions, findRegressions, scoreMod };
 
 if (require.main === module) main(process.argv.slice(2));

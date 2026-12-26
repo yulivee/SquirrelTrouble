@@ -1,5 +1,7 @@
 -- Settings for `npm run lint:lua`.
 std = "lua52+factorio"
+-- Factorio does not have these parts of Lua 5.2.
+not_globals = {"coroutine", "io", "os"}
 cache = false
 max_line_length = false
 

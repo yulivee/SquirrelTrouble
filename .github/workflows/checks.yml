@@ -9,11 +9,32 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the older run of a pull request. On `main`, every merge keeps its run for the dashboard.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
+  # No `paths-ignore` above: the required jobs would then never report, and the pull request could not be merged.
+  changes:
+    name: Find changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needs-tests: ${{ steps.find.outputs.needs-tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: find
+        env:
+          # A pull request is checked out as a merge commit, and its first parent is `main`.
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then git fetch --depth 1 origin "$BASE"; fi
+          result="$(node scripts/needs-tests.js "$BASE")"
+          echo "needs-tests=$result" | tee -a "$GITHUB_OUTPUT"
+
   static:
     name: Node tests and luacheck
     runs-on: ubuntu-latest
@@ -31,6 +52,9 @@ jobs:
 
   types:
     name: Type check
+    needs: changes
+    # GitHub counts a skipped job as passed. When `changes` fails, its output is empty, and this job must run.
+    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,6 +68,8 @@ jobs:
 
   runtime:
     name: Runtime tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -53,6 +79,9 @@ jobs:
       FACTORIO_SHA256: 5f207455970c4cfb9eee40c258c08122c7544a2b1f2bcf9d02bb94d901c33cbb
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The dashboard counts the commits of each file.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -76,6 +105,47 @@ jobs:
         run: npm run check:crap
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - name: Measure the branch coverage for the dashboard
+        run: npm run test:branches
+        env:
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - name: Collect the metrics for the dashboard
+        run: node scripts/collect-metrics.js | tee "$RUNNER_TEMP/metrics.json"
+        shell: bash
+      - uses: actions/upload-artifact@v6
+        with:
+          name: metrics
+          path: ${{ runner.temp }}/metrics.json
       - name: Show the Factorio log
         if: ${{ failure() }}
         run: cat ../.factorio-test/factorio-current.log
+
+  dashboard:
+    name: Publish the dashboard
+    if: ${{ github.event_name == 'push' }}
+    needs: [static, types, runtime]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    concurrency:
+      group: dashboard
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}metrics/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: metrics
+          path: ${{ runner.temp }}
+      - name: Add the metrics to the history on the metrics branch
+        run: bash scripts/publish-metrics.sh "$RUNNER_TEMP/metrics.json" "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deploy
+        uses: actions/deploy-pages@v5

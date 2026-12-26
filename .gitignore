@@ -33,3 +33,7 @@ __pycache__/
 # language-server paths, so they are personal. launch.json and extensions.json stay
 # tracked because they are portable. Copy .vscode/settings.json.example to get started.
 .vscode/settings.json
+
+# The Factorio extension generates this config for EmmyLua, with absolute paths.
+# Shared EmmyLua settings go into .emmyrc.json.
+.luarc.json

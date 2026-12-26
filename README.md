@@ -19,7 +19,7 @@ Install these first:
 - **Node.js + npm**, in WSL, on Windows, or on Linux, where you run the tests
 - **Factorio 2.1** installed on Windows, or on Linux if you work there
 - **VS Code** on the same system as the game
-- the VS Code extension `justarandomgeek.factoriomod-debug`
+- the VS Code extensions `justarandomgeek.factoriomod-debug` and `tangzx.emmylua`
 
 The repo already includes:
 
@@ -86,7 +86,7 @@ If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The
 
 ### Quality Gates
 
-Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-gates.md).
+The [dashboard](https://yulivee.github.io/SquirrelTrouble/metrics/) shows their state on `main`. Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-gates.md).
 
 ### Get The Factorio Debugger Running
 
@@ -107,8 +107,8 @@ The game always starts with its default profile, which holds the config, mods, s
 
 Prefer a standalone game: it keeps debug sessions away from your own saves and mods.
 
-1. Open the repo in the VS Code from the first table, and install the recommended extension `justarandomgeek.factoriomod-debug`.
-2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` and `Lua.workspace.library` point to your game. The API docs are found next to the game, so `docsPath` and `protosPath` are only needed if yours are elsewhere.
+1. Open the repo in the VS Code from the first table, and install the recommended extensions. Remove or disable `sumneko.lua` for this repo, because EmmyLua replaces it.
+2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` points to your game, and the Factorio extension has created `.luarc.json` in the repo root. That file gives EmmyLua the types of the Factorio API. If it is missing, select your game again in the status bar. The API docs are found next to the game, so `docsPath` and `protosPath` are only needed if yours are elsewhere.
 3. Start that game once without the debugger. Done when the profile contains `config/config.ini`, which the extension needs.
 4. Link the mod into the `mods` folder of the profile. Replace `<profile>`, and the repo path if yours is different. The game then always loads the files of the repo, so there is no copy to update.
 

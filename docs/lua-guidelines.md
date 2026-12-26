@@ -22,11 +22,11 @@ Factorio runs Lua 5.2 with [its own additions](https://lua-api.factorio.com/late
 Large runtime modules are organized as package directories rather than single files. Follow these conventions when growing or splitting a module.
 
 - A package lives at `scripts/<name>/` with `module.lua` as the entry point and hub. Consumers require the package via `scripts.<name>.module` (for example `require("scripts.regions.module")`). The canonical entry is always `<name>/module.lua`.
-- Split a module by cohesive subsystem, ordering extractions by inbound coupling (smallest, least-depended-on first). Keep the most entangled core (state machine, tick loop) in `module.lua`.
+- Split a module by cohesive subsystem, ordering extractions by inbound coupling (smallest, least-depended-on first). Keep the tick loop in `module.lua`.
 - Dependency direction (see the `require()` rules above):
   - A submodule may directly `require` only leaf modules it does not cycle with (e.g. `constants`, `scripts.<pkg>.position`, `scripts.<pkg>.storage`, `scripts.regions.module`). Never directly require a sibling subsystem you also call back into.
-  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`flee`, `targeting`, `carrying`).
-  - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`, `stash`, `belt`) are plain tables required directly — no `install`.
+  - When a subsystem needs functions from the hub or from a sibling subsystem, expose `function M.install(deps) ... return { ... } end` and let `module.lua` inject the callbacks and assign the returned functions to locals. This is the established pattern (`population`, `debug`).
+  - Pure leaf submodules with no hub dependencies (e.g. `render`, `position`, `storage`, `stash`, `belt`, `carrying`, `flee`) are plain tables required directly — no `install`.
 - Preserve forward-declared-local upvalues when extracting. Leave the `local X` declaration and its assignment site in place; only swap the inline body for `X = ops.X`. Moving a declaration below a closure that captures it produces a nil upvalue that no grep or parse check will catch.
 - Test submodules behaviorally at runtime: if the submodule has an `install`, call it with controllable stubs, and exercise the real logic against real prototypes, entities, inventories, and `storage`.
 - Every extraction must keep the full suite green, checked by the total passed count (see `## Testing` in [AGENTS.md](../AGENTS.md)).
@@ -90,7 +90,11 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 
 ## Type check
 
-- Write `game.forces["player"]`, not `game.forces.player`. Both work in the game, but the type check reports the second one as an undefined field. The same applies to `game.surfaces` and `game.players`.
+- `npm run check:types` and the editor both use EmmyLua, and both check the scripts and the tests. A finding blocks the merge. Shared settings are in `.emmyrc.json`.
+- Fix the cause of a warning, usually with a type annotation. Turn a warning off only on its own line, with the reason in a comment. Never turn off `undefined-field`, because it finds misspelled field names.
+- New code needs type annotations: write `---@param` and `---@return` for every new function in `scripts/`, local functions included, and add them to a function when you change its parameters or results. Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it. Without a type, the value is `any`, and no check sees a misspelled field. Do not write `any` to get around this.
+- Give a parameter that takes a region report or a cluster report its type, `RegionReport` or `ClusterReport` from `scripts/regions/factors.lua`. Without it, no check sees a misspelled field.
+- A `local` without a value that a `before_each` fills needs a type, for example `local squirrel ---@type LuaEntity?`.
 
 ## Localised strings
 

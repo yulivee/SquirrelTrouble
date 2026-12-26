@@ -69,8 +69,9 @@ end
 local function create_belt(name, items)
   local belt = create_entity(name or "transport-belt", BELT_POSITION)
   for line_index, stack in ipairs(items or {}) do
+    local line = line_index == 1 and defines.transport_line.left_line or defines.transport_line.right_line
     for slot = 1, stack.count do
-      assert.is_true(belt.get_transport_line(line_index).insert_at((slot - 1) * 0.25, {name = stack.name, count = 1}))
+      assert.is_true(belt.get_transport_line(line).insert_at((slot - 1) * 0.25, {name = stack.name, count = 1}))
     end
   end
   return belt
@@ -134,7 +135,7 @@ describe("squirrels.debug", function()
     it("spawns a recorded squirrel at a free position", function()
       local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, TICK)
 
-      local record = storage.squirrels[squirrel_id]
+      local record = storage.squirrels[squirrel_id] ---@type table
       assert.equal(constants.names.squirrel, record.entity.name)
       assert.equal(constants.squirrel_force_name, record.entity.force.name)
       assert.same(ORIGIN, {x = record.entity.position.x, y = record.entity.position.y})
@@ -156,7 +157,7 @@ describe("squirrels.debug", function()
 
       local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, blocked, TICK)
 
-      local entity = storage.squirrels[squirrel_id].entity
+      local entity = storage.squirrels[squirrel_id].entity ---@type LuaEntity
       local dx, dy = entity.position.x - blocked.x, entity.position.y - blocked.y
       local distance = math.sqrt((dx * dx) + (dy * dy))
       assert.is_true(distance > 0.3 and distance < 2)

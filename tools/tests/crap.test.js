@@ -42,9 +42,15 @@ test("CRAP equals the complexity when every line is covered", () => {
 });
 
 test("CRAP uses the covered share of the lines", () => {
-  const [result] = score([fn("M.run", 4, 1, 3)], [[2, 1], [3, 0]]);
+  const [result] = score([fn("M.run", 4, 1, 4)], [[2, 1], [3, 0]]);
   assert.equal(result.coverage, 0.5);
   assert.equal(result.crap, 6);
+});
+
+test("the last line of a function that returns before it does not count", () => {
+  const [result] = score([fn("M.run", 5, 1, 3)], [[2, 1], [3, 0]]);
+  assert.equal(result.coverage, 1);
+  assert.equal(result.crap, 5);
 });
 
 test("a function without coverage data counts as not covered", () => {
@@ -87,7 +93,7 @@ test("--update-baseline refuses new and worse functions and keeps the file", () 
     const { status, stdout } = spawnSync(process.execPath, [script, lcovPath, "--update-baseline"], { encoding: "utf8" });
 
     assert.equal(status, 1);
-    assert.match(stdout, /squirrels\.on_tick/);
+    assert.match(stdout, /squirrel_selection\.refresh/);
     assert.equal(fs.readFileSync(baselinePath, "utf8"), before);
   } finally {
     fs.writeFileSync(baselinePath, before);

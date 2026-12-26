@@ -1,6 +1,6 @@
 -- Stolen cargo must survive every way a squirrel leaves its place in the real
--- world: it is killed, relocated, or removed because no player is near.
--- tests/milestone4_test.lua covers a squirrel that vanishes without an event.
+-- world: it is killed, relocated, removed because no player is near, or it
+-- vanishes without an event.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
@@ -8,6 +8,8 @@ local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3400, y = 3400}
 local ITEM = "automation-science-pack"
+-- The game loop looks for vanished squirrels once in each cleanup interval.
+local GAME_LOOP_TICKS = constants.squirrel_cleanup_interval + constants.squirrel_update_interval
 local AREA = {
   left_top = {x = ORIGIN.x - 40, y = ORIGIN.y - 40},
   right_bottom = {x = ORIGIN.x + 40, y = ORIGIN.y + 40}
@@ -40,12 +42,14 @@ local function count_on_ground(position)
 end
 
 describe("stolen cargo", function()
-  local player_position
+  local player_position ---@type MapPosition
   local squirrel_id
-  local squirrel_entity
+  local squirrel_entity ---@type LuaEntity
+  local last_cleanup_tick
 
   before_each(function()
     player_position = player().position
+    last_cleanup_tick = storage.squirrel_last_cleanup_tick
     surface().request_to_generate_chunks(ORIGIN, 3)
     surface().force_generate_chunk_requests()
     local tiles = {}
@@ -67,6 +71,7 @@ describe("stolen cargo", function()
     squirrels.debug_clear_surface(surface().index)
     clear_area()
     player().teleport(player_position, surface())
+    storage.squirrel_last_cleanup_tick = last_cleanup_tick
     storage.squirrel_incidents = {}
     storage.squirrel_retaliation = {}
     storage.squirrel_retaliation_feedback = {}
@@ -98,5 +103,56 @@ describe("stolen cargo", function()
       stashed = stashed + stash.get_inventory(defines.inventory.chest).get_item_count(ITEM)
     end
     assert.equal(4, stashed)
+  end)
+
+  it("spills when the squirrel vanishes without a removal event", function()
+    -- The game loop removes squirrels that are not near a player.
+    player().teleport(ORIGIN, surface())
+    local home = storage.squirrels[squirrel_id].home_position
+
+    -- destroy() raises no event, so nothing has spilled the cargo yet.
+    storage.squirrel_last_cleanup_tick = game.tick
+    squirrel_entity.destroy()
+    assert.equal(0, count_on_ground(home))
+
+    squirrels.debug_advance_runtime(constants.squirrel_cleanup_interval)
+
+    assert.is_nil(storage.squirrels[squirrel_id])
+    assert.equal(4, count_on_ground(home))
+  end)
+
+  it("spills when the squirrel vanishes and the player then leaves", function()
+    local home = storage.squirrels[squirrel_id].home_position
+    -- The next search for vanished squirrels comes after the player has left.
+    storage.squirrel_last_cleanup_tick = game.tick
+    squirrel_entity.destroy()
+    player().teleport({x = 0, y = 0}, surface())
+
+    async(GAME_LOOP_TICKS + 60)
+    after_ticks(GAME_LOOP_TICKS, function()
+      assert.is_nil(storage.squirrels[squirrel_id])
+      assert.equal(4, count_on_ground(home))
+      done()
+    end)
+  end)
+
+  it("is given up with its squirrel when the surface is deleted", function()
+    local doomed_surface = game.create_surface("squirrel-cargo-test-" .. game.tick)
+    doomed_surface.request_to_generate_chunks({x = 0, y = 0}, 1)
+    doomed_surface.force_generate_chunk_requests()
+    local doomed_id = squirrels.debug_spawn_squirrel(doomed_surface.index, {x = 0, y = 0}, game.tick)
+    assert.is_not_nil(doomed_id)
+    storage.squirrels[doomed_id].carrying = {name = ITEM, count = 4}
+    storage.squirrel_last_cleanup_tick = game.tick
+    -- The surface lives until the end of this tick. Without its entity, the squirrel cannot stash the cargo before that.
+    squirrels.entity_for_squirrel_id(doomed_id).destroy()
+    game.delete_surface(doomed_surface)
+
+    async(GAME_LOOP_TICKS + 60)
+    after_ticks(GAME_LOOP_TICKS, function()
+      assert.is_false(doomed_surface.valid)
+      assert.is_nil(storage.squirrels[doomed_id])
+      done()
+    end)
   end)
 end)

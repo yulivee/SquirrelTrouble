@@ -110,7 +110,6 @@ constants.squirrel_belt_ride_end_progress = 0.35
 constants.squirrel_belt_lane_offset = 0.14
 constants.squirrel_curious_pause_duration = 60
 constants.squirrel_feeder_protection_radius = 12
-constants.squirrel_feeder_target_bonus = 18
 constants.squirrel_feeder_visit_duration = 60 * 6
 constants.squirrel_feeder_nibble_interval = 45
 constants.debug_squirrel_selection_overlay = false
@@ -122,6 +121,9 @@ constants.squirrel_target_cooldown = 60 * 15
 constants.squirrel_repeat_item_bonus = 12
 constants.squirrel_grief_duration = 60 * 60 * 3
 constants.squirrel_stash_search_radius = 10
+-- The game ends the walk to a stash up to 1 tile away from it, and then the squirrel wanders off. This
+-- distance is large enough that the next squirrel update still finds the squirrel at the stash.
+constants.squirrel_stash_reach = 2
 -- Tree sprites are drawn from their base upward, and entities with a greater y are drawn on top. A
 -- stash placed north of a trunk therefore disappears behind its canopy even though nothing collides,
 -- leaving it invisible and unlootable without felling the tree. These reaches describe that occlusion

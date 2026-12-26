@@ -1,56 +1,33 @@
--- Behavioral tests for scripts/squirrels/carrying.lua. Installs the submodule
--- with controllable stubs and exercises the real logic against live item
--- prototypes and chest inventories so the ongoing decomposition of the
--- squirrel runtime cannot silently change loot carrying or depositing.
+-- Behavioral tests for scripts/squirrels/carrying.lua. Real squirrels, stashes, and items on the
+-- ground show what happens to the cargo.
 
 local constants = require("scripts.constants")
-local carrying_module = require("scripts.squirrels.carrying")
+local carrying = require("scripts.squirrels.carrying")
+local field = require("tests.squirrels.field")
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
+local at = field.at
+local surface = field.surface
+
+-- No surface has this index, so a squirrel there can have no stash.
+local MISSING_SURFACE_INDEX = 9999
+
+local function spawn_squirrel()
+  return field.spawn_squirrel(field.CENTER, field.CENTER)
 end
 
 describe("squirrels.carrying submodule", function()
-  local sync_calls
-  local stash_entity
-  local carrying
-
-  local function install_with_stash(stash)
-    return carrying_module.install({
-      sync_render = function()
-        sync_calls = sync_calls + 1
-      end,
-      ensure_stash = function()
-        return stash
-      end
-    })
-  end
-
-  before_each(function()
-    sync_calls = 0
-    stash_entity = surface().create_entity({
-      name = "wooden-chest",
-      position = {x = 200, y = 200},
-      force = game.forces.player
-    })
-    assert.is_not_nil(stash_entity)
-    carrying = install_with_stash(stash_entity)
-  end)
-
-  after_each(function()
-    if stash_entity and stash_entity.valid then
-      stash_entity.destroy()
-    end
-  end)
+  before_each(field.set_up)
+  after_each(field.tear_down)
 
   it("stores carried loot and refreshes the render", function()
-    local record = {}
-    carrying.set_carrying(record, nil, constants.names.nut, 3)
+    local record = spawn_squirrel()
+    carrying.set_carrying(record, record.entity, constants.names.nut, 3)
 
     assert.equal(constants.names.nut, record.carrying.name)
     assert.equal(3, record.carrying.count)
     assert.equal(constants.names.nut, record.last_loot_name)
-    assert.is_true(sync_calls >= 1)
+    assert.is_true(record.render_id.valid)
+    assert.equal("3", record.render_count_id.text)
   end)
 
   it("accumulates count when carrying more of the same item", function()
@@ -80,57 +57,62 @@ describe("squirrels.carrying submodule", function()
   end)
 
   it("treats an empty squirrel as already deposited", function()
-    local record = {surface_index = surface().index}
+    local record = spawn_squirrel()
 
-    assert.is_true(carrying.deposit(record, {position = {x = 200, y = 200}}))
+    assert.is_true(carrying.deposit(record, record.entity))
+    assert.equal(0, surface().count_entities_filtered({area = {at(-9, -9), at(9, 9)}, name = constants.names.stash}))
   end)
 
   it("deposits carried loot into the stash and clears it", function()
-    local record = {
-      surface_index = surface().index,
-      carrying = {name = constants.names.nut, count = 4}
-    }
+    local record = spawn_squirrel()
+    carrying.set_carrying(record, record.entity, constants.names.nut, 4)
 
-    local ok = carrying.deposit(record, {position = {x = 200, y = 200}})
+    local ok = carrying.deposit(record, record.entity)
 
     assert.is_true(ok)
     assert.is_nil(record.carrying)
-    local inventory = stash_entity.get_inventory(defines.inventory.chest)
-    assert.equal(4, inventory.get_item_count(constants.names.nut))
+    assert.is_nil(record.render_id)
+    local stash = storage.squirrel_stashes[surface().index][record.stash_id].entity
+    assert.equal(4, stash.get_inventory(defines.inventory.chest).get_item_count(constants.names.nut))
   end)
 
   it("keeps carried loot when no stash is available", function()
-    local without_stash = install_with_stash(nil)
-    local record = {
-      surface_index = surface().index,
-      carrying = {name = constants.names.nut, count = 4}
-    }
+    -- A stash cannot stand on water, and the search for a place ends before the water does.
+    local radius = constants.squirrel_stash_search_radius + 2
+    local water, before = {}, {}
+    for dx = -radius, radius do
+      for dy = -radius, radius do
+        local position = at(dx, dy)
+        water[#water + 1] = {name = "water", position = position}
+        before[#before + 1] = {name = surface().get_tile(math.floor(position.x), math.floor(position.y)).name, position = position}
+      end
+    end
+    surface().set_tiles(water, true)
+    local record = spawn_squirrel()
+    record.carrying = {name = constants.names.nut, count = 4}
 
-    local ok = without_stash.deposit(record, {position = {x = 200, y = 200}})
+    local ok = carrying.deposit(record, record.entity)
+    surface().set_tiles(before, true)
 
     assert.is_false(ok)
     assert.equal(4, record.carrying.count)
   end)
 
   it("spills carried loot on the ground when no stash is available", function()
-    local without_stash = install_with_stash(nil)
-    local position = {x = 206, y = 206}
-    local record = {
-      surface_index = surface().index,
-      carrying = {name = constants.names.nut, count = 4}
-    }
+    local record = spawn_squirrel()
+    record.surface_index = MISSING_SURFACE_INDEX
+    carrying.set_carrying(record, record.entity, constants.names.nut, 4)
 
-    without_stash.deposit_or_spill(record, {surface = surface(), position = position})
+    carrying.deposit_or_spill(record, record.entity)
 
     local spilled = 0
-    for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = position, radius = 8})) do
+    for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = field.CENTER, radius = 8})) do
       if item.stack.name == constants.names.nut then
         spilled = spilled + item.stack.count
-        item.destroy()
       end
     end
     assert.equal(4, spilled)
     assert.is_nil(record.carrying)
-    assert.is_true(sync_calls >= 1)
+    assert.is_nil(record.render_id)
   end)
 end)

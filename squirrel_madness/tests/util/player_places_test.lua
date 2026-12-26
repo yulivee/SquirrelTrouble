@@ -11,7 +11,7 @@ local function surface()
 end
 
 describe("util.player_places submodule", function()
-  local player, start_position, start_surface, other_surface
+  local player, start_position, start_surface, other_surface ---@type LuaPlayer, MapPosition, LuaSurface, LuaSurface
 
   before_each(function()
     player = game.players[1]

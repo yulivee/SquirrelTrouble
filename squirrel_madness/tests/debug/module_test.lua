@@ -1,13 +1,13 @@
--- Behavioral tests for scripts/debug/module.lua. A squirrel is spawned in a
--- small forest and killed through the debug remote, which has no player as the
--- cause.
+-- Behavioral tests for scripts/debug/module.lua. Squirrels in a small forest are
+-- spawned, inspected, and removed through the debug remote. It has no player as
+-- the cause of a squirrel's death.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3000, y = 2800}
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -96,5 +96,30 @@ describe("debug remote", function()
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
     assert.equal("grieving", squirrel_state_at(position))
     assert.equal(0, #remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index))
+  end)
+
+  it("exposes remote/debug inspection for squirrel state and local nuisance actions", function()
+    local squirrel_id = spawn_squirrel_in_forest()
+    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.is_number(squirrel_id)
+    assert.equal(1, #report.squirrels)
+    assert.equal(squirrel_id, report.squirrels[1].squirrel_id)
+    assert.is_string(report.squirrels[1].state)
+    assert.is_string(report.squirrels[1].mode)
+    assert.is_table(report.squirrels[1].position)
+  end)
+
+  it("can clear all squirrels on a surface in one debug call", function()
+    spawn_squirrel_in_forest()
+    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, ORIGIN.x + 10, ORIGIN.y)
+
+    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+    local destroyed = remote.call(constants.mod_name, "debug_clear_surface_squirrels", surface().index)
+    local after = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.is_true(#before.squirrels >= 2)
+    assert.equal(#before.squirrels, destroyed)
+    assert.equal(0, #after.squirrels)
   end)
 end)

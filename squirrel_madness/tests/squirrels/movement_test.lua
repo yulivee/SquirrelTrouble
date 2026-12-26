@@ -12,7 +12,7 @@ local function surface()
 end
 
 describe("squirrels.movement submodule", function()
-  local squirrel
+  local squirrel ---@type LuaEntity?
   local chest
 
   before_each(function()

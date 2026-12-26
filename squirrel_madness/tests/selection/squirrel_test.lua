@@ -1,7 +1,7 @@
 -- Behavioral tests for scripts/selection/squirrel.lua: the panel that shows a
 -- player the selected squirrel. The panel renders through the public squirrel
 -- views, so its values must match the squirrel snapshot and the selection
--- overlay state.
+-- overlay state. The last tests cover the overlays, which are a debug option.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
@@ -11,7 +11,7 @@ local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3200, y = 3000}
 local PANEL_NAME = "squirrel_madness_selected_squirrel_panel"
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -62,7 +62,7 @@ local function spawn_squirrel_in_forest()
   return squirrel_id, entity
 end
 
-describe("selection squirrel panel", function()
+describe("selection squirrel panel and overlays", function()
   local relocation_researched
 
   before_each(function()
@@ -116,7 +116,7 @@ describe("selection squirrel panel", function()
     assert.equal(overlay.habitat_pressure, panel.habitat_pressure)
     assert.is_true(panel.relocation_locked)
 
-    local frame = player().gui.left[PANEL_NAME]
+    local frame = player().gui.left[PANEL_NAME] ---@type LuaGuiElement
     assert.is_not_nil(frame)
     local labels = frame.children[1].children
     local state_caption = labels[1].caption
@@ -150,7 +150,7 @@ describe("selection squirrel panel", function()
       assert.is_table(panel)
       assert.is_true(panel.habitat_pressure > before)
 
-      local labels = player().gui.left[PANEL_NAME].children[1].children
+      local labels = player().gui.left[PANEL_NAME].children[1].children ---@type LuaGuiElement[]
       assert.equal(tostring(panel.habitat_pressure), tostring(labels[3].caption[2]))
       done()
     end)
@@ -224,5 +224,65 @@ describe("selection squirrel panel", function()
     assert.equal("7", tostring(ready[3]))
     assert.is_not_nil(outlook)
     assert.equal("80", tostring(outlook[2]))
+  end)
+
+  it("shows and clears squirrel local and belt-interest overlays for the selecting player", function()
+    local squirrel_id = spawn_squirrel_in_forest()
+    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local original = constants.debug_squirrel_selection_overlay
+
+    assert.is_number(squirrel_id)
+    assert.is_table(snapshot)
+
+    constants.debug_squirrel_selection_overlay = true
+
+    local shown = remote.call(
+      constants.mod_name,
+      "debug_show_squirrel_overlay",
+      player().index,
+      surface().index,
+      snapshot.position.x,
+      snapshot.position.y
+    )
+    local overlay = remote.call(constants.mod_name, "debug_get_squirrel_overlay_state", player().index)
+
+    assert.is_table(shown)
+    assert.is_table(overlay)
+    assert.equal(shown.local_radius, overlay.local_radius)
+    assert.equal(shown.belt_interest_radius, overlay.belt_interest_radius)
+    assert.is_true(overlay.belt_interest_radius > overlay.local_radius)
+    assert.equal(shown.state, overlay.state)
+    assert.equal(2, overlay.render_count)
+
+    assert.is_true(remote.call(constants.mod_name, "debug_clear_squirrel_overlay", player().index))
+    assert.is_nil(remote.call(constants.mod_name, "debug_get_squirrel_overlay_state", player().index))
+
+    constants.debug_squirrel_selection_overlay = original
+  end)
+
+  it("suppresses squirrel selection overlays when the debug flag is disabled", function()
+    local squirrel_id = spawn_squirrel_in_forest()
+    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local original = constants.debug_squirrel_selection_overlay
+
+    assert.is_number(squirrel_id)
+    assert.is_table(snapshot)
+
+    constants.debug_squirrel_selection_overlay = false
+
+    local shown = remote.call(
+      constants.mod_name,
+      "debug_show_squirrel_overlay",
+      player().index,
+      surface().index,
+      snapshot.position.x,
+      snapshot.position.y
+    )
+    local overlay = remote.call(constants.mod_name, "debug_get_squirrel_overlay_state", player().index)
+
+    constants.debug_squirrel_selection_overlay = original
+
+    assert.is_nil(shown)
+    assert.is_nil(overlay)
   end)
 end)
