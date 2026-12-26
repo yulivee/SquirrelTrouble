@@ -5,6 +5,7 @@ local belt_ops = require("scripts.squirrels.belt")
 local excursion = require("scripts.squirrels.excursion")
 local feeder_visit = require("scripts.squirrels.feeder_visit")
 local field = require("tests.squirrels.field")
+local movement_ops = require("scripts.squirrels.movement")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
@@ -34,7 +35,7 @@ describe("squirrels.feeder_visit", function()
     return field.place_filled(constants.names.feeder, constants.names.nut, nut_count, at(4, 0))
   end
 
-  -- The action is due, and the visit ends with the next tick.
+  -- The action is due, and the visit ends with the next tick. The squirrel moves, so each step must stop it.
   local function spawn_visitor(feeder, nibbles)
     local record = field.spawn_squirrel(at(2, 0), at(-6, 0))
     record.mode = "blocking"
@@ -43,6 +44,7 @@ describe("squirrels.feeder_visit", function()
     record.feeder_nibbles_remaining = nibbles
     record.action_due_tick = TICK
     record.blocking_until_tick = TICK + 1
+    movement_ops.move_entity(record.entity, at(3, 0))
     return record
   end
 

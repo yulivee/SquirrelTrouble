@@ -6,6 +6,7 @@ local belt_theft = require("scripts.squirrels.belt_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local excursion = require("scripts.squirrels.excursion")
 local field = require("tests.squirrels.field")
+local movement_ops = require("scripts.squirrels.movement")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
@@ -87,10 +88,11 @@ describe("squirrels.belt_theft", function()
     return record
   end
 
-  -- A squirrel that sits on the belt and is ready for its next grab.
+  -- A squirrel that sits on the belt and is ready for its next grab. It moves, so each grab must stop it.
   local function spawn_thief(belt)
     local record = spawn_beside(belt, "iron-plate")
     belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+    movement_ops.move_entity(record.entity, at(3, 0))
     return record
   end
 
@@ -269,7 +271,13 @@ describe("squirrels.belt_theft", function()
     grab(record)
 
     assert.same({name = "iron-plate", count = 2, quality = "normal"}, record.carrying)
+
+    record.carrying = {name = "iron-plate", count = 2}
+    grab(record)
+
     assert.equal(1, plate_count(belt, QUALITY))
+    assert.equal(2, record.carrying.count)
+    assert.equal("retreat", record.mode)
   end)
 end)
 
