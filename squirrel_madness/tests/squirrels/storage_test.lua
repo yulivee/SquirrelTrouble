@@ -11,7 +11,6 @@ local STORES = {
   get_stash_target_counts = "squirrel_stash_target_counts",
   get_target_cooldowns = "squirrel_target_cooldowns",
   get_active_belt_riders = "squirrel_active_belt_riders",
-  get_ignored_removals = "squirrel_ignored_removals",
   get_belt_block_counts = "squirrel_belt_block_counts"
 }
 

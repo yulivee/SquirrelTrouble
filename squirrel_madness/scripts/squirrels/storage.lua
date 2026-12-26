@@ -99,11 +99,6 @@ function M.get_active_belt_riders()
   return storage.squirrel_active_belt_riders
 end
 
-function M.get_ignored_removals()
-  storage.squirrel_ignored_removals = storage.squirrel_ignored_removals or {}
-  return storage.squirrel_ignored_removals
-end
-
 function M.get_belt_block_counts()
   storage.squirrel_belt_block_counts = storage.squirrel_belt_block_counts or {}
   return storage.squirrel_belt_block_counts

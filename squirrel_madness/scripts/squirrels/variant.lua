@@ -9,7 +9,6 @@ local direction_to_orientation = render_ops.direction_to_orientation
 local destroy_render = render_ops.destroy_render
 local sync_render = render_ops.sync_render
 local get_squirrel_store = storage_ops.get_squirrel_store
-local get_ignored_removals = storage_ops.get_ignored_removals
 local resolve_entity_reference = target_ops.resolve_entity_reference
 
 local function create_variant_entity(entity, name, orientation)
@@ -51,10 +50,6 @@ local function ensure_entity_variant(record, desired_name, direction)
     return entity
   end
 
-  if entity.unit_number then
-    get_ignored_removals()[entity.unit_number] = true
-  end
-
   replace_record_entity(record, replacement)
   entity.destroy()
   sync_render(record, replacement)
@@ -70,24 +65,9 @@ local function normalize_entity_variants()
   end
 end
 
-local function should_ignore_removed_entity(entity)
-  if not (entity and entity.unit_number) then
-    return false
-  end
-
-  local ignored = get_ignored_removals()
-  if not ignored[entity.unit_number] then
-    return false
-  end
-
-  ignored[entity.unit_number] = nil
-  return true
-end
-
 local M = {}
 
 M.ensure_entity_variant = ensure_entity_variant
 M.normalize_entity_variants = normalize_entity_variants
-M.should_ignore_removed_entity = should_ignore_removed_entity
 
 return M

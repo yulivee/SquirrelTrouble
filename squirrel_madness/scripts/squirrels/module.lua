@@ -126,7 +126,6 @@ local unindex_record = record_ops.unindex_record
 local ensure_entity_variant = variant_ops.ensure_entity_variant
 
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
-squirrels.should_ignore_removed_entity = variant_ops.should_ignore_removed_entity
 
 local move_entity = movement_ops.move_entity
 local stop_entity = movement_ops.stop_entity
