@@ -6,8 +6,7 @@
     "factorio.versions": [
         {
             "name": "Factorio (standalone, Windows)",
-            "factorioPath": "C:/Program Files/Factorio/bin/x64/factorio.exe",
-            "configPath": "C:/path/to/.factorio-test/config.ini"
+            "factorioPath": "C:/Program Files/Factorio/bin/x64/factorio.exe"
         },
         {
             "name": "Factorio (WSL wrapper)",
@@ -18,8 +17,7 @@
         },
         {
             "name": "Factorio (Steam, Windows)",
-            "factorioPath": "C:/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe",
-            "configPath": "C:/path/to/.factorio-test/config.ini"
+            "factorioPath": "C:/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe"
         }
     ],
 

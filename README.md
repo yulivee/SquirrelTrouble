@@ -95,12 +95,20 @@ Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-ga
 3. Install the recommended extension `justarandomgeek.factoriomod-debug` if VS Code has not already done so.
 4. Copy `.vscode/settings.json.example` to `.vscode/settings.json` (git ignores the copy) and set the paths for your machine:
    - `factorioPath`
-   - `configPath`
-   - optional `docsPath` and `protosPath`
-5. Use one of the checked-in launch configs from `.vscode/launch.json`:
+   - `Lua.workspace.library`
+5. Start the game once without the debugger, so that it creates its `config.ini`. The extension reports a missing `config.ini` otherwise.
+6. Link the mod into the `mods` folder of that game, in PowerShell. For a standalone game, that folder is in the game folder:
+
+   ```powershell
+   New-Item -ItemType Junction -Path "<mods folder>\squirrel_madness" -Target "C:\Code\SquirrelTrouble\squirrel_madness"
+   ```
+
+7. Use one of the checked-in launch configs from `.vscode/launch.json`:
    - `Factorio Mod Debug`
-   - `Factorio Mod Debug (Settings & Data)`
-   - `Factorio Mod Debug (Profile)`
+   - `Factorio Mod Debug (hook Debug Console)`
+   - `Factorio Mod Debug (trace DAP)`
+
+To check the setup, set a breakpoint on line 1 of `squirrel_madness/data.lua` and start `Factorio Mod Debug`. The game must stop there while it loads.
 
 Important:
 
@@ -110,32 +118,18 @@ Important:
 
 ### How Debug Launches Use The Mod
 
-The checked-in VS Code debug setup does **not** use your normal `%AppData%\Factorio` profile.
+The debugger starts the game with its default profile, not with the test profile `../.factorio-test`:
 
-It uses the test profile instead, in the folder `.factorio-test` next to the repo:
+| Game | Default profile | Mods folder |
+|---|---|---|
+| standalone (zip) | the game folder | `<game folder>\mods` |
+| Steam or installer | `%AppData%\Factorio` | `%AppData%\Factorio\mods` |
 
-- `.vscode/settings.json` points `configPath` at `C:\Code\.factorio-test\config.ini`
-- that config sets Factorio `write-data` to `C:\Code\.factorio-test`
-- the active debug mod directory is therefore `C:\Code\.factorio-test\mods`
+A standalone game keeps the debugger away from your own saves and mods.
 
-If you also run the tests in WSL with a Linux Factorio, give the debugger its own folder and `config.ini`, because those test runs write Linux paths into this one.
-
-That means:
-
-- the debugger will not load `squirrel_madness` from `%AppData%\Factorio\mods`
-- seeing no `squirrel_madness` in `%AppData%\Factorio\mods` is expected during this workflow
-- the live debug copy of the mod is the folder at `../.factorio-test/mods/squirrel_madness`
-
-Why that works:
-
-- `.vscode/launch.json` uses `manageMod: true`
-- the `factoriomod-debug` extension copies or manages the repo mod into `../.factorio-test/mods`
-- launching the checked-in debug configs runs Factorio against that isolated profile
-
-Practical consequence:
-
-- if you are debugging and want to verify what the game is actually loading, inspect `../.factorio-test/mods/squirrel_madness`
-- if behavior in the debug game does not match the repo, compare the repo files to the copy in `../.factorio-test/mods/squirrel_madness`
+- The extension does not copy or link the mod. Step 6 above does that once, and the game then always loads the files of the repo.
+- The extension does not pass `configPath` from `.vscode/settings.json` to the game. It only reads that file itself, so leave the setting out.
+- To see what the game loaded, read `factorio-current.log` in the profile folder.
 
 ### Repository Paths
 
