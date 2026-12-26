@@ -118,6 +118,16 @@ local function remove_vanished_squirrels(tick)
   end
 end
 
+-- For surfaces that are gone: the loot goes with them.
+---@param is_gone fun(surface_index: integer): boolean
+function squirrels.remove_records_by_surface(is_gone)
+  for squirrel_id, record in pairs(storage_ops.get_squirrel_store()) do
+    if is_gone(record.surface_index) then
+      record_ops.remove_record(squirrel_id)
+    end
+  end
+end
+
 ---@param update fun(record: SquirrelRecord, entity: LuaEntity, tick: integer)
 ---@param tick integer
 local function update_each_squirrel(update, tick)
