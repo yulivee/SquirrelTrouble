@@ -9,11 +9,53 @@ local technologies = require("scripts.util.technologies")
 
 local module = {}
 
+---@alias IncidentKind "death"|"rough-handling"|"relocation"
+
+-- What a relocation adds to its incident.
+---@class RelocationDetails
+---@field destination_region_x integer
+---@field destination_region_y integer
+---@field destination_position MapPosition.struct
+---@field destination_forest_health number
+---@field destination_squirrel_trust number
+---@field destination_habitat_pressure number
+---@field destination_tree_mass number
+---@field destination_score number
+
+---@class IncidentDetails
+---@field entity LuaEntity? the squirrel; needed for rough handling
+---@field squirrel_id integer? needed for a relocation
+
+---@class Incident
+---@field incident_id integer
+---@field surface_index integer
+---@field player_index integer
+---@field kind IncidentKind
+---@field tick integer
+---@field region_x integer
+---@field region_y integer
+---@field position MapPosition.struct
+---@field marker_position MapPosition.struct
+---@field message_key string
+---@field severity number? nil for a relocation
+---@field retaliation_level number? only of a death
+---@field revenge_source RevengeSource? only of a death
+---@field destination_region_x integer?
+---@field destination_region_y integer?
+---@field destination_position MapPosition.struct?
+---@field destination_forest_health number?
+---@field destination_squirrel_trust number?
+---@field destination_habitat_pressure number?
+---@field destination_tree_mass number?
+---@field destination_score number?
+
+---@return table<integer, Incident>
 local function get_squirrel_incidents()
   storage.squirrel_incidents = storage.squirrel_incidents or {}
   return storage.squirrel_incidents
 end
 
+---@return integer
 local function next_squirrel_incident_id()
   storage.next_squirrel_incident_id = storage.next_squirrel_incident_id or 1
   local incident_id = storage.next_squirrel_incident_id
@@ -21,6 +63,13 @@ local function next_squirrel_incident_id()
   return incident_id
 end
 
+---@param surface LuaSurface
+---@param position MapPosition
+---@param player_index integer
+---@param kind IncidentKind
+---@param tick integer
+---@param extra RelocationDetails?
+---@return Incident
 local function record(surface, position, player_index, kind, tick, extra)
   local incident_id = next_squirrel_incident_id()
   local coord = regions.position_to_region_coord(position)
@@ -60,6 +109,10 @@ end
 
 -- Returns true when player_index handled entity roughly inside the cooldown
 -- window. Otherwise starts a new window and returns false.
+---@param entity LuaEntity
+---@param player_index integer
+---@param tick integer
+---@return boolean
 local function rough_handling_on_cooldown(entity, player_index, tick)
   local squirrel_damage_attribution = storage.squirrel_damage_attribution
   local cooldown_key = entity.unit_number .. ":" .. player_index
@@ -76,6 +129,12 @@ end
 -- notes the relocation for the origin and destination regions, records the
 -- incident, marks the destination and tells player. Returns the incident, or
 -- nil when no destination takes the squirrel.
+---@param surface LuaSurface
+---@param position MapPosition
+---@param player LuaPlayer
+---@param tick integer
+---@param squirrel_id integer
+---@return Incident?
 local function relocate(surface, position, player, tick, squirrel_id)
   local destination, candidates = relocation.find_destination(surface, position, tick)
   if not destination then
@@ -131,6 +190,13 @@ end
 -- kill is noted in the region even when player is nil, as a kill by a player
 -- index without a player; then no incident is recorded.
 -- Returns the incident, or nil when nothing was reported.
+---@param kind IncidentKind
+---@param surface LuaSurface
+---@param position MapPosition
+---@param player LuaPlayer?
+---@param tick integer
+---@param extra IncidentDetails?
+---@return Incident?
 function module.report(kind, surface, position, player, tick, extra)
   if kind == "death" then
     regions.note_squirrel_death(surface.index, position, 1, tick)
@@ -168,7 +234,7 @@ function module.report(kind, surface, position, player, tick, extra)
     position = active_entity.position
   end
 
-  local incident = record(surface, position, player_index, kind, tick, {})
+  local incident = record(surface, position, player_index, kind, tick)
 
   if kind == "death" then
     local escalation = retaliation.escalate(incident)
@@ -177,12 +243,15 @@ function module.report(kind, surface, position, player, tick, extra)
     incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
   end
 
-  retaliation.notify(surface, player.force, player_index, incident)
+  retaliation.notify(surface, player.force --[[@as LuaForce]], player_index, incident)
   return incident
 end
 
+---@param player LuaPlayer
+---@param tick integer
+---@return Incident?
 function module.relocate_selected_squirrel(player, tick)
-  if not technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation) then
+  if not technologies.force_has_technology(player.force --[[@as LuaForce]], constants.technologies.wildlife_relocation) then
     player.print({"message.squirrel-madness-relocation-required"})
     return nil
   end
