@@ -53,47 +53,88 @@ local function upsert_record(entity, nut_count)
   return storage.feeders[entity.unit_number]
 end
 
+---@param source LuaEntity
+---@param target LuaEntity
+local function copy_wires(source, target)
+  for connector_id, connector in pairs(source.get_wire_connectors(false)) do
+    local target_connector = target.get_wire_connector(connector_id, true)
+    for _, connection in ipairs(connector.connections) do
+      target_connector.connect_to(connection.target, false, connection.origin)
+    end
+  end
+end
+
+-- Both feeders have the same number of slots, because the variants of a tier differ only in their look.
+---@param source LuaEntity
+---@param target LuaEntity
+local function move_items(source, target)
+  local source_inventory = inventory_ops.get_inventory(source)
+  local target_inventory = inventory_ops.get_inventory(target)
+  if not (source_inventory and target_inventory) then
+    return
+  end
+
+  -- Swapping whole stacks keeps the damage of an item and the rounds left in a magazine.
+  for index = 1, #source_inventory do
+    target_inventory[index].swap_stack(source_inventory[index])
+  end
+end
+
+---@param source LuaEntity
+---@param target LuaEntity
+local function copy_orders(source, target)
+  local last_user = source.last_user
+  if last_user then
+    target.last_user = last_user
+  end
+  if source.to_be_deconstructed() then
+    -- With the player, because undo could not cancel the order otherwise. This adds an entry to the undo list.
+    target.order_deconstruction(source.force, last_user)
+  end
+end
+
+---@param source LuaEntity
+---@param target LuaEntity
+local function move_open_windows(source, target)
+  for _, player in pairs(game.connected_players) do
+    if player.opened == source then
+      player.opened = target
+    end
+  end
+end
+
+-- The new feeder exists before the old one is destroyed, so that everything can move over directly.
 ---@param entity LuaEntity
 ---@param target_name string
 ---@return LuaEntity?
 local function replace_variant(entity, target_name)
-  local inventory = inventory_ops.get_inventory(entity)
-  local contents = inventory_ops.snapshot_contents(inventory)
-  local surface = entity.surface
-  local position = clone_position(entity.position)
-  local force = entity.force
-  local direction = entity.direction
-  local old_unit_number = entity.unit_number
-  local health = entity.health
-  local quality = entity.quality
-
-  if inventory and inventory.valid then
-    inventory.clear()
-  end
-
-  entity.destroy()
-
-  local replacement = surface.create_entity({
+  local replacement = entity.surface.create_entity({
     name = target_name,
-    position = position,
-    force = force,
-    direction = direction,
-    quality = quality,
+    position = entity.position,
+    force = entity.force,
+    direction = entity.direction,
+    quality = entity.quality,
     spill = false
   })
   if not (replacement and replacement.valid) then
     return nil
   end
 
-  if health and replacement.health then
-    replacement.health = health
+  if entity.health and replacement.health then
+    replacement.health = entity.health
   end
 
-  inventory_ops.restore_contents(inventory_ops.get_inventory(replacement), contents)
+  move_items(entity, replacement)
+  -- The settings are the slot limit and the circuit settings.
+  replacement.copy_settings(entity)
+  copy_wires(entity, replacement)
+  copy_orders(entity, replacement)
+  move_open_windows(entity, replacement)
 
-  if old_unit_number then
-    storage.feeders[old_unit_number] = nil
+  if entity.unit_number then
+    storage.feeders[entity.unit_number] = nil
   end
+  entity.destroy()
 
   return replacement
 end
