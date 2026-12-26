@@ -31,16 +31,21 @@ describe("squirrels.chest_theft", function()
   before_each(field.set_up)
   after_each(field.tear_down)
 
+  ---@param chest LuaEntity
+  ---@param count integer
+  ---@return SquirrelRecord
   local function spawn_thief(chest, count)
     local record = field.spawn_squirrel(field.at(2, 0), field.at(-6, 0))
     record.target = target_ops.serialize_target(chest, "chest", "iron-plate", count)
     return record
   end
 
+  ---@param record SquirrelRecord
   local function steal(record)
     chest_theft.perform_chest_theft(record, record.entity, field.TICK)
   end
 
+  ---@param record SquirrelRecord
   local function assert_went_home(record)
     assert.equal("roam", record.mode)
     assert.is_nil(record.carrying)
@@ -156,6 +161,11 @@ describe("squirrels.chest_theft in the game loop", function()
     theft_scene.expect_rate_limited_thefts()
   end)
 
+  ---@param name string
+  ---@param trees_to_fell integer
+  ---@param on_finished fun(remaining: integer)
+  ---@param quality string?
+  ---@param each_tick fun(remaining: integer)?
   local function start_container_scenario(name, trees_to_fell, on_finished, quality, each_tick)
     local trees = spawn_forest(18, CHEST_ORIGIN)
     remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)

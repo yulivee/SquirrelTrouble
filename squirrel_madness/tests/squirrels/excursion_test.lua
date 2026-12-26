@@ -25,6 +25,8 @@ local function set_up()
   assert.is_not_nil(squirrel)
 end
 
+---@param item_name string
+---@return LuaEntity
 local function place_belt(item_name)
   local belt = place("transport-belt")
   assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = item_name, count = 1}))
@@ -32,6 +34,11 @@ local function place_belt(item_name)
 end
 
 -- A squirrel that roams towards a target which it saw from far away. It may steal again from TICK on.
+---@param entity LuaEntity
+---@param target_type SquirrelTargetType
+---@param item_name string
+---@param intent SquirrelIntent
+---@return SquirrelRecord
 local function roaming_to(entity, target_type, item_name, intent)
   local coord = regions.position_to_region_coord(field.CENTER)
   return {
@@ -46,6 +53,16 @@ local function roaming_to(entity, target_type, item_name, intent)
   } --[[@as SquirrelRecord]]
 end
 
+---@class ExpectedExcursion
+---@field entity LuaEntity
+---@field target_type SquirrelTargetType
+---@field item_name string
+---@field count integer
+---@field intent SquirrelIntent
+---@field tick integer?
+
+---@param record SquirrelRecord
+---@param expected ExpectedExcursion
 local function assert_commits(record, expected)
   local tick = expected.tick or TICK
   local target, intent = excursion.target_on_arrival(record, squirrel, tick)
@@ -58,6 +75,7 @@ local function assert_commits(record, expected)
   assert.equal(expected.intent, intent)
 end
 
+---@param record SquirrelRecord
 local function assert_gives_up(record)
   assert.is_nil(excursion.target_on_arrival(record, squirrel, TICK))
 

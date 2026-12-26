@@ -31,11 +31,17 @@ describe("squirrels.feeder_visit", function()
   before_each(field.set_up)
   after_each(field.tear_down)
 
+  ---@param nut_count integer
+  ---@return LuaEntity
+  ---@return LuaInventory
   local function place_feeder(nut_count)
     return field.place_filled(constants.names.feeder, constants.names.nut, nut_count, at(4, 0))
   end
 
   -- The action is due, and the visit ends with the next tick. The squirrel moves, so each step must stop it.
+  ---@param feeder LuaEntity
+  ---@param nibbles integer
+  ---@return SquirrelRecord
   local function spawn_visitor(feeder, nibbles)
     local record = field.spawn_squirrel(at(2, 0), at(-6, 0))
     record.mode = "blocking"
@@ -48,10 +54,12 @@ describe("squirrels.feeder_visit", function()
     return record
   end
 
+  ---@param record SquirrelRecord
   local function perform_step(record)
     feeder_visit.perform_feeder_visit(record, record.entity, TICK)
   end
 
+  ---@param record SquirrelRecord
   local function assert_went_home(record)
     assert.equal("roam", record.mode)
     assert.is_nil(record.target)

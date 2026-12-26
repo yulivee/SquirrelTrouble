@@ -22,6 +22,8 @@ local spawn_squirrel = field.spawn_squirrel
 local surface = scene.surface
 
 -- A squirrel that sits on a belt and rides along, with cargo, a stash, and all fields of the other modes.
+---@return SquirrelRecord
+---@return LuaEntity
 local function spawn_busy_squirrel()
   local record = spawn_squirrel(at(0, 0), at(-6, 0))
   local belt = place("transport-belt", at(3, 0))
@@ -43,21 +45,29 @@ local function spawn_busy_squirrel()
   return record, belt
 end
 
+---@param expected MapPosition
+---@param actual MapPosition
 local function assert_position(expected, actual)
   assert.is_true(math2d.position.distance(expected, actual) < 0.01)
 end
 
+---@param record SquirrelRecord
+---@param destination MapPosition
+---@param arrival_distance number
+---@param duration integer?
 local function assert_walks_to(record, destination, arrival_distance, duration)
   local command = record.entity.commandable.command
   assert.equal(defines.command.go_to_location, command.type)
-  assert_position(destination, command.destination)
-  assert_position(destination, record.destination)
+  assert_position(destination, command.destination --[[@as MapPosition]])
+  assert_position(destination, record.destination --[[@as MapPosition]])
   assert.equal(arrival_distance, record.arrival_distance)
   assert.equal(TICK + (duration or constants.squirrel_move_timeout), record.action_due_tick)
   assert.equal(TICK + constants.squirrel_decision_interval, record.next_decision_tick)
 end
 
 -- The squirrel has the time to run straight to the destination, and the usual time for detours.
+---@param record SquirrelRecord
+---@param destination MapPosition
 local function assert_retreats_to(record, destination)
   local entity = record.entity
   local straight_run = math.ceil(math2d.position.distance(entity.position, destination) / entity.speed)
@@ -66,17 +76,23 @@ local function assert_retreats_to(record, destination)
   assert_walks_to(record, destination, constants.squirrel_stash_reach, straight_run + constants.squirrel_move_timeout)
 end
 
+---@param record SquirrelRecord
 local function assert_left_the_belt(record)
   assert.is_nil(record.belt_ride)
   assert.same({}, storage.squirrel_belt_block_counts)
   assert.is_nil(record.feeder_nibbles_remaining)
 end
 
+---@param record SquirrelRecord
 local function assert_no_focus(record)
   assert.is_nil(record.excursion_target)
   assert.is_nil(record.excursion_intent)
 end
 
+---@param record SquirrelRecord
+---@param report RegionReport?
+---@param focus SquirrelTarget?
+---@param focus_intent SquirrelIntent?
 local function start_roam(record, report, focus, focus_intent)
   modes.start_roam(record, record.entity, TICK, report, focus, focus_intent)
 end
@@ -160,7 +176,7 @@ describe("squirrels.modes", function()
     assert.is_nil(record.intent)
     assert.is_nil(record.target)
     assert.equal(5, record.roam_step)
-    assert_walks_to(record, record.destination, 0.8)
+    assert_walks_to(record, record.destination --[[@as MapPosition.struct]], 0.8)
     assert.is_nil(record.blocking_until_tick)
     assert.equal(constants.names.squirrel, record.entity.name)
     assert.equal(STASH_ID, record.stash_id)
@@ -204,6 +220,10 @@ describe("squirrels.modes roam destination", function()
   local TILE_SHIFT = 0.75
 
   -- The squirrel stands 8 tiles west of its home, and its focus is even farther west.
+  ---@param state SquirrelState
+  ---@param report RegionReport?
+  ---@return SquirrelRecord
+  ---@return LuaEntity
   local function roam_away_from_home(state, report)
     local record = spawn_squirrel(at(0, 0), at(8, 0))
     record.state = state
@@ -212,8 +232,10 @@ describe("squirrels.modes roam destination", function()
     return record, belt
   end
 
+  ---@param expected number
+  ---@param record SquirrelRecord
   local function assert_distance_from_home(expected, record)
-    local distance = math2d.position.distance(record.home_position, record.destination)
+    local distance = math2d.position.distance(record.home_position, record.destination --[[@as MapPosition.struct]])
     assert.is_true(math.abs(distance - expected) <= TILE_SHIFT)
   end
 
@@ -224,7 +246,7 @@ describe("squirrels.modes roam destination", function()
     assert.equal(belt, record.excursion_target.entity)
     assert.equal("inspect", record.excursion_intent)
     assert.is_true(record.destination.x < at(-3, 0).x)
-    assert_walks_to(record, record.destination, 0.8)
+    assert_walks_to(record, record.destination --[[@as MapPosition.struct]], 0.8)
   end)
 
   it("stays close to home for a calm squirrel", function()
@@ -232,7 +254,7 @@ describe("squirrels.modes roam destination", function()
   end)
 
   it("is farther from home when the habitat pressure is high", function()
-    assert_distance_from_home(9.5, (roam_away_from_home("calm", {habitat_pressure = 90})))
+    assert_distance_from_home(9.5, (roam_away_from_home("calm", ({habitat_pressure = 90}) --[[@as RegionReport]])))
   end)
 
   it("is a free place", function()

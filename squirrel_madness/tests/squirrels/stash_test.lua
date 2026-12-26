@@ -43,6 +43,8 @@ describe("squirrels.stash submodule", function()
     reset_stash_storage()
   end)
 
+  ---@param position MapPosition?
+  ---@return LuaEntity
   local function new_stash_entity(position)
     local entity = surface().create_entity({
       name = constants.names.stash,
@@ -131,13 +133,15 @@ describe("squirrels.stash submodule", function()
     assert.equal(12, stash.inventory_total_count(inventory))
   end)
 
+  ---@param position MapPosition
+  ---@return integer
   local function trees_south_of(position)
     return surface().count_entities_filtered({
       type = "tree",
       area = {
         left_top = {
           x = position.x - constants.squirrel_stash_occlusion_width,
-          y = position.y
+          y = position.y --[[@as number]]
         },
         right_bottom = {
           x = position.x + constants.squirrel_stash_occlusion_width,
@@ -173,6 +177,7 @@ describe("squirrels.stash submodule", function()
     local chosen = stash.find_stash_position(surface(), ORIGIN)
 
     assert.is_not_nil(chosen)
+    ---@cast chosen -?
     -- the chosen spot must not itself be in a canopy shadow
     assert.equal(0, trees_south_of(chosen))
     -- and it must still be a legal placement near the origin

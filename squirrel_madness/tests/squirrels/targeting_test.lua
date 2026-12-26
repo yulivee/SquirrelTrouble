@@ -95,6 +95,9 @@ describe("squirrels.targeting in the game loop", function()
   before_each(theft_scene.set_up)
   after_each(theft_scene.tear_down)
 
+  ---@param item_name string
+  ---@param position MapPosition
+  ---@return LuaEntity
   local function place_belt_with(item_name, position)
     local belt = theft_scene.place("transport-belt", position)
     assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = item_name, count = 1}))
@@ -107,8 +110,8 @@ describe("squirrels.targeting in the game loop", function()
     -- It decides at the next update, before other squirrels come and use the belts.
     record.next_decision_tick = game.tick
     local start = record.entity.position
-    place_belt_with("stone-brick", {x = start.x, y = start.y - 3})
-    local science = place_belt_with("automation-science-pack", {x = start.x, y = start.y - 4})
+    place_belt_with("stone-brick", {x = start.x --[[@as number]], y = start.y - 3})
+    local science = place_belt_with("automation-science-pack", {x = start.x --[[@as number]], y = start.y - 4})
 
     async(2 * constants.squirrel_update_interval)
     on_tick(function()
@@ -140,6 +143,10 @@ describe("squirrels.targeting search among several targets", function()
     } --[[@as SquirrelRecord]]
   end
 
+  ---@param dx number
+  ---@param dy number
+  ---@param item_name string?
+  ---@return LuaEntity
   local function belt_at(dx, dy, item_name)
     local belt = place("transport-belt", at(dx, dy))
     if item_name then
@@ -148,6 +155,11 @@ describe("squirrels.targeting search among several targets", function()
     return belt
   end
 
+  ---@param record SquirrelRecord
+  ---@param state SquirrelState
+  ---@param pressure number?
+  ---@return SquirrelTarget?
+  ---@return SquirrelIntent?
   local function local_target(record, state, pressure)
     return targeting.find_local_target(record, state, field.report(pressure or 0), TICK, at(0, 0))
   end
@@ -164,7 +176,7 @@ describe("squirrels.targeting search among several targets", function()
   it("does not look at a belt that a stocked feeder protects", function()
     belt_at(3, 0)
     local _, inventory = place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))
-    cooldowns.note_target_cooldown(inventory.entity_owner, TICK)
+    cooldowns.note_target_cooldown(inventory.entity_owner --[[@as LuaEntity]], TICK)
 
     assert.is_nil(local_target(resident(), "calm"))
   end)
@@ -289,7 +301,7 @@ describe("squirrels.targeting search among several targets", function()
 
   it("remembers on which line of the next belt the item lies", function()
     local belt = belt_at(3, 0)
-    assert.is_true(belt.get_transport_line(2).insert_at(0.5, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(2 --[[@as defines.transport_line]]).insert_at(0.5, {name = "iron-plate", count = 1}))
 
     local target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
 

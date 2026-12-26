@@ -31,6 +31,8 @@ local function clear_area()
   end
 end
 
+---@param position MapPosition
+---@return integer
 local function count_on_ground(position)
   local total = 0
   for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = position, radius = 8})) do

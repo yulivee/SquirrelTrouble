@@ -57,6 +57,8 @@ describe("squirrels.roam submodule", function()
 
   it("scales the idle pause by mood, calmer squirrels resting longest", function()
     local base = ({squirrel_id = 4, roam_step = 6}) --[[@as SquirrelRecord]]
+    ---@param state SquirrelState
+    ---@return integer
     local function pause(state)
       base.state = state
       return roam_ops.idle_pause_duration(base)

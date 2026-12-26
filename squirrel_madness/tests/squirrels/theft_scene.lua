@@ -25,6 +25,9 @@ local function player()
   return game.players[1]
 end
 
+---@param origin MapPosition.struct
+---@param radius number
+---@return Area
 function M.square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},
@@ -33,6 +36,7 @@ function M.square_area(origin, radius)
 end
 
 -- The game loop spawns more squirrels, and they walk out of the area that scene.tear_down clears.
+---@param origin MapPosition.struct
 local function remove_squirrels_and_stashes(origin)
   local names = {constants.names.stash}
   for name in pairs(constants.squirrel_entity_names) do
@@ -71,13 +75,20 @@ function M.spawn_squirrel()
   return squirrel_id, record
 end
 
+---@param name string
+---@param position MapPosition
+---@return LuaEntity
 function M.place(name, position)
   local entity = track_entity(surface().create_entity({name = name, position = position, force = "player"}))
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return entity
 end
 
 -- Puts the squirrel at its target. With the next on_tick it does the next step of the theft.
+---@param record SquirrelRecord
+---@param mode SquirrelMode
+---@param target SquirrelTarget?
 function M.start_theft(record, mode, target)
   record.mode = mode
   record.intent = "steal"
@@ -86,6 +97,7 @@ function M.start_theft(record, mode, target)
   record.blocking_until_tick = TICK + constants.squirrel_belt_block_duration
 end
 
+---@param record SquirrelRecord
 function M.assert_went_home_without_theft(record)
   assert.equal("roam", record.mode)
   assert.is_nil(record.target)
@@ -93,6 +105,10 @@ function M.assert_went_home_without_theft(record)
   assert.is_true(cooldowns.theft_is_available(record, TICK))
 end
 
+---@param origin MapPosition.struct
+---@param length integer
+---@param item_name string
+---@param item_count integer
 ---@return LuaEntity[]
 function M.create_belt_line(origin, length, item_name, item_count)
   local belts = {} ---@type LuaEntity[]
@@ -118,12 +134,15 @@ function M.create_belt_line(origin, length, item_name, item_count)
   return belts
 end
 
+---@param belts LuaEntity[]
+---@param item_name string
+---@return integer
 function M.total_belt_item_count(belts, item_name)
   local total = 0
 
   for _, belt in ipairs(belts) do
     for line_index = 1, 2 do
-      local line = belt.get_transport_line(line_index)
+      local line = belt.get_transport_line(line_index --[[@as defines.transport_line]])
       if line and line.valid then
         for _, entry in ipairs(line.get_contents()) do
           if entry.name == item_name then
@@ -141,6 +160,8 @@ end
 -- steal through the same loop as in the game.
 local THEFT_SCENARIO_TICKS = 60 * 60
 
+---@param on_finished fun()
+---@param each_tick fun()?
 function M.run_real_ticks(on_finished, each_tick)
   async(THEFT_SCENARIO_TICKS + 60)
   if each_tick then
@@ -154,6 +175,8 @@ function M.run_real_ticks(on_finished, each_tick)
   end)
 end
 
+---@param trees LuaEntity[]
+---@param count integer
 function M.fell_trees(trees, count)
   for index = 1, count do
     regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
@@ -162,6 +185,9 @@ function M.fell_trees(trees, count)
 end
 
 -- What squirrels hold of an item, in their arms and in their stashes.
+---@param origin MapPosition.struct
+---@param item_name string
+---@return integer
 function M.stolen_total(origin, item_name)
   local total = 0
   for squirrel_id in pairs(storage.squirrels) do
@@ -184,6 +210,8 @@ function M.expect_rate_limited_thefts()
   local too_early = {}
   local left_on_belt = 0
 
+  ---@param key string
+  ---@param cooldown integer
   local function note_theft(key, cooldown)
     if last_theft[key] and game.tick - last_theft[key] < cooldown then
       too_early[#too_early + 1] = key .. " after " .. (game.tick - last_theft[key]) .. " ticks"
@@ -213,6 +241,7 @@ function M.expect_rate_limited_thefts()
   end)
 end
 
+---@param origin MapPosition.struct
 function M.spawn_pressured_pair(origin)
   local trees = spawn_forest(18, origin)
   remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, origin.x, origin.y)

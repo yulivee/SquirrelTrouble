@@ -37,6 +37,7 @@ local function clear_area()
 end
 
 -- Takes the mod's storage away and returns it. Keys with "__" belong to FactorioTest.
+---@return table
 local function take_storage()
   local taken = {}
   for key, value in pairs(storage) do
@@ -48,6 +49,7 @@ local function take_storage()
   return taken
 end
 
+---@param saved table
 local function put_storage(saved)
   take_storage()
   for key, value in pairs(saved) do
@@ -55,6 +57,10 @@ local function put_storage(saved)
   end
 end
 
+---@param name string
+---@param position MapPosition
+---@param force string?
+---@return LuaEntity
 local function create_entity(name, position, force)
   local entity = surface().create_entity({
     name = name,
@@ -63,9 +69,13 @@ local function create_entity(name, position, force)
     direction = defines.direction.east
   })
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return entity
 end
 
+---@param name string?
+---@param items {name: string, count: integer}[]?
+---@return LuaEntity
 local function create_belt(name, items)
   local belt = create_entity(name or "transport-belt", BELT_POSITION)
   for line_index, stack in ipairs(items or {}) do
@@ -77,32 +87,42 @@ local function create_belt(name, items)
   return belt
 end
 
+---@param belt LuaEntity
+---@param item_name string
+---@return integer
 local function belt_item_count(belt, item_name)
   local count = 0
   for line_index = 1, belt.get_max_transport_line_index() do
-    count = count + belt.get_transport_line(line_index).get_item_count(item_name)
+    count = count + belt.get_transport_line(line_index --[[@as defines.transport_line]]).get_item_count(item_name)
   end
   return count
 end
 
+---@param tick integer?
+---@return integer
+---@return SquirrelRecord
 local function spawn_squirrel(tick)
   local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, tick or TICK)
   local record = storage.squirrels[squirrel_id]
   assert.is_not_nil(record)
+  ---@cast squirrel_id -?
   return squirrel_id, record
 end
 
+---@param record SquirrelRecord
 local function let_steal(record)
   record.last_action_tick = -TICK
   state_ops.get_region_activity(surface().index, REGION_X, REGION_Y).last_theft_tick = -TICK
 end
 
+---@param expected number
+---@param actual number
 local function assert_near(expected, actual)
   assert.is_true(math.abs(expected - actual) < 0.01, ("expected %s, got %s"):format(expected, actual))
 end
 
 describe("squirrels.debug", function()
-  local saved_storage
+  local saved_storage ---@type table
 
   before_all(function()
     local saved = take_storage()
@@ -354,6 +374,8 @@ describe("squirrels.debug", function()
   end)
 
   describe("debug_report", function()
+    ---@param report SquirrelDebugReport
+    ---@return integer[]
     local function squirrel_ids(report)
       local ids = {}
       for _, squirrel in ipairs(report.squirrels) do
@@ -362,6 +384,8 @@ describe("squirrels.debug", function()
       return ids
     end
 
+    ---@param report SquirrelDebugReport
+    ---@return integer[]
     local function stash_ids(report)
       local ids = {}
       for _, stash in ipairs(report.stashes) do
@@ -370,6 +394,10 @@ describe("squirrels.debug", function()
       return ids
     end
 
+    ---@param surface_index integer
+    ---@param stash_id integer
+    ---@param offset number
+    ---@return LuaEntity
     local function add_stash(surface_index, stash_id, offset)
       local entity = create_entity(constants.names.stash, {x = ORIGIN.x + offset + 0.5, y = ORIGIN.y + 10.5}, "neutral")
       storage.squirrel_stashes[surface_index] = storage.squirrel_stashes[surface_index] or {}
@@ -518,6 +546,9 @@ describe("squirrels.debug", function()
     local LOCAL_REPORT = {target_type = "belt", item_name = "coal", count = 2, position = {x = 1, y = 2}}
     local EXCURSION_REPORT = {target_type = "chest", item_name = "wood", count = 3, position = {x = 3, y = 4}}
 
+    ---@param local_target table?
+    ---@param excursion_target table?
+    ---@return SquirrelTargetReport?
     local function report_targets(local_target, excursion_target)
       local squirrel_id = spawn_squirrel()
       local deps = ({

@@ -13,10 +13,14 @@ local FIELD_RADIUS = 8
 
 local squirrel ---@type LuaEntity
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param dx number
+---@param dy number
+---@return MapPosition.struct
 local function at(dx, dy)
   return {x = START.x + dx, y = START.y + dy}
 end
@@ -29,6 +33,7 @@ local function clear_field()
 end
 
 -- Fills the field with walls and leaves only the given tiles free.
+---@param free_tiles number[][]
 local function wall_in(free_tiles)
   local free = {["0:0"] = true}
   for _, tile in ipairs(free_tiles) do
@@ -61,6 +66,8 @@ local function set_up()
   assert.is_not_nil(squirrel)
 end
 
+---@param home MapPosition.struct?
+---@return SquirrelRecord
 local function new_record(home)
   return {
     squirrel_id = 10,
@@ -70,6 +77,8 @@ local function new_record(home)
   } --[[@as SquirrelRecord]]
 end
 
+---@param expected MapPosition
+---@param actual MapPosition?
 local function assert_position(expected, actual)
   assert.is_not_nil(actual)
   assert.is_true(
@@ -80,6 +89,7 @@ local function assert_position(expected, actual)
   )
 end
 
+---@param expected MapPosition
 local function assert_walks_to(expected)
   local command = squirrel.commandable.command
   assert.equal(defines.command.go_to_location, command.type)
@@ -90,6 +100,8 @@ local function assert_stopped()
   assert.equal(defines.command.stop, squirrel.commandable.command.type)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
 local function assert_shows_cargo(record, entity)
   assert.is_not_nil(record.render_id)
   assert.equal(entity, record.render_id.target.entity)
@@ -100,6 +112,7 @@ describe("squirrels.flee fear", function()
   after_each(clear_field)
 
   -- In remote view, position is the place on the map, and physical_position is the engineer.
+  ---@return LuaPlayer
   local function engineer()
     return {valid = true, index = 3, position = at(50, 50), physical_position = at(-2, 1)} --[[@as LuaPlayer]]
   end
@@ -398,6 +411,9 @@ describe("squirrels.flee end of the flight", function()
   local tick
 
   -- Lets the squirrel run 1.5 tiles toward each destination, as far as it gets in 8 ticks.
+  ---@param record SquirrelRecord
+  ---@param engineer_position MapPosition
+  ---@param ticks integer
   local function run(record, engineer_position, ticks)
     for _ = 1, ticks / 8 do
       tick = tick + 8
@@ -410,6 +426,10 @@ describe("squirrels.flee end of the flight", function()
     end
   end
 
+  ---@param left integer
+  ---@param right integer
+  ---@param top integer
+  ---@param bottom integer
   local function build_walls(left, right, top, bottom)
     for dx = left, right do
       for dy = top, bottom do
@@ -418,6 +438,8 @@ describe("squirrels.flee end of the flight", function()
     end
   end
 
+  ---@param record SquirrelRecord
+  ---@param engineer_position MapPosition
   local function assert_rests(record, engineer_position)
     local place = squirrel.position
     for _ = 1, 30 do

@@ -30,7 +30,7 @@ describe("squirrels.intent", function()
 
     assert.is_number(squirrel_id)
     assert.is_not_nil(belt)
-    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(1 --[[@as defines.transport_line]]).insert_at(0.25, {name = "iron-plate", count = 1}))
 
     local target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)
 
@@ -54,7 +54,7 @@ describe("squirrels.intent", function()
 
     assert.is_number(squirrel_id)
     assert.is_not_nil(belt)
-    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(1 --[[@as defines.transport_line]]).insert_at(0.25, {name = "iron-plate", count = 1}))
 
     regions.note_tree_loss(surface().index, trees[1].position, 1, game.tick)
     trees[1].destroy()
@@ -88,7 +88,7 @@ describe("squirrels.intent", function()
     local report
 
     assert.is_not_nil(belt)
-    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(1 --[[@as defines.transport_line]]).insert_at(0.25, {name = "iron-plate", count = 1}))
     inventory.insert({name = "iron-gear-wheel", count = 80})
 
     for index = 1, #trees do

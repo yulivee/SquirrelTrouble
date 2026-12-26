@@ -22,6 +22,8 @@ describe("squirrels.cooldowns", function()
     storage.squirrel_target_cooldowns = saved_cooldowns
   end)
 
+  ---@param region_x integer
+  ---@return SquirrelRecord
   local function squirrel_in_region(region_x)
     return {surface_index = 1, region_x = region_x, region_y = 7, last_action_tick = 0} --[[@as SquirrelRecord]]
   end

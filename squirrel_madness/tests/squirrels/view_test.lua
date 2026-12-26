@@ -21,6 +21,9 @@ local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param origin MapPosition
+---@param radius number
+---@return Area
 local function square_area(origin, radius)
   return {
     left_top = {x = origin.x - radius, y = origin.y - radius},

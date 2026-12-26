@@ -15,6 +15,9 @@ M.TICK = 100000
 local RADIUS = 10
 local surface = scene.surface
 
+---@param dx number
+---@param dy number
+---@return MapPosition.struct
 local function at(dx, dy)
   return {x = M.CENTER.x + dx, y = M.CENTER.y + dy}
 end
@@ -45,6 +48,7 @@ function M.tear_down()
   scene.reset_storage()
 end
 
+---@param pressure number
 function M.set_habitat_pressure(pressure)
   local coord = regions.position_to_region_coord(M.CENTER)
   storage.regions[surface().index] = {
@@ -53,11 +57,14 @@ function M.set_habitat_pressure(pressure)
 end
 
 -- A region report with only the field that the squirrels read.
+---@param pressure number
 ---@return RegionReport
 function M.report(pressure)
   return {habitat_pressure = pressure} --[[@as RegionReport]]
 end
 
+---@param name string
+---@param position MapPosition?
 ---@return LuaEntity
 function M.place(name, position)
   local entity = surface().create_entity({name = name, position = position or M.CENTER, force = "player"})
@@ -65,14 +72,22 @@ function M.place(name, position)
   return entity --[[@as LuaEntity]]
 end
 
+---@param name string
+---@param item_name string
+---@param count integer
+---@param position MapPosition?
+---@return LuaEntity
+---@return LuaInventory
 function M.place_filled(name, item_name, count, position)
   local container = M.place(name, position)
-  local inventory = container.get_inventory(defines.inventory.chest)
+  local inventory = container.get_inventory(defines.inventory.chest) --[[@as LuaInventory]]
   assert.equal(count, inventory.insert({name = item_name, count = count}))
   return container, inventory
 end
 
 -- Only for calls inside a test: a squirrel from before_each could walk before the test starts.
+---@param position MapPosition
+---@param home_position MapPosition
 ---@return SquirrelRecord
 function M.spawn_squirrel(position, home_position)
   local coord = regions.position_to_region_coord(M.CENTER)

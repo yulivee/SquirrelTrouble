@@ -42,16 +42,21 @@ describe("squirrels.item_choice rules", function()
   before_each(scene.set_up)
   after_each(scene.tear_down)
 
+  ---@param name string
+  ---@return LuaEntity
   local function place(name)
     local entity = track_entity(surface().create_entity({name = name, position = BELT_POSITION, force = "player"}))
     assert.is_not_nil(entity)
+    ---@cast entity -?
     return entity
   end
 
+  ---@param item_names string[]
+  ---@return LuaEntity
   local function place_belt(item_names)
     local belt = place("transport-belt")
     for line_index, item_name in ipairs(item_names) do
-      assert.is_true(belt.get_transport_line(line_index).insert_at(0.5, {name = item_name, count = 1}))
+      assert.is_true(belt.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(0.5, {name = item_name, count = 1}))
     end
     return belt
   end
