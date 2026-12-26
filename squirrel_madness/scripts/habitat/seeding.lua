@@ -3,12 +3,6 @@ local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
 local world = require("scripts.habitat.world")
 
-local clone_position = world.clone_position
-local is_supported_surface = world.is_supported_surface
-local chunk_key = world.chunk_key
-local chunk_area = world.chunk_area
-local create_neutral_entity = world.create_neutral_entity
-
 local M = {}
 
 local function get_seeded_chunks(surface_index)
@@ -71,13 +65,13 @@ local function replace_with_nut_tree(tree)
   end
 
   local surface = tree.surface
-  local position = clone_position(tree.position)
+  local position = world.clone_position(tree.position)
 
   if not tree.destroy() then
     return nil
   end
 
-  local created = create_neutral_entity(surface, constants.names.nut_tree, position, false)
+  local created = world.create_neutral_entity(surface, constants.names.nut_tree, position, false)
   if created and created.valid then
     regions.mark_dirty(surface.index, position)
   end
@@ -102,7 +96,7 @@ local function top_up_starting_grove(surface, spawn_position, remaining)
     local position = surface.find_non_colliding_position(constants.names.nut_tree, anchor, 12, 0.5, true)
 
     if position then
-      local entity = create_neutral_entity(surface, constants.names.nut_tree, position, false)
+      local entity = world.create_neutral_entity(surface, constants.names.nut_tree, position, false)
       if entity and entity.valid then
         created = created + 1
         remaining = remaining - 1
@@ -115,7 +109,7 @@ local function top_up_starting_grove(surface, spawn_position, remaining)
 end
 
 function M.seed_nut_trees_in_area(surface, area, desired_count, allow_sparse_patch)
-  if not is_supported_surface(surface) then
+  if not world.is_supported_surface(surface) then
     return 0
   end
 
@@ -151,22 +145,22 @@ function M.seed_nut_trees_in_area(surface, area, desired_count, allow_sparse_pat
 end
 
 function M.seed_chunk(surface, chunk_position, area)
-  if not is_supported_surface(surface) then
+  if not world.is_supported_surface(surface) then
     return 0
   end
 
   local seeded_chunks = get_seeded_chunks(surface.index)
-  local key = chunk_key(chunk_position)
+  local key = world.chunk_key(chunk_position)
   if seeded_chunks[key] then
     return 0
   end
 
   seeded_chunks[key] = true
-  return M.seed_nut_trees_in_area(surface, area or chunk_area(chunk_position), nil, false)
+  return M.seed_nut_trees_in_area(surface, area or world.chunk_area(chunk_position), nil, false)
 end
 
 function M.ensure_starting_grove(surface)
-  if not is_supported_surface(surface) then
+  if not world.is_supported_surface(surface) then
     return 0
   end
 

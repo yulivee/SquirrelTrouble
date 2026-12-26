@@ -2,8 +2,6 @@ local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local world = require("scripts.habitat.world")
 
-local is_supported_surface = world.is_supported_surface
-
 local M = {}
 
 local function get_force_tutorials(force_index)
@@ -17,7 +15,7 @@ function M.maybe_show_deforestation_hint(player_index, surface, position, tick)
   end
 
   local player = game.get_player(player_index)
-  if not (player and player.valid and player.force and is_supported_surface(surface)) then
+  if not (player and player.valid and player.force and world.is_supported_surface(surface)) then
     return
   end
 
