@@ -313,6 +313,26 @@ describe("squirrels.excursion in the game loop", function()
     storage.squirrel_last_cleanup_tick = last_cleanup_tick
   end)
 
+  -- The belt is outside the local search radius of a calm or curious squirrel, but close enough for an excursion.
+  it("makes an idle squirrel roam towards a belt that it sees from far away", function()
+    local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, LOOP_TICK)
+    local record = storage.squirrels[squirrel_id]
+    local home = record.home_position
+    local belt = scene.track_entity(place("transport-belt", {x = home.x + 16, y = home.y}))
+    assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
+    record.mode = "idle"
+    record.next_decision_tick = LOOP_TICK
+
+    squirrels.on_tick(LOOP_TICK)
+
+    assert.equal("roam", record.mode)
+    assert.is_not_nil(record.excursion_target)
+    assert.equal(belt, record.excursion_target.entity)
+    assert.equal("iron-plate", record.excursion_target.item_name)
+    assert.equal("inspect", record.excursion_intent)
+    assert.is_true(record.destination.x > home.x)
+  end)
+
   it("makes a roaming squirrel approach the belt that it set out for", function()
     local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, LOOP_TICK)
     local record = storage.squirrels[squirrel_id]
