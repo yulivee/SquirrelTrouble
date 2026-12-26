@@ -144,6 +144,8 @@ local function replace_variant(entity, target_name)
     force = entity.force,
     direction = entity.direction,
     quality = entity.quality,
+    -- A superforced blueprint puts a ghost on a feeder that robots still have to remove.
+    preserve_ghosts_and_corpses = true,
     spill = false
   })
   if not (replacement and replacement.valid) then

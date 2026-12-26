@@ -124,8 +124,10 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       return feeder
     end
 
-    -- Replaces the feeder by the ghost from its blueprint.
-    local function paste_blueprint()
+    -- Takes a blueprint of everything next to ORIGIN, removes it, and runs prepare before pasting.
+    ---@param prepare fun()?
+    ---@param build_mode defines.build_mode?
+    local function paste_blueprint(prepare, build_mode)
       local items = game.create_inventory(1)
       items[1].set_stack("blueprint")
       items[1].create_blueprint({
@@ -134,7 +136,10 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
         area = {{ORIGIN.x - 1, ORIGIN.y - 1}, {ORIGIN.x + 1, ORIGIN.y + 1}}
       })
       clean()
-      items[1].build_blueprint({surface = surface(), force = "player", position = ORIGIN})
+      if prepare then
+        prepare()
+      end
+      items[1].build_blueprint({surface = surface(), force = "player", position = ORIGIN, build_mode = build_mode})
       items.destroy()
     end
 
@@ -187,6 +192,52 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       assert.equal(variant.full, revived.name)
 
       after_ticks(constants.feeder_visual_update_interval + 1, function()
+        assert_empty_feeder()
+        done()
+      end)
+    end)
+
+    it("keeps its wire to a neighbour that is built after it changed its look", function()
+      async(100)
+      local feeder = filled_feeder()
+      local neighbour = create("wooden-chest", 0, 1)
+      feeder.get_wire_connector(RED, true).connect_to(neighbour.get_wire_connector(RED, true) --[[@as LuaWireConnector]])
+      paste_blueprint()
+      local ghosts = surface().find_entities_filtered({position = ORIGIN, radius = 2, type = "entity-ghost"})
+      assert.equal(2, #ghosts)
+      local neighbour_ghost ---@type LuaEntity?
+      for _, ghost in ipairs(ghosts) do
+        if ghost.ghost_name == name then
+          ghost.revive({raise_revive = true})
+        else
+          neighbour_ghost = ghost
+        end
+      end
+
+      after_ticks(constants.feeder_visual_update_interval + 1, function()
+        assert_empty_feeder()
+        assert.is_not_nil(neighbour_ghost)
+        ---@cast neighbour_ghost -?
+        local _, built = neighbour_ghost.revive()
+        assert.is_not_nil(built)
+        ---@cast built -?
+        local connections = built.get_wire_connector(RED, true).connections
+        assert.equal(1, #connections)
+        assert.equal(variant.empty, connections[1].target.owner.name)
+        done()
+      end)
+    end)
+
+    it("is replaced by robots when an empty one is pasted over it with superforced building", function()
+      async(ROBOT_TICKS + 60)
+      create(variant.empty, 0, 0)
+      paste_blueprint(function()
+        add_robots(variant.item)
+        filled_feeder()
+      end, defines.build_mode.superforced)
+      ghost_of_feeder()
+
+      after_ticks(ROBOT_TICKS, function()
         assert_empty_feeder()
         done()
       end)
