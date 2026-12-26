@@ -2,8 +2,10 @@
 -- decisions_test.lua covers what a single squirrel does.
 
 local constants = require("scripts.constants")
+local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
+local stash = require("scripts.squirrels.stash")
 local theft_scene = require("tests.squirrels.theft_scene")
 
 local BELT_ORIGIN = scene.BELT_ORIGIN
@@ -99,6 +101,22 @@ describe("squirrels.module game loop", function()
 
     assert.is_true(#before.squirrels >= 2)
     assert.equal(0, #after.squirrels)
+  end)
+
+  it("removes an empty stash that no squirrel uses at the update interval", function()
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    local empty = scene.track_entity(surface().create_entity({
+      name = constants.names.stash,
+      position = BELT_ORIGIN,
+      force = "neutral"
+    }))
+    stash.register_stash(empty, coord.x, coord.y)
+
+    squirrels.on_tick(theft_scene.TICK - 1)
+    assert.is_true(empty.valid)
+
+    squirrels.on_tick(theft_scene.TICK)
+    assert.is_false(empty.valid)
   end)
 
   it("throttles the invalid-squirrel safety sweep instead of scanning every tick", function()
