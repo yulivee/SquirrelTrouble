@@ -37,36 +37,4 @@ function M.wants_full_variant(nut_count)
   return nut_count >= constants.feeder_visual_stock_threshold
 end
 
----@param inventory LuaInventory?
----@return ItemStackDefinition[]
-function M.snapshot_contents(inventory)
-  local contents = {}
-
-  if not (inventory and inventory.valid) then
-    return contents
-  end
-
-  for _, item in ipairs(inventory.get_contents()) do
-    contents[#contents + 1] = {
-      name = item.name,
-      count = item.count,
-      quality = item.quality
-    }
-  end
-
-  return contents
-end
-
----@param inventory LuaInventory?
----@param contents ItemStackDefinition[]
-function M.restore_contents(inventory, contents)
-  if not (inventory and inventory.valid) then
-    return
-  end
-
-  for _, item in ipairs(contents) do
-    inventory.insert(item)
-  end
-end
-
 return M

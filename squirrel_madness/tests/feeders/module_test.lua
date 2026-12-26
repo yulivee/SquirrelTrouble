@@ -215,3 +215,202 @@ describe("feeders.module tracking", function()
     assert.is_true(region.dirty)
   end)
 end)
+
+-- The empty and the filled feeder are two entities. Each test sets one state on the old one and looks for it
+-- on the new one. The steel feeder has two slots, so it has room for a slot limit and for another item.
+describe("feeders.module change between empty and filled", function()
+  local NUT = constants.names.nut
+  local RED = defines.wire_connector_id.circuit_red
+  local old_position ---@type MapPosition?
+
+  ---@return LuaPlayer
+  local function player()
+    return game.players[1]
+  end
+
+  ---@param entity LuaEntity
+  ---@return LuaInventory
+  local function slots(entity)
+    return entity.get_inventory(defines.inventory.chest) --[[@as LuaInventory]]
+  end
+
+  ---@param name string
+  ---@param position MapPosition
+  ---@return LuaEntity
+  local function create(name, position)
+    local entity = surface().create_entity({name = name, position = position, force = "player"})
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    return entity
+  end
+
+  local function clean()
+    player().opened = nil
+    for _, entity in ipairs(surface().find_entities_filtered({position = ORIGIN, radius = 12})) do
+      if entity.type ~= "character" then
+        entity.destroy()
+      end
+    end
+    storage.feeders = {}
+    storage.regions = {}
+  end
+
+  before_each(function()
+    surface().request_to_generate_chunks(ORIGIN, 2)
+    surface().force_generate_chunk_requests()
+    old_position = player().physical_position
+    -- A player can only open a feeder within reach.
+    player().teleport({x = ORIGIN.x + 4, y = ORIGIN.y}, surface())
+    clean()
+  end)
+
+  after_each(function()
+    clean()
+    if old_position then
+      player().teleport(old_position, surface())
+    end
+  end)
+
+  for _, case in ipairs({
+    {title = "gets its first nut", from = constants.names.steel_feeder_empty, to = constants.names.steel_feeder},
+    {title = "loses its last nut", from = constants.names.steel_feeder, to = constants.names.steel_feeder_empty}
+  }) do
+    local fills = case.to == constants.names.steel_feeder
+
+    ---@return LuaEntity
+    local function start()
+      local feeder = create(case.from, ORIGIN)
+      if not fills then
+        slots(feeder).insert({name = NUT, count = 1})
+      end
+      feeders.register(feeder)
+      return feeder
+    end
+
+    ---@param feeder LuaEntity
+    ---@return LuaEntity
+    local function change(feeder)
+      if fills then
+        assert.equal(1, slots(feeder).insert({name = NUT, count = 1}))
+      else
+        assert.equal(1, slots(feeder).remove({name = NUT, count = 1}))
+      end
+      local changed = feeders.sync_entity(feeder)
+      assert.is_not_nil(changed)
+      ---@cast changed -?
+      assert.is_false(feeder.valid)
+      assert.equal(case.to, changed.name)
+      return changed
+    end
+
+    it("keeps one feeder and one record when it " .. case.title, function()
+      local changed = change(start())
+
+      local found = surface().find_entities_filtered({
+        position = changed.position,
+        radius = 1,
+        name = constants.feeder_entity_names
+      })
+      assert.equal(1, #found)
+      assert.equal(changed, found[1])
+      assert.equal(1, count(storage.feeders))
+      assert.equal(fills and 1 or 0, storage.feeders[changed.unit_number].nut_count)
+      assert.equal(fills and 1 or 0, slots(changed).get_item_count(NUT))
+      assert.equal(0, feeders.sync_registered(surface().index))
+      assert.is_true(changed.valid)
+    end)
+
+    it("keeps its wires when it " .. case.title, function()
+      local neighbour = create("wooden-chest", {x = ORIGIN.x + 2, y = ORIGIN.y}).get_wire_connector(RED, true)
+      assert.is_not_nil(neighbour)
+      ---@cast neighbour -?
+      local feeder = start()
+      assert.is_true(feeder.get_wire_connector(RED, true).connect_to(neighbour))
+
+      local changed = change(feeder)
+
+      assert.equal(1, neighbour.connection_count)
+      assert.equal(changed, neighbour.connections[1].target.owner)
+    end)
+
+    it("keeps its circuit settings when it " .. case.title, function()
+      local feeder = start()
+      local settings = feeder.get_or_create_control_behavior() --[[@as LuaContainerControlBehavior]]
+      settings.read_contents = false
+      settings.read_empty_slots = true
+      settings.empty_slots_signal = {type = "virtual", name = "signal-A"}
+
+      local kept = change(feeder).get_or_create_control_behavior() --[[@as LuaContainerControlBehavior]]
+
+      assert.is_false(kept.read_contents)
+      assert.is_true(kept.read_empty_slots)
+      assert.same({type = "virtual", name = "signal-A"}, kept.empty_slots_signal)
+    end)
+
+    it("keeps its slot limit when it " .. case.title, function()
+      local feeder = start()
+      slots(feeder).set_bar(2)
+      assert.equal(2, slots(feeder).get_bar())
+
+      assert.equal(2, slots(change(feeder)).get_bar())
+    end)
+
+    it("keeps its last user when it " .. case.title, function()
+      local feeder = start()
+      feeder.last_user = player()
+
+      assert.equal(player(), change(feeder).last_user)
+    end)
+
+    it("keeps its deconstruction order when it " .. case.title, function()
+      local feeder = start()
+      assert.is_true(feeder.order_deconstruction("player"))
+      assert.is_nil(feeder.last_user)
+
+      local changed = change(feeder)
+
+      assert.is_true(changed.to_be_deconstructed())
+      assert.is_nil(changed.last_user)
+    end)
+
+    it("keeps the deconstruction order of a player when it " .. case.title, function()
+      local feeder = start()
+      assert.is_true(feeder.order_deconstruction("player", player()))
+
+      local changed = change(feeder)
+
+      assert.is_true(changed.to_be_deconstructed())
+      assert.equal(player(), changed.last_user)
+    end)
+
+    it("keeps its window open when it " .. case.title, function()
+      local feeder = start()
+      player().opened = feeder
+      assert.equal(feeder, player().opened)
+
+      local changed = change(feeder)
+
+      assert.equal(changed, player().opened)
+    end)
+
+    it("keeps the damage of another item when it " .. case.title, function()
+      local feeder = start()
+      -- 0.5 is stored exactly, so the comparison needs no tolerance.
+      assert.equal(1, slots(feeder).insert({name = "stone-furnace", count = 1, health = 0.5}))
+
+      assert.equal(0.5, slots(change(feeder)).find_item_stack("stone-furnace").health)
+    end)
+
+    it("keeps a half-used magazine when it " .. case.title, function()
+      local feeder = start()
+      assert.equal(2, slots(feeder).insert({name = "firearm-magazine", count = 2, ammo = 3}))
+
+      local magazine = slots(change(feeder)).find_item_stack("firearm-magazine")
+
+      assert.is_not_nil(magazine)
+      ---@cast magazine -?
+      assert.equal(2, magazine.count)
+      assert.equal(3, magazine.ammo)
+    end)
+  end
+end)
