@@ -115,6 +115,7 @@ function M.fill_region_with_forest(region_x, region_y, spacing)
   return trees
 end
 
+M.reset_storage = reset_storage
 M.surface = surface
 M.track_entity = track_entity
 

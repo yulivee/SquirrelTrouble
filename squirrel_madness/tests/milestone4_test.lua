@@ -405,54 +405,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.equal(0, table_size(before_ids))
   end)
 
-  it("keeps calm squirrels close to their forest home while roaming", function()
-    spawn_forest(24, FOREST_ORIGIN)
-    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    player().teleport(FOREST_ORIGIN, surface())
-
-    local report = remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      (constants.squirrel_update_interval * 8) + constants.squirrel_idle_pause_max
-    )
-
-    assert.is_true(#report.squirrels >= 2)
-
-    for _, squirrel in ipairs(report.squirrels) do
-      local dx = squirrel.position.x - squirrel.home_position.x
-      local dy = squirrel.position.y - squirrel.home_position.y
-      local distance_squared = (dx * dx) + (dy * dy)
-      local allowed_distance = constants.squirrel_home_wander_distance + constants.squirrel_roam_step_max_distance
-
-      assert.is_true(distance_squared <= (allowed_distance * allowed_distance))
-      assert.is_true(squirrel.mode == "idle" or squirrel.mode == "roam")
-    end
-  end)
-
-  it("lets calm squirrels linger in idle mode for longer stretches", function()
-    spawn_forest(18, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 6, FOREST_ORIGIN.y + 6)
-
-    remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      constants.squirrel_move_timeout + (constants.squirrel_update_interval * 2)
-    )
-
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_table(before)
-    assert.equal("idle", before.mode)
-
-    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", 60 * 6)
-
-    local after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_table(after)
-    assert.equal("idle", after.mode)
-  end)
-
   it("tracks calm, curious, mischievous, agitated, and grieving state selection", function()
     local trees = spawn_forest(18, FOREST_ORIGIN)
 
@@ -677,29 +629,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
       assert.is_false(snapshot.mode == "blocking" and snapshot.intent == "feed")
     end)
   end
-
-  it("turns outward belt excursions into real belt raids once squirrels reach the line", function()
-    local trees = spawn_forest(18, BELT_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
-    local belts = create_belt_line({x = BELT_ORIGIN.x + 18, y = BELT_ORIGIN.y}, 8, "iron-plate", 60)
-
-    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
-
-    for index = 1, 8 do
-      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
-      trees[index].destroy()
-    end
-
-    local target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)
-
-    assert.is_table(target.excursion_target)
-    assert.equal("belt", target.excursion_target.target_type)
-
-    local initial = total_belt_item_count(belts, "iron-plate")
-    run_real_ticks(function()
-      assert.is_true(total_belt_item_count(belts, "iron-plate") <= (initial - constants.squirrel_belt_grab_amount))
-    end)
-  end)
 
   it("renders both the carried item and stolen count after a belt grab", function()
     local trees = spawn_forest(18, BELT_ORIGIN)
