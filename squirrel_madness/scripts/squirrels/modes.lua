@@ -1,9 +1,10 @@
 -- What a squirrel does next: idle, go home, retreat, roam, or approach a target. The caller has already
--- decided. Each of these functions ends what the squirrel did before. All except start_retreat can
--- replace the entity, so callers must read record.entity afterwards.
+-- decided. Each of these functions ends what the squirrel did before. All can replace the entity, so
+-- callers must read record.entity afterwards.
 -- stop_activity is for the files that start an activity at a target.
 
 local constants = require("scripts.constants")
+local math2d = require("math2d")
 local belt_ops = require("scripts.squirrels.belt")
 local excursion = require("scripts.squirrels.excursion")
 local intent_ops = require("scripts.squirrels.intent")
@@ -68,18 +69,23 @@ local function send_home(record, entity, tick)
   sync_render(record, entity)
 end
 
+-- The time for the retreat grows with the distance, because the loot is dropped when the time is over.
 local function start_retreat(record, entity, tick)
+  entity = ensure_entity_variant(record, constants.names.squirrel) or entity
   local stash = ensure_stash(record, record.carrying, record.home_position)
   stop_activity(record)
   record.mode = "retreat"
   record.intent = "deposit"
   record.target = stash and serialize_target(stash, "stash") or nil
   record.blocking_until_tick = nil
-  walk_to(record, entity, stash and stash.position or record.home_position, 0.8, tick)
+  walk_to(record, entity, stash and stash.position or record.home_position, constants.squirrel_stash_reach, tick)
+  local distance = math2d.position.distance(entity.position, record.destination)
+  record.action_due_tick = record.action_due_tick + math.ceil(distance / entity.speed)
   sync_render(record, entity)
 end
 
 -- Reads record.state, so set it first. With a focus, the squirrel roams towards it.
+---@param report RegionReport?
 local function start_roam(record, entity, tick, report, focus, focus_intent)
   entity = ensure_entity_variant(record, constants.names.squirrel) or entity
   stop_activity(record)

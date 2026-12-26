@@ -105,7 +105,7 @@ describe("squirrel_madness remote interface", function()
 end)
 
 describe("region ecology metrics", function()
-  local trees
+  local trees ---@type LuaEntity[]
   local forest_origin = {x = 0, y = 0}
 
   before_each(function()
@@ -141,7 +141,7 @@ describe("region ecology metrics", function()
   end)
 
   it("tracks actual player mining as recent tree loss", function()
-    local tree = trees[1]
+    local tree = assert(trees[1])
 
     player().teleport({x = tree.position.x + 1, y = tree.position.y}, surface())
 
@@ -170,7 +170,7 @@ describe("region ecology metrics", function()
     remote.call(constants.mod_name, "debug_process_region_refresh_queue", 25)
     local baseline = regions.get_region_report_at_position(surface(), sapling_position)
 
-    assert.is_true(player().mine_entity(sapling, true))
+    assert.is_true(player().mine_entity(assert(sapling), true))
     local stale = regions.get_region_report_at_position(surface(), sapling_position)
 
     assert.equal(1, baseline.sapling_count)

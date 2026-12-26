@@ -12,6 +12,7 @@ local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
+local stash_ops = require("scripts.squirrels.stash")
 local target_ops = require("scripts.squirrels.target")
 local theft_scene = require("tests.squirrels.theft_scene")
 
@@ -26,7 +27,7 @@ end
 local function place_belt(position)
   local belt = field.place("transport-belt", position)
   for index = 1, 3 do
-    assert.is_true(belt.get_transport_line(1).insert_at(index * 0.25, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(index * 0.25, {name = "iron-plate", count = 1}))
   end
   return belt
 end
@@ -322,7 +323,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
 
   it("sends it home after it has put its cargo into the stash", function()
     local record = retreat()
-    local stash = record.target.entity
+    local stash = record.target.entity ---@type LuaEntity
     assert.is_true(record.entity.teleport(record.destination))
 
     update(record)
@@ -330,6 +331,63 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     assert.is_nil(record.carrying)
     assert.equal(3, stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
     assert_went_home(record)
+  end)
+
+  local function stashed_plates(stash)
+    return stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate")
+  end
+
+  local function plates_on_ground(position)
+    local total = 0
+    for _, item in ipairs(field.surface().find_entities_filtered({name = "item-on-ground", position = position, radius = 2})) do
+      if item.stack.name == "iron-plate" then
+        total = total + item.stack.count
+      end
+    end
+    return total
+  end
+
+  it("lets it drop its cargo when its time is over far away from the stash", function()
+    local record = retreat()
+    local stash = record.target.entity
+
+    update(record, record.action_due_tick - 1)
+    assert.equal("retreat", record.mode)
+    assert.equal(3, record.carrying.count)
+
+    update(record, record.action_due_tick)
+
+    assert.equal(0, stashed_plates(stash))
+    assert.is_nil(record.carrying)
+    assert.equal(3, plates_on_ground(at(0, 0)))
+    assert_went_home(record)
+  end)
+
+  it("lets it use the stash from as far away as the game ends its walk", function()
+    local record = retreat()
+    local stash = record.target.entity
+    assert.is_true(record.entity.teleport({x = stash.position.x + 1, y = stash.position.y}))
+
+    update(record)
+
+    assert.equal(3, stashed_plates(stash))
+    assert_went_home(record)
+  end)
+
+  it("lets it walk on to another stash when its stash is full", function()
+    local record = retreat()
+    local full_stash = record.target.entity
+    full_stash.get_inventory(defines.inventory.chest).insert({name = "copper-plate", count = 10000})
+    local other_stash = field.place(constants.names.stash, at(8, 0))
+    stash_ops.register_stash(other_stash, record.region_x, record.region_y)
+    assert.is_true(record.entity.teleport(record.destination))
+
+    update(record)
+
+    assert.equal("retreat", record.mode)
+    assert.equal(3, record.carrying.count)
+    assert.equal(0, stashed_plates(other_stash))
+    assert.same(other_stash.position, record.destination)
   end)
 
   it("lets it rest with its cargo when no stash can take it", function()
@@ -346,7 +404,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
 end)
 
 describe("squirrels.decisions of a fleeing squirrel", function()
-  local record
+  local record ---@type table?
 
   before_each(function()
     field.set_up()
@@ -440,7 +498,7 @@ describe("squirrels.decisions in the game loop", function()
     local _, record = theft_scene.spawn_squirrel()
     local home = record.home_position
     local belt = theft_scene.place("transport-belt", {x = home.x + 16, y = home.y})
-    assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = "iron-plate", count = 1}))
     record.mode = "idle"
     record.next_decision_tick = LOOP_TICK
 
@@ -458,7 +516,7 @@ describe("squirrels.decisions in the game loop", function()
     local _, record = theft_scene.spawn_squirrel()
     local belt = theft_scene.place("transport-belt", {x = scene.BELT_ORIGIN.x + 8, y = scene.BELT_ORIGIN.y})
     assert.is_true(record.entity.teleport({x = belt.position.x + 1, y = belt.position.y}))
-    assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = "iron-plate", count = 1}))
     record.mode = "roam"
     record.action_due_tick = LOOP_TICK + 1
     excursion.set_excursion_focus(record, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "inspect")

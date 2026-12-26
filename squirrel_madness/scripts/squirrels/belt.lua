@@ -176,6 +176,7 @@ local function advance_belt_ride(record, entity, tick)
     return false
   end
 
+  ---@type number
   local delta = math.max(0, tick - (ride.last_tick or tick))
   local progress = (ride.progress or constants.squirrel_belt_ride_start_progress)
     + (delta * constants.squirrel_belt_ride_speed)

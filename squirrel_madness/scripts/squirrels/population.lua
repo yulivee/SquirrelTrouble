@@ -86,6 +86,7 @@ function M.install(deps)
     }
   end
 
+  ---@param report RegionReport?
   local function squirrel_population_target(report)
     if not report then
       return 0
@@ -264,6 +265,7 @@ function M.install(deps)
       return 0
     end
 
+    ---@type number
     local spawn_budget = math.min(remaining_capacity, constants.squirrel_spawn_batch_per_update)
 
     if fill_now then

@@ -20,7 +20,7 @@ local ANCHOR_POSITION = {
   x = ((ANCHOR_REGION_X + 1) * SPAN) - 1,
   y = (ANCHOR_REGION_Y * SPAN) + (SPAN / 2)
 }
-local spawned
+local spawned ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]

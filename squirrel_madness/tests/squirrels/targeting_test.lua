@@ -41,7 +41,7 @@ describe("squirrels.targeting search", function()
     assert.is_number(squirrel_id)
     assert.is_not_nil(belt)
     assert.is_not_nil(feeder)
-    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.25, {name = "iron-plate", count = 1}))
 
     local inventory = feeder.get_inventory(defines.inventory.chest)
     assert.is_not_nil(inventory)
@@ -72,7 +72,7 @@ describe("squirrels.targeting search", function()
 
     assert.is_number(squirrel_id)
     assert.is_not_nil(belt)
-    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.25, {name = "iron-plate", count = 1}))
 
     regions.note_tree_loss(surface().index, trees[1].position, 1, game.tick)
     trees[1].destroy()
@@ -110,13 +110,13 @@ describe("squirrels.targeting search among several targets", function()
   local function belt_at(dx, dy, item_name)
     local belt = place("transport-belt", at(dx, dy))
     if item_name then
-      assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = item_name, count = 1}))
+      assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = item_name, count = 1}))
     end
     return belt
   end
 
   local function local_target(record, state, pressure)
-    return targeting.find_local_target(record, state, {habitat_pressure = pressure or 0}, TICK, at(0, 0))
+    return targeting.find_local_target(record, state, field.report(pressure or 0), TICK, at(0, 0))
   end
 
   it("prefers the closest belt, then the next one while the first is on cooldown", function()
@@ -141,7 +141,7 @@ describe("squirrels.targeting search among several targets", function()
     local record = resident()
 
     assert.is_nil(local_target(record, "calm"))
-    local target, intent = targeting.find_excursion_target(record, "calm", {habitat_pressure = 0}, TICK, at(0, 0))
+    local target, intent = targeting.find_excursion_target(record, "calm", field.report(0), TICK, at(0, 0))
 
     assert.equal(belt, target.entity)
     assert.equal("inspect", intent)
@@ -156,7 +156,7 @@ describe("squirrels.targeting search among several targets", function()
 
     record.home_position = at(3 - 18.6, 0)
     assert.is_nil(local_target(record, "calm"))
-    assert.is_nil(targeting.find_excursion_target(record, "calm", {habitat_pressure = 0}, TICK, at(0, 0)))
+    assert.is_nil(targeting.find_excursion_target(record, "calm", field.report(0), TICK, at(0, 0)))
   end)
 
   -- One nut does not make the feeder stocked, so the feeder protects no belt here.
@@ -166,7 +166,7 @@ describe("squirrels.targeting search among several targets", function()
     local record = resident()
 
     assert.equal(belt, local_target(record, "calm").entity)
-    assert.equal(far_feeder, targeting.find_excursion_target(record, "calm", {habitat_pressure = 0}, TICK, at(0, 0)).entity)
+    assert.equal(far_feeder, targeting.find_excursion_target(record, "calm", field.report(0), TICK, at(0, 0)).entity)
 
     belt.destroy()
     belt_at(-7, -7)
@@ -202,7 +202,7 @@ describe("squirrels.targeting search among several targets", function()
     belt_at(9, 0, "iron-plate")
 
     local function next_belt()
-      local target = targeting.find_nearby_belt_target(resident(), "agitated", {habitat_pressure = HIGH}, TICK, at(0, 0), "iron-plate", "normal")
+      local target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
       return target and target.entity
     end
 
@@ -231,7 +231,7 @@ describe("squirrels.targeting search among several targets", function()
     local record = resident()
 
     local function next_belt()
-      return targeting.find_nearby_belt_target(record, "agitated", {habitat_pressure = 0}, TICK, at(0, 0), "iron-plate", "normal")
+      return targeting.find_nearby_belt_target(record, "agitated", field.report(0), TICK, at(0, 0), "iron-plate", "normal")
     end
 
     -- An agitated squirrel goes at most 36 + 8 tiles from home for the next belt.
@@ -246,7 +246,7 @@ describe("squirrels.targeting search among several targets", function()
     place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))
 
     assert.is_nil(targeting.find_nearby_belt_target(
-      resident(), "agitated", {habitat_pressure = HIGH}, TICK, at(0, 0), "iron-plate", "normal"
+      resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal"
     ))
   end)
 end)

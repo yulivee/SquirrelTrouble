@@ -15,6 +15,7 @@ local regions = {}
 regions.position_to_region_coord = position_to_region_coord
 regions.region_area = store.region_area
 
+---@return RegionReport
 function regions.serialize(region)
   local report = {
     surface_index = region.surface_index,
@@ -26,6 +27,7 @@ function regions.serialize(region)
     drivers = region.drivers
   }
   factors.copy_to_report(region, report)
+  ---@cast report RegionReport
   return report
 end
 
@@ -94,6 +96,7 @@ end
 -- Returns the region report at a region coordinate. The report is the cached
 -- one by default; pass options.fresh = true to recompute the region first when
 -- it needs it (dirty, never computed, or stale at options.tick).
+---@return RegionReport
 function regions.get_region_report_by_coord(surface, region_x, region_y, options)
   if options and options.fresh then
     return regions.serialize(ensure_region_recomputed(surface, region_x, region_y, options.tick or game.tick))
@@ -104,6 +107,7 @@ end
 
 -- Returns the region report at a map position. Same options as
 -- get_region_report_by_coord.
+---@return RegionReport
 function regions.get_region_report_at_position(surface, position, options)
   local coord = position_to_region_coord(position)
   return regions.get_region_report_by_coord(surface, coord.x, coord.y, options)
@@ -111,6 +115,7 @@ end
 
 -- The forest cluster report is a separate report: it spans the connected
 -- forest around position, not one region.
+---@return ClusterReport
 function regions.get_forest_cluster_report_at_position(surface, position, tick)
   return build_forest_cluster(surface, position, tick)
 end

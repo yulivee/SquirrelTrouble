@@ -49,23 +49,25 @@ describe("squirrels.storage submodule", function()
 
   for accessor, key in pairs(STORES) do
     it("creates storage." .. key .. " once and keeps its content", function()
-      local store = storage_ops[accessor]()
+      local get_store = storage_ops[accessor] ---@type fun(): table
+      local store = get_store()
       assert.are.same({}, store)
       store[7] = "kept"
 
-      assert.are.same({[7] = "kept"}, storage_ops[accessor]())
+      assert.are.same({[7] = "kept"}, get_store())
       assert.are.same({[7] = "kept"}, storage[key])
     end)
   end
 
   for accessor, key in pairs(SURFACE_STORES) do
     it("creates storage." .. key .. " for each surface and keeps its content", function()
-      local first = storage_ops[accessor](1)
+      local get_store = storage_ops[accessor] ---@type fun(surface_index: integer): table
+      local first = get_store(1)
       assert.are.same({}, first)
       first["3,4"] = "kept"
-      assert.are.same({}, storage_ops[accessor](2))
+      assert.are.same({}, get_store(2))
 
-      assert.are.same({["3,4"] = "kept"}, storage_ops[accessor](1))
+      assert.are.same({["3,4"] = "kept"}, get_store(1))
       assert.are.same({[1] = {["3,4"] = "kept"}, [2] = {}}, storage[key])
     end)
   end

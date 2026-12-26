@@ -2,6 +2,7 @@
 -- state, and what it may do with a target.
 
 local constants = require("scripts.constants")
+local field = require("tests.squirrels.field")
 local intent = require("scripts.squirrels.intent")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
@@ -135,8 +136,8 @@ describe("squirrels.intent rules", function()
   end)
 
   it("adds up to 6 tiles to the wander distance under habitat pressure", function()
-    assert.equal(6.5 + 2, intent.state_wander_distance("calm", {habitat_pressure = 60}))
-    assert.equal(6.5 + 6, intent.state_wander_distance("calm", {habitat_pressure = 210}))
+    assert.equal(6.5 + 2, intent.state_wander_distance("calm", field.report(60)))
+    assert.equal(6.5 + 6, intent.state_wander_distance("calm", field.report(210)))
   end)
 
   -- Each row: state, target type, habitat pressure, theft available, expected intent.
@@ -159,7 +160,7 @@ describe("squirrels.intent rules", function()
     it(("answers %s for a %s squirrel at a %s with pressure %d%s"):format(
       expected or "nothing", state, target_type, pressure, theft_available and "" or " while theft must wait"
     ), function()
-      assert.equal(expected, intent.local_target_intent(state, {habitat_pressure = pressure}, target_type, theft_available))
+      assert.equal(expected, intent.local_target_intent(state, field.report(pressure), target_type, theft_available))
     end)
   end
 end)
