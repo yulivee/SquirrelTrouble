@@ -42,6 +42,9 @@ local storage_ops = require("scripts.squirrels.storage")
 ---@field fear_until_tick integer?
 ---@field fear_position MapPosition.struct?
 ---@field flee_goal_position MapPosition.struct?
+---@field flee_nearest_goal_distance number? the least distance to the goal so far
+---@field flee_nearest_goal_tick integer? when the squirrel reached that distance
+---@field flee_goal_min_distance_squared number? how near the engineer can come to the goal; nil means the default distance
 ---@field flee_last_progress_tick integer?
 ---@field flee_last_progress_position MapPosition.struct?
 

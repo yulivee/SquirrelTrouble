@@ -2,6 +2,7 @@
 -- somewhere or stops it, and reads the command back from the game.
 
 local constants = require("scripts.constants")
+local field = require("tests.squirrels.field")
 local movement = require("scripts.squirrels.movement")
 
 local START = {x = 5400.5, y = 5200.5}
@@ -102,4 +103,35 @@ describe("squirrels.movement submodule", function()
     assert.is_false(ok)
     assert.is_not_nil(tostring(message):find("'wooden-chest' to be commandable", 1, true))
   end)
+end)
+
+describe("squirrels.movement in the game", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  local function distance(from, to)
+    return math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2)
+  end
+
+  -- When the grid for the path search is too coarse, a squirrel first walks to a far grid point.
+  for name, direction in pairs({east = {1, 0}, west = {-1, 0}, south = {0, 1}, north = {0, -1}}) do
+    it("walks straight to a near destination in the " .. name, function()
+      async(120)
+      local start = field.at(direction[1] * 2, direction[2] * 2)
+      local destination = field.at(direction[1] * 5.5, direction[2] * 5.5)
+      local squirrel = field.surface().create_entity({name = constants.names.squirrel, position = start, force = "neutral"})
+      assert.is_not_nil(squirrel)
+      local nearest = distance(start, destination)
+      movement.move_entity(squirrel, destination)
+
+      on_tick(function()
+        local left = distance(squirrel.position, destination)
+        assert.is_true(left < nearest + 0.2, "the squirrel walks away from its destination")
+        nearest = math.min(nearest, left)
+        if nearest < 1 then
+          done()
+        end
+      end)
+    end)
+  end
 end)
