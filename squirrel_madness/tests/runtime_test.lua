@@ -1265,11 +1265,39 @@ describe("runtime load of a save without squirrel indexes", function()
     assert.equal(stash, stash_ops.ensure_stash(record, {name = "iron-plate", count = 1, quality = "normal"}, at(5, 0)))
   end)
 
+  it("keeps an empty old stash while a squirrel is on its way to it", function()
+    local record = add_old_squirrel(at(5, 0))
+    local stash = add_old_stash()
+    record.stash_id = 1
+
+    load_save()
+
+    stash_ops.cleanup_empty_stashes()
+    assert.is_true(stash.valid)
+    stash_ops.set_record_stash(record, nil)
+    stash_ops.cleanup_empty_stashes()
+    assert.is_false(stash.valid)
+  end)
+
+  it("does not count squirrels on their way to a stash that is gone", function()
+    local without_record = add_old_squirrel(at(5, 0))
+    local without_entity = add_old_squirrel(at(8, 0))
+    add_old_stash().destroy()
+    without_record.stash_id = 99
+    without_entity.stash_id = 1
+    storage.squirrel_stash_target_counts = {[1] = 1, [99] = 1}
+
+    load_save()
+
+    assert.same({}, storage.squirrel_stash_target_counts)
+  end)
+
   it("changes nothing when it runs again", function()
-    add_old_squirrel(at(5, 0))
-    add_old_squirrel(at(8, 0))
+    add_old_squirrel(at(5, 0)).stash_id = 1
+    add_old_squirrel(at(8, 0)).stash_id = 1
     add_old_stash()
     load_save()
+    assert.same({[1] = 2}, storage.squirrel_stash_target_counts)
     local before = {}
     for _, key in ipairs({"squirrels", "squirrel_stashes", table.unpack(OLD_KEYS)}) do
       before[key] = table.deepcopy(storage[key])
@@ -1281,6 +1309,19 @@ describe("runtime load of a save without squirrel indexes", function()
     for key, value in pairs(before) do
       assert.same(value, storage[key], key)
     end
+  end)
+
+  it("drops the loot of a killed old squirrel where it died", function()
+    local record = add_old_squirrel(at(12, 0))
+    record.carrying = {name = "iron-plate", count = 3} --[[@as SquirrelLoot]]
+    record.entity.teleport(at(-12, 0))
+    load_save()
+
+    record.entity.die(player().force, player().character)
+
+    assert.same({}, storage.squirrels)
+    assert.equal(3, surface().count_entities_filtered({name = "item-on-ground", area = area_around(at(-12, 0), 4)}))
+    assert.equal(0, surface().count_entities_filtered({name = "item-on-ground", area = area_around(at(12, 0), 4)}))
   end)
 
   it("drops the loot of an old squirrel whose entity is gone", function()

@@ -99,6 +99,18 @@ local function index_all_stashes()
   end
 end
 
+-- Counts from zero, because current saves have counts already. A record can keep the id of a stash that is gone.
+local function recount_stash_targets()
+  local target_counts = {}
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    local stash = record.stash_id and storage_ops.get_surface_stashes(record.surface_index)[record.stash_id]
+    if stash and target_ops.resolve_entity_reference(stash.entity) then
+      target_counts[record.stash_id] = (target_counts[record.stash_id] or 0) + 1
+    end
+  end
+  storage.squirrel_stash_target_counts = target_counts
+end
+
 ---@param surface_index integer
 ---@param stash_id integer
 local function unregister_stash(surface_index, stash_id)
@@ -314,6 +326,7 @@ return {
   available_region_stashes = available_region_stashes,
   register_stash = register_stash,
   index_all_stashes = index_all_stashes,
+  recount_stash_targets = recount_stash_targets,
   unregister_stash = unregister_stash,
   stash_can_accept = stash_can_accept,
   inventory_total_count = inventory_total_count,

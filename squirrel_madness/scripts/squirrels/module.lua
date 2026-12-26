@@ -69,6 +69,7 @@ squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 function squirrels.rebuild_indexes()
   record_ops.index_all_records()
   stash_ops.index_all_stashes()
+  stash_ops.recount_stash_targets()
 end
 
 ---@param chunk_position ChunkPosition
