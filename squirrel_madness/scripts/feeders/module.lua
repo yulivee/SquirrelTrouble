@@ -88,7 +88,8 @@ local function copy_orders(source, target)
     target.last_user = last_user
   end
   if source.to_be_deconstructed() then
-    target.order_deconstruction(source.force, last_user)
+    -- Without a player as argument, because the order would otherwise appear in the undo list of that player.
+    target.order_deconstruction(source.force)
   end
 end
 
