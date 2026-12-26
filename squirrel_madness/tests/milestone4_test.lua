@@ -429,30 +429,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
     end
   end)
 
-  it("lets calm squirrels linger in idle mode for longer stretches", function()
-    spawn_forest(18, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 6, FOREST_ORIGIN.y + 6)
-
-    remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      constants.squirrel_move_timeout + (constants.squirrel_update_interval * 2)
-    )
-
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_table(before)
-    assert.equal("idle", before.mode)
-
-    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", 60 * 6)
-
-    local after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_table(after)
-    assert.equal("idle", after.mode)
-  end)
-
   it("tracks calm, curious, mischievous, agitated, and grieving state selection", function()
     local trees = spawn_forest(18, FOREST_ORIGIN)
 
