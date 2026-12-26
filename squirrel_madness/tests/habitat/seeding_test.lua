@@ -65,7 +65,7 @@ describe("habitat.seeding submodule", function()
   end
 
   it("refuses to seed on an unsupported surface", function()
-    local fake_surface = {valid = true, name = "elsewhere"}
+    local fake_surface = ({valid = true, name = "elsewhere"}) --[[@as LuaSurface]]
     assert.equal(0, seeding.seed_nut_trees_in_area(fake_surface, area_around(ORIGIN, 24), 3, true))
   end)
 

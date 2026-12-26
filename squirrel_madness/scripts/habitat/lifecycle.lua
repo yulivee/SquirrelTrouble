@@ -4,6 +4,21 @@ local world = require("scripts.habitat.world")
 
 local M = {}
 
+-- A sapling or a harvested nut tree that becomes a nut tree.
+---@class TrackedTree
+---@field surface_index integer
+---@field position MapPosition.struct
+---@field mature_tick integer
+
+---@class PendingReplacement
+---@field surface_index integer
+---@field position MapPosition.struct
+---@field name string
+---@field due_tick integer
+
+---@param entries table<integer, TrackedTree>
+---@param surface_index integer
+---@param position MapPosition
 local function remove_tracked_entries(entries, surface_index, position)
   for entry_id, entry in pairs(entries) do
     if entry.surface_index == surface_index and world.positions_equal(entry.position, position) then
@@ -12,6 +27,12 @@ local function remove_tracked_entries(entries, surface_index, position)
   end
 end
 
+---@param entries table<integer, TrackedTree>
+---@param next_id_key "next_sapling_id"|"next_harvested_nut_tree_id"
+---@param surface_index integer
+---@param position MapPosition
+---@param mature_tick integer
+---@return TrackedTree
 local function register_tracked_entry(entries, next_id_key, surface_index, position, mature_tick)
   local entry_id = storage[next_id_key]
   storage[next_id_key] = entry_id + 1
@@ -23,6 +44,12 @@ local function register_tracked_entry(entries, next_id_key, surface_index, posit
   return entries[entry_id]
 end
 
+---@param entries table<integer, TrackedTree>
+---@param current_tick integer
+---@param surface_index integer?
+---@param current_name string
+---@param next_name string
+---@return integer
 local function mature_tracked_entries(entries, current_tick, surface_index, current_name, next_name)
   local matured = 0
 
@@ -50,6 +77,10 @@ local function mature_tracked_entries(entries, current_tick, surface_index, curr
   return matured
 end
 
+---@param surface_index integer
+---@param position MapPosition
+---@param name string
+---@param due_tick integer
 local function schedule_entity_replacement(surface_index, position, name, due_tick)
   storage.pending_entity_replacements[#storage.pending_entity_replacements + 1] = {
     surface_index = surface_index,
@@ -59,6 +90,9 @@ local function schedule_entity_replacement(surface_index, position, name, due_ti
   }
 end
 
+---@param current_tick integer
+---@param surface_index integer?
+---@return integer
 function M.resolve_pending_replacements(current_tick, surface_index)
   local replacements = storage.pending_entity_replacements
   if #replacements == 0 then
@@ -99,6 +133,9 @@ function M.resolve_pending_replacements(current_tick, surface_index)
   return created
 end
 
+---@param entity LuaEntity?
+---@param tick integer?
+---@return TrackedTree?
 function M.register_sapling(entity, tick)
   if not (entity and entity.valid and entity.name == constants.names.nut_sapling and world.is_supported_surface(entity.surface)) then
     return nil
@@ -117,10 +154,15 @@ function M.register_sapling(entity, tick)
   return sapling
 end
 
+---@param surface_index integer
+---@param position MapPosition
 function M.unregister_sapling(surface_index, position)
   remove_tracked_entries(storage.saplings, surface_index, position)
 end
 
+---@param current_tick integer
+---@param surface_index integer?
+---@return integer
 function M.mature_ready_saplings(current_tick, surface_index)
   return mature_tracked_entries(
     storage.saplings,
@@ -131,6 +173,9 @@ function M.mature_ready_saplings(current_tick, surface_index)
   )
 end
 
+---@param current_tick integer
+---@param surface_index integer?
+---@return integer
 function M.force_mature_all_saplings(current_tick, surface_index)
   for _, sapling in pairs(storage.saplings) do
     if not surface_index or sapling.surface_index == surface_index then
@@ -141,6 +186,9 @@ function M.force_mature_all_saplings(current_tick, surface_index)
   return M.mature_ready_saplings(current_tick, surface_index)
 end
 
+---@param entity LuaEntity?
+---@param tick integer?
+---@return TrackedTree?
 function M.register_harvested_nut_tree(entity, tick)
   if not (entity and entity.valid and entity.name == constants.names.nut_tree_harvested and world.is_supported_surface(entity.surface)) then
     return nil
@@ -156,10 +204,15 @@ function M.register_harvested_nut_tree(entity, tick)
   )
 end
 
+---@param surface_index integer
+---@param position MapPosition
 function M.unregister_harvested_nut_tree(surface_index, position)
   remove_tracked_entries(storage.harvested_nut_trees, surface_index, position)
 end
 
+---@param current_tick integer
+---@param surface_index integer?
+---@return integer
 function M.recover_ready_harvested_nut_trees(current_tick, surface_index)
   return mature_tracked_entries(
     storage.harvested_nut_trees,
@@ -170,6 +223,9 @@ function M.recover_ready_harvested_nut_trees(current_tick, surface_index)
   )
 end
 
+---@param current_tick integer
+---@param surface_index integer?
+---@return integer
 function M.force_recover_all_harvested_nut_trees(current_tick, surface_index)
   for _, harvested_tree in pairs(storage.harvested_nut_trees) do
     if not surface_index or harvested_tree.surface_index == surface_index then
@@ -180,6 +236,9 @@ function M.force_recover_all_harvested_nut_trees(current_tick, surface_index)
   return M.recover_ready_harvested_nut_trees(current_tick, surface_index)
 end
 
+---@param entity LuaEntity?
+---@param tick integer?
+---@return boolean
 function M.harvest_nut_tree(entity, tick)
   if not (entity and entity.valid and entity.name == constants.names.nut_tree and world.is_supported_surface(entity.surface)) then
     return false

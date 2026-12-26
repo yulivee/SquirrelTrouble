@@ -4,11 +4,25 @@ local world = require("scripts.habitat.world")
 
 local M = {}
 
+-- The hints that a force has already seen.
+---@class ForceTutorials
+---@field deforestation_hint boolean?
+---@field sapling_hint boolean?
+---@field harvest_hint boolean?
+---@field arboriculture_hint boolean?
+---@field wildlife_diversion_hint boolean?
+
+---@param force_index integer
+---@return ForceTutorials
 local function get_force_tutorials(force_index)
   storage.force_tutorials[force_index] = storage.force_tutorials[force_index] or {}
   return storage.force_tutorials[force_index]
 end
 
+---@param player_index integer?
+---@param surface LuaSurface
+---@param position MapPosition
+---@param tick integer
 function M.maybe_show_deforestation_hint(player_index, surface, position, tick)
   if not player_index then
     return
@@ -19,7 +33,7 @@ function M.maybe_show_deforestation_hint(player_index, surface, position, tick)
     return
   end
 
-  local tutorials = get_force_tutorials(player.force.index)
+  local tutorials = get_force_tutorials(player.force.index --[[@as integer]])
   if tutorials.deforestation_hint then
     return
   end
@@ -31,6 +45,7 @@ function M.maybe_show_deforestation_hint(player_index, surface, position, tick)
   end
 end
 
+---@param player_index integer?
 function M.maybe_show_sapling_hint(player_index)
   if not player_index then
     return
@@ -41,7 +56,7 @@ function M.maybe_show_sapling_hint(player_index)
     return
   end
 
-  local tutorials = get_force_tutorials(player.force.index)
+  local tutorials = get_force_tutorials(player.force.index --[[@as integer]])
   if tutorials.sapling_hint then
     return
   end
@@ -50,6 +65,7 @@ function M.maybe_show_sapling_hint(player_index)
   player.print({"message.squirrel-madness-sapling-planted"})
 end
 
+---@param player_index integer?
 function M.maybe_show_harvest_hint(player_index)
   if not player_index then
     return
@@ -60,7 +76,7 @@ function M.maybe_show_harvest_hint(player_index)
     return
   end
 
-  local tutorials = get_force_tutorials(player.force.index)
+  local tutorials = get_force_tutorials(player.force.index --[[@as integer]])
   if tutorials.harvest_hint then
     return
   end
@@ -69,6 +85,7 @@ function M.maybe_show_harvest_hint(player_index)
   player.print({"message.squirrel-madness-nut-tree-harvested"})
 end
 
+---@param research LuaTechnology?
 function M.on_research_finished(research)
   if not (research and research.valid and research.force and research.force.valid) then
     return

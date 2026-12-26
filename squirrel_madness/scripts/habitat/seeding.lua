@@ -5,11 +5,16 @@ local world = require("scripts.habitat.world")
 
 local M = {}
 
+---@param surface_index integer
+---@return table<string, true>
 local function get_seeded_chunks(surface_index)
   storage.seeded_chunks[surface_index] = storage.seeded_chunks[surface_index] or {}
   return storage.seeded_chunks[surface_index]
 end
 
+---@param surface LuaSurface
+---@param area BoundingBox
+---@return LuaEntity[]
 local function collect_seed_candidates(surface, area)
   local candidates = {}
 
@@ -30,6 +35,9 @@ local function collect_seed_candidates(surface, area)
   return candidates
 end
 
+---@param candidates LuaEntity[]
+---@param desired_count integer
+---@return LuaEntity[]
 local function select_spread_candidates(candidates, desired_count)
   local selected = {}
   local used = {}
@@ -59,6 +67,8 @@ local function select_spread_candidates(candidates, desired_count)
   return selected
 end
 
+---@param tree LuaEntity?
+---@return LuaEntity?
 local function replace_with_nut_tree(tree)
   if not (tree and tree.valid and tree.surface and tree.surface.valid) then
     return nil
@@ -79,6 +89,10 @@ local function replace_with_nut_tree(tree)
   return created
 end
 
+---@param surface LuaSurface
+---@param spawn_position MapPosition
+---@param remaining integer
+---@return integer
 local function top_up_starting_grove(surface, spawn_position, remaining)
   local created = 0
 
@@ -108,6 +122,11 @@ local function top_up_starting_grove(surface, spawn_position, remaining)
   return created
 end
 
+---@param surface LuaSurface?
+---@param area BoundingBox
+---@param desired_count integer?
+---@param allow_sparse_patch boolean?
+---@return integer
 function M.seed_nut_trees_in_area(surface, area, desired_count, allow_sparse_patch)
   if not world.is_supported_surface(surface) then
     return 0
@@ -144,6 +163,10 @@ function M.seed_nut_trees_in_area(surface, area, desired_count, allow_sparse_pat
   return created
 end
 
+---@param surface LuaSurface?
+---@param chunk_position ChunkPosition
+---@param area BoundingBox?
+---@return integer
 function M.seed_chunk(surface, chunk_position, area)
   if not world.is_supported_surface(surface) then
     return 0
@@ -159,6 +182,8 @@ function M.seed_chunk(surface, chunk_position, area)
   return M.seed_nut_trees_in_area(surface, area or world.chunk_area(chunk_position), nil, false)
 end
 
+---@param surface LuaSurface?
+---@return integer
 function M.ensure_starting_grove(surface)
   if not world.is_supported_surface(surface) then
     return 0

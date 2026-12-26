@@ -616,9 +616,9 @@ describe("milestone 2 habitat recovery", function()
     local force_tutorials = storage.force_tutorials[game.forces.player.index] or {}
     storage.force_tutorials[game.forces.player.index] = force_tutorials
 
-    habitat.on_research_finished({name = "arboriculture", force = game.forces.player, valid = true})
-    habitat.on_research_finished({name = "wildlife-diversion", force = game.forces.player, valid = true})
-    habitat.on_research_finished({name = "arboriculture", force = game.forces.player, valid = true})
+    habitat.on_research_finished(({name = "arboriculture", force = game.forces.player, valid = true}) --[[@as LuaTechnology]])
+    habitat.on_research_finished(({name = "wildlife-diversion", force = game.forces.player, valid = true}) --[[@as LuaTechnology]])
+    habitat.on_research_finished(({name = "arboriculture", force = game.forces.player, valid = true}) --[[@as LuaTechnology]])
 
     assert.is_true(force_tutorials.arboriculture_hint)
     assert.is_true(force_tutorials.wildlife_diversion_hint)
