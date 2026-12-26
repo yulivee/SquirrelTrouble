@@ -10,6 +10,7 @@ local retaliation = require("scripts.retaliation.module")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 local storage_lib = require("scripts.storage")
+local surface_data = require("scripts.surface_data")
 
 local runtime = {}
 
@@ -205,6 +206,12 @@ local function on_chunk_generated(event)
   squirrels.seed_chunk_population(event.surface, event.position, event.area, game.tick)
 end
 
+---@param event EventData.on_surface_deleted|EventData.on_surface_cleared
+local function on_surface_emptied(event)
+  storage_lib.ensure()
+  surface_data.remove(event.surface_index)
+end
+
 ---@param event EventData.on_research_finished
 local function on_research_finished(event)
   storage_lib.ensure()
@@ -328,6 +335,7 @@ function runtime.register()
     defines.events.script_raised_revive
   }, on_entity_created)
   script.on_event(defines.events.on_chunk_generated, on_chunk_generated)
+  script.on_event({defines.events.on_surface_deleted, defines.events.on_surface_cleared}, on_surface_emptied)
   script.on_event(defines.events.on_player_changed_position, on_player_changed_position)
   script.on_event(defines.events.on_selected_entity_changed, on_selected_entity_changed)
   script.on_event(defines.events.on_research_finished, on_research_finished)

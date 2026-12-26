@@ -184,6 +184,17 @@ describe("squirrels.modes", function()
     assert_no_focus(record)
   end)
 
+  it("lets a squirrel of an old save roam, which has no roam step yet", function()
+    local record = spawn_squirrel(at(0, 0), at(-6, 0))
+    record.roam_step = nil
+
+    modes.start_roam(record, record.entity, TICK, nil)
+
+    assert.equal("roam", record.mode)
+    assert.equal(1, record.roam_step)
+    assert.is_not_nil(record.destination)
+  end)
+
   it("lets a squirrel approach a target", function()
     local record, belt = spawn_busy_squirrel()
     local target = target_ops.serialize_target(belt, "belt", "iron-plate", 1) --[[@as SquirrelTarget]]

@@ -5,6 +5,7 @@ local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 local state_ops = require("scripts.squirrels.state")
 local storage_ops = require("scripts.squirrels.storage")
+local target_ops = require("scripts.squirrels.target")
 
 ---@alias SquirrelMode "idle"|"roam"|"approach"|"inspect"|"blocking"|"retreat"|"flee"
 
@@ -82,6 +83,18 @@ local function index_record(record)
 
   if record.entity_unit_number then
     storage_ops.get_entity_squirrel_index()[record.entity_unit_number] = record.squirrel_id
+  end
+end
+
+-- Saves from before 2026-04-10 have squirrels, but not the two indexes. A squirrel whose entity is gone goes in too:
+-- it leaves with its record, after its loot is dropped.
+local function index_all_records()
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    local entity = target_ops.resolve_entity_reference(record.entity)
+    if entity then
+      record.entity_unit_number = entity.unit_number
+    end
+    index_record(record)
   end
 end
 
@@ -185,6 +198,7 @@ M.create_record = create_record
 M.remove_record = remove_record
 M.replace_record_entity = replace_record_entity
 M.index_record = index_record
+M.index_all_records = index_all_records
 M.unindex_record = unindex_record
 
 return M
