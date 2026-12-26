@@ -103,11 +103,8 @@ JSON
   node -e '
     const fs = require("fs"), path = require("path");
     const [report, root] = process.argv.slice(1);
-    // Only the scripts and prototypes need complete annotations, and .emmyrc.json cannot limit a rule to folders.
-    const tests = path.join(root, "squirrel_madness", "tests") + path.sep;
     for (const {file, diagnostics} of JSON.parse(fs.readFileSync(report, "utf8"))) {
       for (const {range, code, message} of diagnostics) {
-        if (code === "incomplete-signature-doc" && file.startsWith(tests)) continue;
         const {line, character} = range.start;
         console.log(`${path.relative(root, file)}:${line + 1}:${character + 1}: (${code}) ${message.split("\n")[0]}`);
       }
