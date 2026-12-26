@@ -54,6 +54,9 @@ jobs:
       FACTORIO_SHA256: 5f207455970c4cfb9eee40c258c08122c7544a2b1f2bcf9d02bb94d901c33cbb
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The dashboard counts the commits of each file.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -75,6 +78,10 @@ jobs:
       # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
       - name: Check complexity and coverage (CRAP)
         run: npm run check:crap
+        env:
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - name: Measure the branch coverage for the dashboard
+        run: npm run test:branches
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - name: Collect the metrics for the dashboard
