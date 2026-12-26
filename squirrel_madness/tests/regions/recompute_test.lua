@@ -106,6 +106,8 @@ describe("regions.recompute submodule", function()
   end)
 
   it("credits a stocked steel feeder more region health than a stocked wooden feeder", function()
+    ---@param feeder_name string
+    ---@return number
     local function bonus_for(feeder_name)
       storage.regions = {}
 

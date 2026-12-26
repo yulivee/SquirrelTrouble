@@ -22,12 +22,16 @@ local ANCHOR_POSITION = {
 }
 local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
 -- Pack `count` trees tightly near the center of the given region so they all
 -- fall inside the survey station's exact radius around the anchor.
+---@param region_x integer
+---@param region_y integer
+---@param count integer
 local function fill_region_with_trees(region_x, region_y, count)
   local base_x = (region_x * SPAN) + (SPAN / 2)
   local base_y = (region_y * SPAN) + (SPAN / 2)

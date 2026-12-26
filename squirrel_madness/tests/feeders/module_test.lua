@@ -9,12 +9,15 @@ local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1200, y = 1200}
-local spawned
+local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
 
+---@param entries table?
+---@return integer
 local function count(entries)
   local total = 0
   for _ in pairs(entries or {}) do
@@ -51,6 +54,9 @@ describe("feeders.module tracking", function()
     spawned = {}
   end)
 
+  ---@param name string?
+  ---@param position MapPosition?
+  ---@return LuaEntity
   local function new_feeder(name, position)
     local entity = surface().create_entity({
       name = name or constants.names.feeder_empty,
@@ -58,6 +64,7 @@ describe("feeders.module tracking", function()
       force = "player"
     })
     assert.is_not_nil(entity)
+    ---@cast entity -?
     spawned[#spawned + 1] = entity
     return entity
   end

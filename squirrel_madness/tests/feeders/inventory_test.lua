@@ -11,6 +11,7 @@ local constants = require("scripts.constants")
 local ORIGIN = {x = 1100, y = 1100}
 local spawned ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -31,6 +32,9 @@ describe("feeders.inventory submodule", function()
     spawned = {}
   end)
 
+  ---@param name string?
+  ---@param position MapPosition?
+  ---@return LuaEntity
   local function new_feeder(name, position)
     local entity = surface().create_entity({
       name = name or constants.names.feeder_empty,

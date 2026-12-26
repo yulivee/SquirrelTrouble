@@ -51,6 +51,7 @@ local DRIVERS = {
 ---@field weight number
 
 -- A region in which every measured value is the same.
+---@param value number
 ---@return WeightedRegion
 local function region_with(value)
   local region = {pollution = value, instant_pollution = value}
