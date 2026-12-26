@@ -35,7 +35,7 @@ local storage_ops = require("scripts.squirrels.storage")
 ---@field belt_pose_render_id nil
 ---@field render_id LuaRenderObject?
 ---@field render_count_id LuaRenderObject?
----@field roam_step integer
+---@field roam_step integer?
 ---@field feeder_nibbles_remaining integer?
 ---@field belt_ride BeltRide?
 ---@field feared_player_index integer?

@@ -264,7 +264,7 @@ describe("squirrels.modes roam destination", function()
     place("stone-wall", blocked)
 
     -- The same step again.
-    record.roam_step = record.roam_step - 1
+    record.roam_step = record.roam_step --[[@as integer]] - 1
     start_roam(record)
 
     local destination = record.destination --[[@as MapPosition.struct]]
