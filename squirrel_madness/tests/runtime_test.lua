@@ -9,6 +9,7 @@ local regions = require("scripts.regions.module")
 local runtime = require("scripts.runtime")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
+local variant = require("scripts.squirrels.variant")
 local storage_lib = require("scripts.storage")
 
 local ORIGIN = {x = 5200, y = -5200}
@@ -551,13 +552,19 @@ describe("runtime entity removal", function()
     assert.equal(0, table_size(storage.squirrels))
   end)
 
-  it("keeps the squirrel when the mod itself swaps its entity", function()
-    local squirrel, squirrel_id = spawn_squirrel(at(5, 0))
-    storage.squirrel_ignored_removals[squirrel.unit_number] = true
+  it("keeps the squirrel and lets no region grieve when the mod itself swaps its entity", function()
+    local _, squirrel_id = spawn_squirrel(at(5, 0))
+    local record = storage.squirrels[squirrel_id]
+    local coord = regions.position_to_region_coord(at(5, 0))
+    local activity = storage.squirrel_region_activity[surface().index][coord.x .. "," .. coord.y]
+    local grief_before = activity.grief_until_tick
 
-    squirrel.destroy({raise_destroy = true})
+    local sitting = variant.ensure_entity_variant(record, constants.names.squirrel_sitting)
 
-    assert.is_not_nil(storage.squirrels[squirrel_id])
+    assert.equal(record, storage.squirrels[squirrel_id])
+    assert.equal(sitting, squirrels.entity_for_squirrel_id(squirrel_id))
+    assert.equal(grief_before, activity.grief_until_tick)
+    assert.same({}, incidents_by_kind())
   end)
 
   it("ignores an entity that another mod destroyed during the same event", function()
