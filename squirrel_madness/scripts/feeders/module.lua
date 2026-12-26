@@ -3,14 +3,6 @@ local regions = require("scripts.regions.module")
 local inventory_ops = require("scripts.feeders.inventory")
 local coverage = require("scripts.feeders.coverage")
 
-local is_feeder_name = inventory_ops.is_feeder_name
-local get_inventory = inventory_ops.get_inventory
-local get_nut_count = inventory_ops.get_nut_count
-local is_stocked = inventory_ops.is_stocked
-local wants_full_variant = inventory_ops.wants_full_variant
-local snapshot_contents = inventory_ops.snapshot_contents
-local restore_contents = inventory_ops.restore_contents
-
 local feeders = {}
 
 feeders.region_credit = coverage.region_credit
@@ -41,15 +33,15 @@ local function upsert_record(entity, nut_count)
     surface_index = entity.surface.index,
     position = clone_position(entity.position),
     nut_count = nut_count,
-    stocked = is_stocked(nut_count)
+    stocked = inventory_ops.is_stocked(nut_count)
   }
 
   return storage.feeders[entity.unit_number]
 end
 
 local function replace_variant(entity, target_name)
-  local inventory = get_inventory(entity)
-  local contents = snapshot_contents(inventory)
+  local inventory = inventory_ops.get_inventory(entity)
+  local contents = inventory_ops.snapshot_contents(inventory)
   local surface = entity.surface
   local position = clone_position(entity.position)
   local force = entity.force
@@ -78,7 +70,7 @@ local function replace_variant(entity, target_name)
     replacement.health = health
   end
 
-  restore_contents(get_inventory(replacement), contents)
+  inventory_ops.restore_contents(inventory_ops.get_inventory(replacement), contents)
 
   if old_unit_number then
     storage.feeders[old_unit_number] = nil
@@ -88,7 +80,7 @@ local function replace_variant(entity, target_name)
 end
 
 function feeders.is_feeder_entity(entity)
-  return entity and entity.valid and is_feeder_name(entity.name)
+  return entity and entity.valid and inventory_ops.is_feeder_name(entity.name)
 end
 
 function feeders.register(entity)
@@ -96,7 +88,7 @@ function feeders.register(entity)
     return nil
   end
 
-  return upsert_record(entity, get_nut_count(entity))
+  return upsert_record(entity, inventory_ops.get_nut_count(entity))
 end
 
 function feeders.unregister(entity)
@@ -146,25 +138,25 @@ function feeders.sync_entity(entity)
 
   ---@type {surface_index: integer, position: MapPosition, nut_count: integer, stocked: boolean}?
   local record = entity.unit_number and storage.feeders[entity.unit_number] or nil
-  local nut_count = get_nut_count(entity)
-  local stocked_before = is_stocked(nut_count)
+  local nut_count = inventory_ops.get_nut_count(entity)
+  local stocked_before = inventory_ops.is_stocked(nut_count)
   if record then
     stocked_before = record.stocked
   end
   local variant = constants.feeder_variant_by_name[entity.name]
-  local desired_name = wants_full_variant(nut_count) and variant.full or variant.empty
+  local desired_name = inventory_ops.wants_full_variant(nut_count) and variant.full or variant.empty
   local changed_visual = false
 
   if desired_name ~= entity.name then
     entity = replace_variant(entity, desired_name)
     changed_visual = entity ~= nil
     if not entity then
-      return nil, false, stocked_before ~= is_stocked(nut_count)
+      return nil, false, stocked_before ~= inventory_ops.is_stocked(nut_count)
     end
   end
 
-  local stocked_after = is_stocked(get_nut_count(entity))
-  upsert_record(entity, get_nut_count(entity))
+  local stocked_after = inventory_ops.is_stocked(inventory_ops.get_nut_count(entity))
+  upsert_record(entity, inventory_ops.get_nut_count(entity))
 
   if stocked_before ~= stocked_after then
     regions.mark_dirty(entity.surface.index, entity.position)
@@ -218,8 +210,8 @@ function feeders.debug_state(surface_index, position)
   end
 
   local variant = constants.feeder_variant_by_name[entity.name]
-  local nut_count = get_nut_count(entity)
-  local inventory = get_inventory(entity)
+  local nut_count = inventory_ops.get_nut_count(entity)
+  local inventory = inventory_ops.get_inventory(entity)
 
   return {
     name = entity.name,
@@ -227,7 +219,7 @@ function feeders.debug_state(surface_index, position)
     full_variant = variant and variant.full or nil,
     empty_variant = variant and variant.empty or nil,
     nut_count = nut_count,
-    stocked = is_stocked(nut_count),
+    stocked = inventory_ops.is_stocked(nut_count),
     inventory_size = inventory and #inventory or 0
   }
 end

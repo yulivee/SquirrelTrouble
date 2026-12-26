@@ -6,9 +6,6 @@
 local constants = require("scripts.constants")
 local inventory_ops = require("scripts.feeders.inventory")
 
-local get_nut_count = inventory_ops.get_nut_count
-local is_stocked = inventory_ops.is_stocked
-
 local M = {}
 
 -- The same radius for every feeder tier for now. The data-stage placement
@@ -27,7 +24,7 @@ function M.region_credit(surface, area)
   local stocked_feeder_credit = 0
 
   for _, feeder in ipairs(feeders) do
-    if is_stocked(get_nut_count(feeder)) then
+    if inventory_ops.is_stocked(inventory_ops.get_nut_count(feeder)) then
       stocked_feeders = stocked_feeders + 1
       stocked_feeder_credit = stocked_feeder_credit
         + (constants.stocked_feeder_bonus_by_name[feeder.name] or constants.stocked_feeder_bonus_per_feeder)
@@ -78,7 +75,7 @@ function M.find_protecting_feeder(surface_index, position)
 
   for _, feeder in ipairs(candidates) do
     local own_area = square_around(position, M.protection_radius(feeder.name))
-    if boxes_overlap(own_area, feeder.bounding_box) and is_stocked(get_nut_count(feeder)) then
+    if boxes_overlap(own_area, feeder.bounding_box) and inventory_ops.is_stocked(inventory_ops.get_nut_count(feeder)) then
       return feeder
     end
   end
