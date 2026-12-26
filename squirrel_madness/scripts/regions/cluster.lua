@@ -7,6 +7,7 @@ local recompute = require("scripts.regions.recompute")
 
 local M = {}
 
+---@param members {region_x: integer, region_y: integer}[]
 local function sort_cluster_members(members)
   table.sort(members, function(left, right)
     if left.region_x ~= right.region_x then
@@ -17,11 +18,15 @@ local function sort_cluster_members(members)
   end)
 end
 
+---@param surface LuaSurface
+---@param anchor_position MapPosition
+---@param tick integer?
+---@return Region
 local function find_cluster_seed(surface, anchor_position, tick)
   local anchor = store.position_to_region_coord(anchor_position)
   local best_region
   local best_distance
-  local best_mass = -1
+  local best_mass = -1 ---@type number
 
   for _, offset in ipairs(math_ops.cluster_seed_offsets()) do
     local region_x = anchor.x + offset.dx
@@ -53,6 +58,10 @@ local function find_cluster_seed(surface, anchor_position, tick)
   return best_region or recompute.ensure_region_recomputed(surface, anchor.x, anchor.y, tick)
 end
 
+---@param seed_region Region
+---@param anchor_region_x integer
+---@param anchor_region_y integer
+---@param members Region[]
 ---@return ClusterReport
 local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_region_y, members)
   local report = {
@@ -105,6 +114,9 @@ local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_reg
   return report
 end
 
+---@param surface LuaSurface
+---@param anchor_position MapPosition
+---@param tick integer?
 ---@return ClusterReport
 function M.build_forest_cluster(surface, anchor_position, tick)
   local anchor = store.position_to_region_coord(anchor_position)

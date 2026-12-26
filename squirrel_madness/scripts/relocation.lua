@@ -4,7 +4,19 @@ local regions = require("scripts.regions.module")
 
 local relocation = {}
 
+---@class RelocationCandidate
+---@field region_x integer
+---@field region_y integer
+---@field forest_health number
+---@field squirrel_trust number
+---@field habitat_pressure number
+---@field tree_mass number
+---@field score number
+
 ---@param report RegionReport
+---@param origin_region_x integer
+---@param origin_region_y integer
+---@return number
 local function candidate_score(report, origin_region_x, origin_region_y)
   local distance = math.abs(report.region_x - origin_region_x) + math.abs(report.region_y - origin_region_y)
 
@@ -15,6 +27,11 @@ local function candidate_score(report, origin_region_x, origin_region_y)
     - (distance * 6)
 end
 
+---@param surface LuaSurface
+---@param origin_position MapPosition
+---@param tick integer?
+---@return RelocationCandidate?
+---@return RelocationCandidate[]
 function relocation.find_destination(surface, origin_position, tick)
   local origin_coord = regions.position_to_region_coord(origin_position)
   local candidates = {}

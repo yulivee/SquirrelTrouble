@@ -7,6 +7,9 @@ local feeder_coverage = require("scripts.feeders.coverage")
 
 local M = {}
 
+---@param surface LuaSurface
+---@param area BoundingBox
+---@return number
 local function sample_region_pollution(surface, area)
   local positions = {
     {x = (area.left_top.x + area.right_bottom.x) / 2, y = (area.left_top.y + area.right_bottom.y) / 2},
@@ -16,7 +19,7 @@ local function sample_region_pollution(surface, area)
     {x = area.right_bottom.x - 8, y = area.right_bottom.y - 8}
   }
 
-  local total = 0
+  local total = 0 ---@type number
 
   for _, position in ipairs(positions) do
     total = total + surface.get_pollution(position)
@@ -28,6 +31,10 @@ end
 -- A region is recomputed whenever it changes, for example for every felled tree.
 -- Only one sample per update interval enters the average, so that the average
 -- covers a fixed time.
+---@param region Region
+---@param pollution number
+---@param tick integer
+---@return number
 local function note_pollution(region, pollution, tick)
   local samples = region.pollution_samples
   region.instant_pollution = math_ops.round_tenths(pollution)
@@ -48,9 +55,13 @@ local function note_pollution(region, pollution, tick)
   return region.pollution
 end
 
+---@param events RegionEvent[]
+---@param tick integer
+---@param window integer
+---@return number
 local function prune_recent_events(events, tick, window)
   local cutoff_tick = tick - window
-  local total = 0
+  local total = 0 ---@type number
   local write_index = 1
 
   for read_index = 1, #events do
@@ -69,6 +80,11 @@ local function prune_recent_events(events, tick, window)
   return math_ops.round_tenths(total)
 end
 
+---@param surface LuaSurface
+---@param region_x integer
+---@param region_y integer
+---@param tick integer?
+---@return Region
 function M.recompute_region(surface, region_x, region_y, tick)
   local region = store.get_or_create(surface.index, region_x, region_y)
   local area = store.region_area(region_x, region_y)
@@ -250,6 +266,9 @@ function M.recompute_region(surface, region_x, region_y, tick)
   return region
 end
 
+---@param region Region
+---@param tick integer?
+---@return boolean
 function M.region_needs_recompute(region, tick)
   local current_tick = tick or game.tick
 
@@ -264,6 +283,11 @@ function M.region_needs_recompute(region, tick)
   return (current_tick - region.last_updated_tick) >= constants.region_update_interval
 end
 
+---@param surface LuaSurface
+---@param region_x integer
+---@param region_y integer
+---@param tick integer?
+---@return Region
 function M.ensure_region_recomputed(surface, region_x, region_y, tick)
   local region = store.get_or_create(surface.index, region_x, region_y)
   if M.region_needs_recompute(region, tick) then

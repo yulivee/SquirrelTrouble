@@ -7,25 +7,43 @@ local M = {}
 ---@type {dx: integer, dy: integer, distance_squared: integer, manhattan: integer}[]
 local ACTIVE_REGION_OFFSETS
 
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@return string
 local function refresh_region_key(surface_index, region_x, region_y)
   return surface_index .. ":" .. region_x .. ":" .. region_y
 end
 
+---@class QueuedRegion
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+
+---@class PlayerRegionCenter
+---@field surface_index integer
+---@field x integer
+---@field y integer
+
+---@return QueuedRegion[]
 local function get_region_refresh_queue()
   storage.region_refresh_queue = storage.region_refresh_queue or {}
   return storage.region_refresh_queue
 end
 
+---@return table<string, true>
 local function get_region_refresh_enqueued()
   storage.region_refresh_enqueued = storage.region_refresh_enqueued or {}
   return storage.region_refresh_enqueued
 end
 
+---@return table<integer|string, PlayerRegionCenter>
 local function get_player_region_centers()
   storage.player_region_centers = storage.player_region_centers or {}
   return storage.player_region_centers
 end
 
+---@return {dx: integer, dy: integer, distance_squared: integer, manhattan: integer}[]
 local function active_region_offsets()
   if ACTIVE_REGION_OFFSETS then
     return ACTIVE_REGION_OFFSETS
@@ -64,10 +82,20 @@ local function active_region_offsets()
   return ACTIVE_REGION_OFFSETS
 end
 
+---@param surface LuaSurface
+---@param region_x integer
+---@param region_y integer
+---@param tick integer
+---@return boolean
 local function needs_recompute(surface, region_x, region_y, tick)
   return recompute.region_needs_recompute(store.get_or_create(surface.index, region_x, region_y), tick)
 end
 
+---@param surface LuaSurface?
+---@param region_x integer
+---@param region_y integer
+---@param tick integer
+---@return boolean
 local function enqueue(surface, region_x, region_y, tick)
   if not (surface and surface.valid) then
     return false
@@ -93,6 +121,7 @@ local function enqueue(surface, region_x, region_y, tick)
 end
 
 -- Returns each active place of the connected players with its surface and region.
+---@return {key: integer|string, surface: LuaSurface, center: RegionCoord}[]
 local function active_centers()
   local centers = {}
 
@@ -107,6 +136,10 @@ local function active_centers()
   return centers
 end
 
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@return boolean
 local function in_active_area(surface_index, region_x, region_y)
   for _, entry in ipairs(active_centers()) do
     if entry.surface.index == surface_index
@@ -121,6 +154,10 @@ end
 
 -- Queues the region at position when it lies in a connected player's active
 -- area. Regions outside every active area stay dirty until refresh reaches them.
+---@param surface_index integer
+---@param position MapPosition
+---@param tick integer?
+---@return boolean
 function M.enqueue_if_active(surface_index, position, tick)
   local coord = store.position_to_region_coord(position)
   if not in_active_area(surface_index, coord.x, coord.y) then
@@ -130,6 +167,9 @@ function M.enqueue_if_active(surface_index, position, tick)
   return enqueue(game.surfaces[surface_index], coord.x, coord.y, tick or game.tick)
 end
 
+---@param limit integer?
+---@param tick integer?
+---@return {processed: integer, queued: integer}
 function M.process(limit, tick)
   local queue = get_region_refresh_queue()
   local enqueued = get_region_refresh_enqueued()
@@ -155,6 +195,8 @@ function M.process(limit, tick)
   }
 end
 
+---@param force boolean?
+---@return integer
 function M.refresh(force)
   local seen = {}
   local player_centers = get_player_region_centers()

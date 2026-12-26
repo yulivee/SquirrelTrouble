@@ -2,6 +2,10 @@ local constants = require("scripts.constants")
 
 local M = {}
 
+---@param value number
+---@param minimum number
+---@param maximum number
+---@return number
 function M.clamp(value, minimum, maximum)
   if value < minimum then
     return minimum
@@ -14,24 +18,33 @@ function M.clamp(value, minimum, maximum)
   return value
 end
 
+---@param value number
+---@return integer
 function M.round(value)
   return math.floor(value + 0.5)
 end
 
+---@param value number
+---@return number
 function M.round_tenths(value)
   return math.floor((value * 10) + 0.5) / 10
 end
 
+---@param region_x integer
+---@param region_y integer
+---@return string
 function M.region_key(region_x, region_y)
   return region_x .. "," .. region_y
 end
 
+---@param values number[]
+---@return number
 function M.average(values)
   if #values == 0 then
     return 0
   end
 
-  local total = 0
+  local total = 0 ---@type number
 
   for _, value in ipairs(values) do
     total = total + value
@@ -40,6 +53,8 @@ function M.average(values)
   return total / #values
 end
 
+---@param value number
+---@return string
 function M.positive_band(value)
   if value >= 80 then
     return "thriving"
@@ -54,6 +69,8 @@ function M.positive_band(value)
   return "collapsed"
 end
 
+---@param value number
+---@return string
 function M.unrest_band(value)
   if value <= 20 then
     return "calm"
@@ -68,6 +85,8 @@ function M.unrest_band(value)
   return "crisis"
 end
 
+---@param value number
+---@return string
 function M.pressure_band(value)
   if value <= 20 then
     return "light"
@@ -93,6 +112,7 @@ M.CLUSTER_NEIGHBOR_OFFSETS = {
   {1, 1}
 }
 
+---@return {dx: integer, dy: integer, distance_squared: integer}[]
 function M.cluster_seed_offsets()
   local offsets = {}
 

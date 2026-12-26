@@ -10,6 +10,9 @@ local M = {}
 
 -- Recomputes the region at position now, even when it is clean, and returns
 -- its report.
+---@param surface LuaSurface
+---@param position MapPosition
+---@param tick integer?
 ---@return RegionReport
 function M.force_recompute_at_position(surface, position, tick)
   local coord = store.position_to_region_coord(position)
@@ -17,6 +20,9 @@ function M.force_recompute_at_position(surface, position, tick)
 end
 
 -- Returns the stored region record at position, including its event lists.
+---@param surface LuaSurface
+---@param position MapPosition
+---@return Region
 function M.get_raw_region_at_position(surface, position)
   local coord = store.position_to_region_coord(position)
   return store.get_or_create(surface.index, coord.x, coord.y)
