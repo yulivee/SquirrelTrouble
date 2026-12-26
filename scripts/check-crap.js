@@ -86,11 +86,13 @@ function scoreFunctions(functions, coverage) {
     let hit = 0;
     for (const [line, hits] of coverage[fn.file] ?? []) {
       if (!isOwn(line)) continue;
+      // Lua never runs the line of the last `end` when the function returns before it.
+      if (hits === 0 && line === fn.end && fn.start !== fn.end) continue;
       lines += 1;
       if (hits > 0) hit += 1;
     }
     // Coverage has no lines for a function that no test calls, so count its lines in the source.
-    if (lines === 0) for (let line = fn.start; line <= fn.end; line += 1) if (isOwn(line)) lines += 1;
+    if (lines === 0) for (let line = fn.start; line <= fn.end; line += 1) if (isOwn(line) && (line < fn.end || fn.start === fn.end)) lines += 1;
     const covered = lines === 0 ? 0 : hit / lines;
     const crap = fn.complexity ** 2 * (1 - covered) ** 3 + fn.complexity;
     return { ...fn, key: `${fn.file}:${fn.name}`, lines, hit, coverage: covered, crap: Math.round(crap * 10) / 10 };

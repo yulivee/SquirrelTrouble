@@ -15,7 +15,7 @@ test("the coverage includes the lines of functions that no test calls", () => {
   );
   const metrics = summarize(functions, { passed: 12 });
 
-  assert.equal(metrics.coverage, 37.5);
+  assert.equal(metrics.coverage, 42.9);
   assert.equal(metrics.tests, 12);
   assert.equal(metrics.functions, 2);
   assert.equal(metrics.aboveLimit, 1);
