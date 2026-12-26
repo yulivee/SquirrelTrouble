@@ -90,6 +90,15 @@ describe("squirrels.variant swap", function()
     assert.equal(0.5, walking.orientation)
   end)
 
+  it("keeps the way the squirrel faces when the caller passes no direction", function()
+    local record, squirrel = spawn_tracked(SITTING)
+    squirrel.orientation = 0.75
+
+    local walking = variant.ensure_entity_variant(record, WALKING)
+
+    assert.equal(0.75, walking.orientation)
+  end)
+
   it("keeps the record and points it and the entity index to the new entity", function()
     local record = spawn_tracked(WALKING)
     local squirrel_id = record.squirrel_id
