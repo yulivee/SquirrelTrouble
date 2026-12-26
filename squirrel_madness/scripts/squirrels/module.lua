@@ -66,6 +66,12 @@ squirrels.forget_unused_belt_blocks = belt_ops.forget_unused_belt_blocks
 
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
+function squirrels.rebuild_indexes()
+  record_ops.index_all_records()
+  stash_ops.index_all_stashes()
+  stash_ops.recount_stash_targets()
+end
+
 ---@param chunk_position ChunkPosition
 ---@return Area
 local function chunk_area(chunk_position)

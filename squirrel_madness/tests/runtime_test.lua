@@ -9,6 +9,8 @@ local regions = require("scripts.regions.module")
 local runtime = require("scripts.runtime")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
+local squirrel_storage = require("scripts.squirrels.storage")
+local stash_ops = require("scripts.squirrels.stash")
 local variant = require("scripts.squirrels.variant")
 local storage_lib = require("scripts.storage")
 
@@ -1116,5 +1118,252 @@ describe("runtime start of a game or a new mod version", function()
     check_tracked_world()
     assert.equal(constants.names.squirrel, squirrels.entity_for_squirrel_id(squirrel_id).name)
     assert.equal(25, #storage.region_refresh_queue)
+  end)
+end)
+
+-- Commit 1e03673 from 2026-04-10 added the indexes of the squirrels and stashes.
+describe("runtime load of a save without squirrel indexes", function()
+  before_each(prepare)
+  after_each(restore)
+
+  local OLD_KEYS = {
+    "squirrel_region_index", "squirrel_entity_index", "squirrel_stashes_by_region", "squirrel_stash_target_counts"
+  }
+
+  -- The same calls as in migrations/2026-12-26-rebuild-squirrel-indexes.lua, which a test cannot run.
+  local function load_save()
+    storage_lib.ensure()
+    squirrels.rebuild_indexes()
+  end
+
+  -- Adds a squirrel with the fields that a record had in such a save.
+  ---@param position MapPosition.struct
+  ---@return SquirrelRecord
+  local function add_old_squirrel(position)
+    local squirrel_id = storage.next_squirrel_id
+    storage.next_squirrel_id = squirrel_id + 1
+    local coord = regions.position_to_region_coord(ORIGIN)
+    storage.squirrels[squirrel_id] = {
+      squirrel_id = squirrel_id,
+      entity = spawn(constants.names.squirrel, position, {force = game.forces[constants.squirrel_force_name]}),
+      surface_index = surface().index,
+      home_position = position,
+      region_x = coord.x,
+      region_y = coord.y,
+      state = "calm",
+      mode = "idle",
+      next_decision_tick = game.tick + 1000,
+      action_due_tick = game.tick + 1000,
+      last_action_tick = 0,
+      roam_step = 0
+    }
+    for _, key in ipairs(OLD_KEYS) do
+      storage[key] = nil
+    end
+    return storage.squirrels[squirrel_id]
+  end
+
+  ---@return LuaEntity
+  local function add_old_stash()
+    local coord = regions.position_to_region_coord(ORIGIN)
+    local stash = spawn(constants.names.stash, at(12, 0), {force = "neutral"})
+    storage.squirrel_stashes[surface().index] = {
+      [1] = {
+        stash_id = 1,
+        entity = stash,
+        surface_index = surface().index,
+        region_x = coord.x,
+        region_y = coord.y,
+        position = stash.position
+      }
+    }
+    storage.next_squirrel_stash_id = 2
+    return stash
+  end
+
+  ---@param region_x integer
+  ---@param region_y integer
+  local function plant_forest(region_x, region_y)
+    local area = regions.region_area(region_x, region_y)
+    for x = area.left_top.x + 4, area.right_bottom.x - 4, 6 do
+      for y = area.left_top.y + 4, area.right_bottom.y - 4, 6 do
+        spawn("tree-01", {x = x, y = y}, {force = "neutral"})
+      end
+    end
+  end
+
+  ---@return integer
+  local function counted_squirrels()
+    local coord = regions.position_to_region_coord(ORIGIN)
+    return squirrel_storage.get_region_squirrel_entry(surface().index, coord.x, coord.y).count
+  end
+
+  before_each(function()
+    if not game.forces[constants.squirrel_force_name] then
+      game.create_force(constants.squirrel_force_name)
+    end
+  end)
+
+  it("counts an old squirrel and shows its panel", function()
+    local record = add_old_squirrel(at(5, 0))
+
+    load_save()
+
+    assert.equal(1, counted_squirrels())
+    assert.equal(record.squirrel_id, squirrels.squirrel_id_for_entity(record.entity))
+    local shown = selection.squirrel.show(player(), record.entity, game.tick)
+    assert.is_not_nil(shown)
+    assert.equal("calm", shown.state)
+  end)
+
+  it("lets an old squirrel flee when the engineer hurts it", function()
+    local record = add_old_squirrel(at(5, 0))
+    load_save()
+
+    record.entity.damage(1, player().force, "physical", nil, player().character)
+
+    assert.equal("flee", record.mode)
+  end)
+
+  it("relocates an old squirrel that the player selected", function()
+    local record = add_old_squirrel(at(5, 0))
+    local coord = regions.position_to_region_coord(ORIGIN)
+    plant_forest(coord.x + 1, coord.y)
+    local technology = player().force.technologies[constants.technologies.wildlife_relocation]
+    technology.researched = true
+    load_save()
+    player().selected = record.entity
+    assert.equal(record.entity, player().selected)
+
+    handler_of(constants.names.relocation_input)({
+      player_index = player().index, input_name = constants.names.relocation_input, tick = game.tick
+    })
+
+    technology.researched = false
+    assert.is_true(record.relocated)
+    assert.equal(coord.x + 1, record.region_x)
+    assert.equal(0, counted_squirrels())
+  end)
+
+  it("removes an old squirrel when every player is far away", function()
+    local record = add_old_squirrel(at(5, 0))
+    load_save()
+    player().teleport(at(320, 0), surface())
+
+    run_tick(next_busy_tick())
+
+    assert.is_false(record.entity.valid)
+    assert.same({}, storage.squirrels)
+  end)
+
+  it("lets an old squirrel use an old stash", function()
+    local record = add_old_squirrel(at(5, 0))
+    local stash = add_old_stash()
+
+    load_save()
+
+    assert.equal(stash, stash_ops.ensure_stash(record, {name = "iron-plate", count = 1, quality = "normal"}, at(5, 0)))
+  end)
+
+  it("keeps an empty old stash while a squirrel is on its way to it", function()
+    local record = add_old_squirrel(at(5, 0))
+    local stash = add_old_stash()
+    record.stash_id = 1
+
+    load_save()
+
+    stash_ops.cleanup_empty_stashes()
+    assert.is_true(stash.valid)
+    stash_ops.set_record_stash(record, nil)
+    stash_ops.cleanup_empty_stashes()
+    assert.is_false(stash.valid)
+  end)
+
+  it("does not count squirrels on their way to a stash that is gone", function()
+    local without_record = add_old_squirrel(at(5, 0))
+    local without_entity = add_old_squirrel(at(8, 0))
+    add_old_stash().destroy()
+    without_record.stash_id = 99
+    without_entity.stash_id = 1
+    storage.squirrel_stash_target_counts = {[1] = 1, [99] = 1}
+
+    load_save()
+
+    assert.same({}, storage.squirrel_stash_target_counts)
+  end)
+
+  it("changes nothing when it runs again", function()
+    add_old_squirrel(at(5, 0)).stash_id = 1
+    add_old_squirrel(at(8, 0)).stash_id = 1
+    add_old_stash()
+    load_save()
+    assert.same({[1] = 2}, storage.squirrel_stash_target_counts)
+    local before = {}
+    for _, key in ipairs({"squirrels", "squirrel_stashes", table.unpack(OLD_KEYS)}) do
+      before[key] = table.deepcopy(storage[key])
+    end
+
+    load_save()
+
+    assert.equal(2, counted_squirrels())
+    for key, value in pairs(before) do
+      assert.same(value, storage[key], key)
+    end
+  end)
+
+  it("drops the loot of a killed old squirrel where it died", function()
+    local record = add_old_squirrel(at(12, 0))
+    record.carrying = {name = "iron-plate", count = 3} --[[@as SquirrelLoot]]
+    record.entity.teleport(at(-12, 0))
+    load_save()
+
+    record.entity.die(player().force, player().character)
+
+    assert.same({}, storage.squirrels)
+    assert.equal(3, surface().count_entities_filtered({name = "item-on-ground", area = area_around(at(-12, 0), 4)}))
+    assert.equal(0, surface().count_entities_filtered({name = "item-on-ground", area = area_around(at(12, 0), 4)}))
+  end)
+
+  it("drops the loot of an old squirrel whose entity is gone", function()
+    local record = add_old_squirrel(at(5, 0))
+    record.carrying = {name = "iron-plate", count = 3} --[[@as SquirrelLoot]]
+    record.entity.destroy()
+
+    load_save()
+    assert.equal(1, counted_squirrels())
+    run_tick(game.tick + constants.squirrel_cleanup_interval)
+
+    assert.same({}, storage.squirrels)
+    assert.equal(0, counted_squirrels())
+    assert.equal(3, surface().count_entities_filtered({name = "item-on-ground", area = area_around(at(5, 0), 4)}))
+  end)
+
+  it("keeps squirrels above the limit of a region until every player is far away", function()
+    local coord = regions.position_to_region_coord(ORIGIN)
+    plant_forest(coord.x, coord.y)
+    for index = 1, 2 * constants.max_visible_squirrels_per_region do
+      add_old_squirrel(at(index - 8, 10))
+    end
+    load_save()
+    ---@return integer
+    local function living_squirrels()
+      local living = 0
+      for _, record in pairs(storage.squirrels) do
+        if record.entity.valid and record.region_x == coord.x and record.region_y == coord.y then
+          living = living + 1
+        end
+      end
+      return living
+    end
+
+    run_tick(next_busy_tick())
+    run_tick(next_busy_tick() + 60)
+    assert.equal(16, counted_squirrels())
+    assert.equal(16, living_squirrels())
+
+    player().teleport(at(320, 0), surface())
+    run_tick(next_busy_tick())
+    assert.equal(0, living_squirrels())
+    assert.equal(0, counted_squirrels())
   end)
 end)
