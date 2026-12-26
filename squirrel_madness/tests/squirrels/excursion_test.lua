@@ -15,13 +15,13 @@ local place_filled = field.place_filled
 local set_habitat_pressure = field.set_habitat_pressure
 local surface = field.surface
 
-local squirrel ---@type LuaEntity?
+local squirrel ---@type LuaEntity
 
 local function set_up()
   field.set_up()
 
   -- Close enough to count as arrived.
-  squirrel = surface().create_entity({name = constants.names.squirrel, position = at(1.3, 0), force = "neutral"})
+  squirrel = surface().create_entity({name = constants.names.squirrel, position = at(1.3, 0), force = "neutral"}) --[[@as LuaEntity]]
   assert.is_not_nil(squirrel)
 end
 
@@ -43,7 +43,7 @@ local function roaming_to(entity, target_type, item_name, intent)
     last_action_tick = TICK - constants.squirrel_action_cooldown,
     excursion_target = target_ops.serialize_target(entity, target_type, item_name, 1),
     excursion_intent = intent
-  }
+  } --[[@as SquirrelRecord]]
 end
 
 local function assert_commits(record, expected)
@@ -67,10 +67,10 @@ end
 
 describe("squirrels.excursion focus", function()
   it("is a copy of the target", function()
-    local target = {
+    local target = ({
       target_type = "belt", item_name = "iron-plate", count = 2, position = {x = 1, y = 2}, unit_number = 3, name = "transport-belt"
-    }
-    local record = {}
+    }) --[[@as SquirrelTarget]]
+    local record = ({}) --[[@as SquirrelRecord]]
 
     excursion.set_excursion_focus(record, target, "steal")
 
@@ -81,7 +81,7 @@ describe("squirrels.excursion focus", function()
   end)
 
   it("goes away without a target", function()
-    local record = {excursion_target = {target_type = "belt"}, excursion_intent = "steal"}
+    local record = ({excursion_target = {target_type = "belt"}, excursion_intent = "steal"}) --[[@as SquirrelRecord]]
 
     excursion.set_excursion_focus(record, nil, "inspect")
 

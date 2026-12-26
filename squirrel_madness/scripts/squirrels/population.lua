@@ -9,7 +9,27 @@ local state_ops = require("scripts.squirrels.state")
 
 local M = {}
 
+---@class SquirrelPopulationDeps
+---@field create_record fun(entity: LuaEntity, home_position: MapPosition, region_x: integer, region_y: integer, tick: integer): SquirrelRecord?
+---@field process_idle_decision fun(record: SquirrelRecord, entity: LuaEntity, tick: integer)
+---@field ensure_squirrel_force fun(): LuaForce
+---@field chunk_area fun(chunk_position: ChunkPosition): Area
+---@field remove_record fun(squirrel_id: integer)
+---@field deposit_or_spill fun(record: SquirrelRecord, entity: LuaEntity)
+
+---@class ActiveRegionCoord
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+
+---@param deps SquirrelPopulationDeps
+---@return SquirrelPopulation
 function M.install(deps)
+  ---@param surface LuaSurface
+  ---@param position MapPosition
+  ---@param force LuaForce
+  ---@param minimum_player_distance number?
+  ---@return boolean
   local function can_spawn_at(surface, position, force, minimum_player_distance)
     return position_ops.position_respects_player_buffer(surface.index, position, minimum_player_distance)
       and surface.can_place_entity({
@@ -19,6 +39,12 @@ function M.install(deps)
     })
   end
 
+  ---@param surface LuaSurface
+  ---@param anchor MapPosition
+  ---@param radius number?
+  ---@param force LuaForce
+  ---@param minimum_player_distance number?
+  ---@return MapPosition?
   local function spawn_position_near_anchor(surface, anchor, radius, force, minimum_player_distance)
     if can_spawn_at(surface, anchor, force, minimum_player_distance) then
       return position_ops.clone(anchor)
@@ -50,6 +76,8 @@ function M.install(deps)
     return nil
   end
 
+  ---@param area BoundingBox
+  ---@return MapPosition.struct[]
   local function region_search_anchors(area)
     local center = {
       x = (area.left_top.x + area.right_bottom.x) / 2,
@@ -70,6 +98,7 @@ function M.install(deps)
   end
 
   ---@param report RegionReport?
+  ---@return integer
   local function squirrel_population_target(report)
     if not report then
       return 0
@@ -110,6 +139,10 @@ function M.install(deps)
     return math.min(target, constants.max_visible_squirrels_per_region)
   end
 
+  ---@param surface_index integer
+  ---@param trees LuaEntity[]
+  ---@param existing_count integer?
+  ---@return LuaEntity?
   local function select_spawn_tree(surface_index, trees, existing_count)
     local best = {}
 
@@ -144,6 +177,11 @@ function M.install(deps)
     return best[((existing_count or 0) % #best) + 1].tree
   end
 
+  ---@param surface LuaSurface
+  ---@param area BoundingBox
+  ---@param existing_count integer?
+  ---@param force LuaForce
+  ---@return MapPosition?
   local function eligible_spawn_position_in_area(surface, area, existing_count, force)
     local trees = living_trees.find(surface, area)
     local minimum_distances = {
@@ -167,7 +205,7 @@ function M.install(deps)
 
       for _, minimum_distance in ipairs(minimum_distances) do
         for _, anchor in ipairs(anchors) do
-          local position = spawn_position_near_anchor(surface, anchor, 10, force, minimum_distance)
+          local position = spawn_position_near_anchor(surface, anchor --[[@as MapPosition]], 10, force, minimum_distance)
           if position then
             return position
           end
@@ -194,6 +232,12 @@ function M.install(deps)
     return nil
   end
 
+  ---@param surface LuaSurface
+  ---@param region_x integer
+  ---@param region_y integer
+  ---@param existing_count integer?
+  ---@param force LuaForce
+  ---@return MapPosition?
   local function eligible_spawn_position(surface, region_x, region_y, existing_count, force)
     return eligible_spawn_position_in_area(
       surface,
@@ -203,6 +247,7 @@ function M.install(deps)
     )
   end
 
+  ---@return ActiveRegionCoord[]
   local function active_region_coords()
     local seen = {}
     local coords = {}
@@ -230,12 +275,22 @@ function M.install(deps)
     return coords
   end
 
+  ---@param surface_index integer
+  ---@param region_x integer
+  ---@param region_y integer
+  ---@return integer
   local function count_region_squirrels(surface_index, region_x, region_y)
     return storage_ops.get_region_squirrel_entry(surface_index, region_x, region_y).count
   end
 
   -- fill_now reads a fresh region report and spawns up to the full target at
   -- once instead of one batch.
+  ---@param surface LuaSurface
+  ---@param region_x integer
+  ---@param region_y integer
+  ---@param tick integer
+  ---@param fill_now boolean?
+  ---@return integer
   local function ensure_population_in_region(surface, region_x, region_y, tick, fill_now)
     local squirrel_force = deps.ensure_squirrel_force()
     local report = state_ops.region_report(surface.index, region_x, region_y, tick, fill_now)
@@ -283,6 +338,11 @@ function M.install(deps)
     return created
   end
 
+  ---@param surface LuaSurface?
+  ---@param chunk_position ChunkPosition
+  ---@param area BoundingBox?
+  ---@param tick integer?
+  ---@return integer
   local function seed_chunk_population(surface, chunk_position, area, tick)
     if not (surface and surface.valid and surface.name == constants.primary_surface_name) then
       return 0
@@ -327,6 +387,7 @@ function M.install(deps)
     return record and 1 or 0
   end
 
+  ---@param active_lookup table<string, true>
   local function remove_distant_squirrels(active_lookup)
     for surface_index, regions_with_squirrels in pairs(storage.squirrel_region_index or {}) do
       for current_region_key, region_entry in pairs(regions_with_squirrels) do
@@ -355,7 +416,8 @@ function M.install(deps)
     end
   end
 
-  return {
+  ---@class SquirrelPopulation
+  local population = {
     spawn_position_near_anchor = spawn_position_near_anchor,
     eligible_spawn_position = eligible_spawn_position,
     count_region_squirrels = count_region_squirrels,
@@ -364,6 +426,7 @@ function M.install(deps)
     ensure_population_in_region = ensure_population_in_region,
     seed_chunk_population = seed_chunk_population
   }
+  return population
 end
 
 return M

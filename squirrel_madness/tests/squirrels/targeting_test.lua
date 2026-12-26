@@ -137,7 +137,7 @@ describe("squirrels.targeting search among several targets", function()
       region_y = coord.y,
       home_position = at(0, 0),
       last_action_tick = TICK - constants.squirrel_action_cooldown
-    }
+    } --[[@as SquirrelRecord]]
   end
 
   local function belt_at(dx, dy, item_name)

@@ -9,10 +9,14 @@ local position_ops = require("scripts.squirrels.position")
 local render_ops = require("scripts.squirrels.render")
 local variant_ops = require("scripts.squirrels.variant")
 
+---@param record SquirrelRecord?
+---@param tick integer
+---@return boolean?
 local function squirrel_fear_is_active(record, tick)
   return record and record.fear_until_tick and tick < record.fear_until_tick
 end
 
+---@param record SquirrelRecord?
 local function clear_squirrel_fear(record)
   if not record then
     return
@@ -24,6 +28,9 @@ local function clear_squirrel_fear(record)
   record.flee_goal_position = nil
 end
 
+---@param record SquirrelRecord?
+---@param tick integer
+---@return MapPosition.struct?
 local function current_fear_position(record, tick)
   if not squirrel_fear_is_active(record, tick) then
     clear_squirrel_fear(record)
@@ -38,6 +45,10 @@ local function current_fear_position(record, tick)
   return record.fear_position and position_ops.clone(record.fear_position) or nil
 end
 
+---@param record SquirrelRecord?
+---@param player LuaPlayer?
+---@param tick integer
+---@return integer?
 local function set_squirrel_fear(record, player, tick)
   if not (record and player and player.valid) then
     return nil
@@ -49,6 +60,9 @@ local function set_squirrel_fear(record, player, tick)
   return record.fear_until_tick
 end
 
+---@param record SquirrelRecord?
+---@param entity LuaEntity?
+---@param tick integer
 local function reset_flee_progress(record, entity, tick)
   if not record then
     return
@@ -58,6 +72,9 @@ local function reset_flee_progress(record, entity, tick)
   record.flee_last_progress_position = entity and entity.valid and position_ops.clone(entity.position) or nil
 end
 
+---@param from_position MapPosition
+---@param to_position MapPosition
+---@return MapPosition.struct?
 local function normalized_direction(from_position, to_position)
   local dx = to_position.x - from_position.x
   local dy = to_position.y - from_position.y
@@ -73,6 +90,9 @@ local function normalized_direction(from_position, to_position)
   }
 end
 
+---@param origin MapPosition
+---@param direction MapPosition
+---@return MapPosition.struct
 local function flee_goal_in_direction(origin, direction)
   return {
     x = origin.x + (direction.x * constants.squirrel_flee_goal_distance),
@@ -80,6 +100,10 @@ local function flee_goal_in_direction(origin, direction)
   }
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity?
+---@param avoid_position MapPosition
+---@return MapPosition.struct
 local function compute_flee_goal_position(record, entity, avoid_position)
   local origin = (entity and entity.valid and entity.position) or record.home_position
   local home_direction = normalized_direction(origin, record.home_position)
@@ -103,6 +127,10 @@ local function compute_flee_goal_position(record, entity, avoid_position)
   return goal
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity?
+---@param avoid_position MapPosition
+---@return MapPosition.struct
 local function flee_goal_position(record, entity, avoid_position)
   local current_goal = record.flee_goal_position
   if current_goal and avoid_position then
@@ -118,6 +146,11 @@ local function flee_goal_position(record, entity, avoid_position)
   return computed_goal
 end
 
+---@param record SquirrelRecord
+---@param origin MapPosition
+---@param goal MapPosition
+---@param avoid_position MapPosition
+---@return MapPosition?
 local function next_flee_step(record, origin, goal, avoid_position)
   local goal_direction = normalized_direction(origin, goal)
 
@@ -156,6 +189,10 @@ local function next_flee_step(record, origin, goal, avoid_position)
   return best_candidate
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity?
+---@param avoid_position MapPosition
+---@return MapPosition?
 local function flee_destination(record, entity, avoid_position)
   local origin = (entity and entity.valid and entity.position) or record.home_position
   local goal = flee_goal_position(record, entity, avoid_position)
@@ -171,6 +208,10 @@ local function flee_destination(record, entity, avoid_position)
   return next_flee_step(record, origin, record.flee_goal_position, avoid_position)
 end
 
+---@param record SquirrelRecord?
+---@param entity LuaEntity?
+---@param tick integer
+---@return boolean
 local function flee_is_stuck(record, entity, tick)
   if not (record and entity and entity.valid and record.mode == "flee") then
     return false
@@ -190,6 +231,10 @@ local function flee_is_stuck(record, entity, tick)
   return tick >= ((record.flee_last_progress_tick or tick) + constants.squirrel_flee_stuck_ticks)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@param avoid_position MapPosition
 local function start_flee(record, entity, tick, avoid_position)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   belt_ops.clear_belt_ride(record)

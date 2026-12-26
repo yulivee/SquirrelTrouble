@@ -11,7 +11,7 @@ local target_ops = require("scripts.squirrels.target")
 local START = {x = 5200.5, y = 5200.5}
 local FIELD_RADIUS = 8
 
-local squirrel ---@type LuaEntity?
+local squirrel ---@type LuaEntity
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -57,7 +57,7 @@ local function set_up()
   surface().set_tiles(tiles, true)
   clear_field()
 
-  squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"})
+  squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"}) --[[@as LuaEntity]]
   assert.is_not_nil(squirrel)
 end
 
@@ -67,7 +67,7 @@ local function new_record(home)
     surface_index = surface().index,
     home_position = home or at(0, 0),
     mode = "idle"
-  }
+  } --[[@as SquirrelRecord]]
 end
 
 local function assert_position(expected, actual)
@@ -101,7 +101,7 @@ describe("squirrels.flee fear", function()
 
   -- In remote view, position is the place on the map, and physical_position is the engineer.
   local function engineer()
-    return {valid = true, index = 3, position = at(50, 50), physical_position = at(-2, 1)}
+    return {valid = true, index = 3, position = at(50, 50), physical_position = at(-2, 1)} --[[@as LuaPlayer]]
   end
 
   it("lasts 30 seconds and then leaves no trace", function()
@@ -230,7 +230,7 @@ describe("squirrels.flee flight", function()
     for step, place in ipairs({at(-3, 0), at(-6, 0)}) do
       flee.start_flee(record, squirrel, 1000 + (step * 8), at(10, 0))
       assert_position(place, record.destination)
-      squirrel.teleport(record.destination)
+      squirrel.teleport(record.destination --[[@as MapPosition.struct]])
     end
   end)
 
@@ -279,7 +279,7 @@ describe("squirrels.flee flight", function()
     for _, tile in ipairs({{5, 3}, {4, 4}, {3, 5}, {-1, 4}}) do
       for _, side in ipairs({1, -1}) do
         clear_field()
-        squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"})
+        squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"}) --[[@as LuaEntity]]
         wall_in({{tile[1], tile[2] * side}})
 
         local record = new_record(at(20, 0))
@@ -375,7 +375,7 @@ describe("squirrels.flee flight", function()
 
   it("flees with the entity that replaces a squirrel of another variant", function()
     squirrel.destroy()
-    local sitting = surface().create_entity({name = constants.names.squirrel_sitting, position = START, force = "neutral"})
+    local sitting = surface().create_entity({name = constants.names.squirrel_sitting, position = START, force = "neutral"}) --[[@as LuaEntity]]
     local record = new_record(at(20, 0))
     record.entity = sitting
     record.carrying = {name = "iron-plate", count = 1}

@@ -115,13 +115,13 @@ describe("retaliation", function()
 
   it("queues a wave from the nearest spawner when a character kills a squirrel", function()
     spawn_forest()
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
     assert.is_not_nil(squirrel_entity)
 
     local spawner = track_entity(surface().create_entity({
       name = "biter-spawner",
-      position = {x = squirrel_entity.position.x + 18, y = squirrel_entity.position.y},
+      position = {x = squirrel_entity.position.x + 18, y = squirrel_entity.position.y --[[@as number]]},
       force = game.forces.enemy
     }))
 
@@ -138,7 +138,7 @@ describe("retaliation", function()
   it("keeps the other death-site pins when an entry expires whose pin the player removed", function()
     spawn_forest()
     for _, offset in ipairs({6, 14}) do
-      local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + offset, ORIGIN.y)
+      local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + offset, ORIGIN.y) --[[@as integer]]
       local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
       assert.is_not_nil(squirrel_entity)
       assert.is_true(squirrel_entity.die(player().force, player().character))
@@ -157,12 +157,12 @@ describe("retaliation", function()
   it("removes the revenge-source alert when its entry expires", function()
     player().remove_alert({type = defines.alert_type.custom})
     spawn_forest()
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
     assert.is_not_nil(squirrel_entity)
     track_entity(surface().create_entity({
       name = "biter-spawner",
-      position = {x = squirrel_entity.position.x + 18, y = squirrel_entity.position.y},
+      position = {x = squirrel_entity.position.x + 18, y = squirrel_entity.position.y --[[@as number]]},
       force = game.forces.enemy
     }))
 

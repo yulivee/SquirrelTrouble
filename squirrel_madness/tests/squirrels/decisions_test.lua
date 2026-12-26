@@ -124,7 +124,7 @@ describe("squirrels.decisions of a squirrel that waits or walks", function()
   end
 
   local function arrive(record)
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     update(record)
   end
 
@@ -324,7 +324,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
   it("sends it home after it has put its cargo into the stash", function()
     local record = retreat()
     local stash = record.target.entity ---@type LuaEntity
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
 
     update(record)
 
@@ -366,7 +366,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
   it("lets it use the stash from as far away as the game ends its walk", function()
     local record = retreat()
     local stash = record.target.entity
-    assert.is_true(record.entity.teleport({x = stash.position.x + 1, y = stash.position.y}))
+    assert.is_true(record.entity.teleport({x = stash.position.x + 1, y = stash.position.y --[[@as number]]}))
 
     update(record)
 
@@ -380,7 +380,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     full_stash.get_inventory(defines.inventory.chest).insert({name = "copper-plate", count = 10000})
     local other_stash = field.place(constants.names.stash, at(8, 0))
     stash_ops.register_stash(other_stash, record.region_x, record.region_y)
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
 
     update(record)
 
@@ -392,7 +392,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
 
   it("lets it rest with its cargo when no stash can take it", function()
     local record = retreat()
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     -- There is no stash on a surface that does not exist.
     record.surface_index = 9999
 
@@ -404,7 +404,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
 end)
 
 describe("squirrels.decisions of a fleeing squirrel", function()
-  local record ---@type table?
+  local record ---@type SquirrelRecord
 
   before_each(function()
     field.set_up()
@@ -426,6 +426,8 @@ describe("squirrels.decisions of a fleeing squirrel", function()
     local steps = record.roam_step
     decisions.update_fleeing_squirrel(record, record.entity, tick)
     assert.equal("flee", record.mode)
+    -- The update may have changed the record.
+    ---@diagnostic disable-next-line: preferred-local-alias
     return record.roam_step == steps + 1
   end
 
@@ -442,9 +444,9 @@ describe("squirrels.decisions of a fleeing squirrel", function()
   it("lets it take the next step when it arrives", function()
     spawn_fleeing_squirrel()
     assert.is_false(takes_step(TICK + 1))
-    assert.is_true(math2d.position.distance(record.entity.position, record.destination) > 1)
+    assert.is_true(math2d.position.distance(record.entity.position, record.destination --[[@as MapPosition.struct]]) > 1)
 
-    assert.is_true(record.entity.teleport(record.destination))
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     assert.is_true(takes_step(TICK + 1))
   end)
 
@@ -471,6 +473,8 @@ describe("squirrels.decisions of a fleeing squirrel", function()
     update(record)
 
     assert.equal("flee", record.mode)
+    -- The update may have changed the record.
+    ---@diagnostic disable-next-line: preferred-local-alias
     assert.equal(steps, record.roam_step)
   end)
 
@@ -483,6 +487,8 @@ describe("squirrels.decisions of a fleeing squirrel", function()
     decisions.update_fleeing_squirrel(record, record.entity, TICK + 100)
 
     assert.equal("roam", record.mode)
+    -- The update may have changed the record.
+    ---@diagnostic disable-next-line: preferred-local-alias
     assert.equal(destination, record.destination)
   end)
 end)

@@ -37,9 +37,11 @@ describe("squirrels.target submodule", function()
   end)
 
   it("keys a target by its unit number, or by its place when it has none", function()
+    ---@cast entity -?
     assert.equal(tostring(entity.unit_number), target_ops.target_key(entity))
 
     local tree = surface().create_entity({name = "tree-01", position = {x = 226.5, y = 220.5}})
+    ---@cast tree -?
     assert.is_nil(tree.unit_number)
     local key = target_ops.target_key(tree)
     tree.destroy()

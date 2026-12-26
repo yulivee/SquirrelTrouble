@@ -4,6 +4,10 @@ local render_ops = require("scripts.squirrels.render")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
+---@param entity LuaEntity
+---@param name string
+---@param orientation number
+---@return LuaEntity?
 local function create_variant_entity(entity, name, orientation)
   local replacement = entity.surface.create_entity({
     name = name,
@@ -16,11 +20,15 @@ local function create_variant_entity(entity, name, orientation)
     return nil
   end
 
-  replacement.health = math.min(entity.health or replacement.health, replacement.max_health or replacement.health)
+  replacement.health = math.min(entity.health or replacement.health --[[@as number]], replacement.max_health or replacement.health)
   replacement.orientation = orientation
   return replacement
 end
 
+---@param record SquirrelRecord?
+---@param desired_name string
+---@param direction defines.direction?
+---@return LuaEntity?
 local function ensure_entity_variant(record, desired_name, direction)
   local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
   if not (record and entity and entity.valid) then

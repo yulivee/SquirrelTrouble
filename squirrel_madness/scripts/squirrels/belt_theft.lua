@@ -16,6 +16,11 @@ local variant_ops = require("scripts.squirrels.variant")
 
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set
 -- them first. Returns the current entity, because the squirrel now has its sitting variant.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param belt_entity LuaEntity
+---@param tick integer
+---@return LuaEntity
 local function start_belt_block(record, entity, belt_entity, tick)
   local intent = record.intent or "steal"
   local line_index = record.target and record.target.line_index or 1
@@ -40,6 +45,9 @@ local function start_belt_block(record, entity, belt_entity, tick)
   return entity
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function finish_belt_inspection(record, entity, tick)
   local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.target)
   if belt_entity then
@@ -51,21 +59,35 @@ end
 
 -- Without cargo, the squirrel can take any quality. Cargo from a save of an older version has no
 -- quality and is normal.
+---@param record SquirrelRecord
+---@return string?
 local function cargo_quality(record)
   return record.carrying and (record.carrying.quality or "normal") or nil
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function wait_for_next_grab(record, entity, tick)
   record.intent = "steal"
   record.action_due_tick = tick + constants.squirrel_belt_grab_interval
   movement_ops.stop_entity(entity)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param belt_entity LuaEntity
+---@param tick integer
 local function finish_theft(record, entity, belt_entity, tick)
   cooldowns.note_target_cooldown(belt_entity, tick)
   modes.start_retreat(record, entity, tick)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param belt_entity LuaEntity
+---@param feeder LuaEntity
+---@param tick integer
 local function leave_protected_belt(record, entity, belt_entity, feeder, tick)
   cooldowns.note_target_cooldown(belt_entity, tick)
   if record.carrying then
@@ -76,6 +98,10 @@ local function leave_protected_belt(record, entity, belt_entity, feeder, tick)
 end
 
 -- The item is gone from the belt, for example because an inserter took it.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param belt_entity LuaEntity
+---@param tick integer
 local function look_for_item_nearby(record, entity, belt_entity, tick)
   local report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick)
   local replacement = targeting.find_nearby_belt_target(
@@ -84,7 +110,7 @@ local function look_for_item_nearby(record, entity, belt_entity, tick)
     report,
     tick,
     entity.position,
-    record.target.item_name,
+    record.target.item_name --[[@as string]],
     cargo_quality(record)
   )
   if replacement then
@@ -98,6 +124,13 @@ local function look_for_item_nearby(record, entity, belt_entity, tick)
 end
 
 -- Returns false when the belt has no item that the squirrel can take.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param belt_entity LuaEntity
+---@param item_name string
+---@param capacity integer
+---@param tick integer
+---@return boolean
 local function grab_items(record, entity, belt_entity, item_name, capacity, tick)
   local count = math.min(constants.squirrel_belt_grab_amount, capacity)
   local removed, quality = belt_ops.remove_belt_item(belt_entity, item_name, count, cargo_quality(record))
@@ -115,6 +148,9 @@ end
 
 -- One grab. Then the squirrel waits for the next grab, retreats, goes home, or visits a feeder.
 -- Can replace the entity, so callers must read record.entity afterwards.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function perform_belt_theft(record, entity, tick)
   local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.target)
   local item_name = record.target and record.target.item_name

@@ -187,6 +187,7 @@ describe("squirrels.belt_theft", function()
           local record = spawn_beside(belt, "iron-plate")
           record.target.line_index = line_index
 
+          ---@cast belt -?
           belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
 
           local label = direction .. " line " .. line_index
@@ -210,6 +211,7 @@ describe("squirrels.belt_theft", function()
     })
     local record = spawn_beside(splitter, "iron-plate")
     record.target.line_index = 4
+    ---@cast splitter -?
     belt_theft.start_belt_block(record, record.entity, splitter, FIELD_TICK)
 
     belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
@@ -235,6 +237,7 @@ describe("squirrels.belt_theft", function()
         })
         local record = spawn_beside(belt, "iron-plate")
         record.target.line_index = 2
+        ---@cast belt -?
         belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
 
         belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
@@ -266,6 +269,7 @@ describe("squirrels.belt_theft", function()
           force = "player"
         })
         local record = spawn_beside(belt, "iron-plate")
+        ---@cast belt -?
         belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
         assert.equal(defines.direction[direction] / 16, record.entity.orientation, label .. " before the curve")
 
@@ -401,8 +405,8 @@ describe("squirrels.belt_theft", function()
 end)
 
 describe("squirrels.belt_theft of one squirrel at a belt", function()
-  local squirrel_id
-  local record ---@type table
+  local squirrel_id ---@type integer
+  local record ---@type SquirrelRecord
 
   before_each(function()
     theft_scene.set_up()

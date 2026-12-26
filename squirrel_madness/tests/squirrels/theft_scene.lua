@@ -60,11 +60,14 @@ function M.tear_down()
 end
 
 -- The player comes near, so that the game loop does not remove the squirrel.
+---@return integer squirrel_id
+---@return SquirrelRecord record
 function M.spawn_squirrel()
   player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
   local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, TICK)
   local record = storage.squirrels[squirrel_id]
   assert.is_not_nil(record)
+  ---@cast squirrel_id -?
   return squirrel_id, record
 end
 

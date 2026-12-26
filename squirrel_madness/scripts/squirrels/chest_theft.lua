@@ -7,6 +7,11 @@ local modes = require("scripts.squirrels.modes")
 local target_ops = require("scripts.squirrels.target")
 
 -- Takes items of one quality: the first that it finds. Returns the count and the quality.
+---@param inventory LuaInventory
+---@param item_name string
+---@param count integer
+---@return integer
+---@return string?
 local function take_item(inventory, item_name, count)
   for _, item in ipairs(inventory.get_contents()) do
     if item.name == item_name then
@@ -19,6 +24,9 @@ end
 
 -- The whole theft in one call. Afterwards the squirrel retreats with its loot, or it goes home.
 -- Can replace the entity, so callers must read record.entity afterwards.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function perform_chest_theft(record, entity, tick)
   local chest = target_ops.resolve_target_reference(record.surface_index, record.target)
   local inventory = chest and chest.get_inventory(defines.inventory.chest)
@@ -30,7 +38,8 @@ local function perform_chest_theft(record, entity, tick)
     return
   end
 
-  local item_name = record.target.item_name
+  ---@cast chest -?
+  local item_name = record.target.item_name --[[@as string]]
   local removed, quality = take_item(inventory, item_name, record.target.count or 1)
   if removed <= 0 then
     modes.send_home(record, entity, tick)

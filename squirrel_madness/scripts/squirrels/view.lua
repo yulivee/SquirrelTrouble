@@ -9,9 +9,51 @@ local state_ops = require("scripts.squirrels.state")
 
 local M = {}
 
+---@class SquirrelViewDeps
+---@field is_squirrel_entity fun(entity: LuaEntity?): boolean?
+---@field state_local_target_radius fun(state: SquirrelState): number?
+---@field state_wander_distance fun(state: SquirrelState, report: RegionReport?): number
+
+---@class SquirrelSnapshot
+---@field squirrel_id integer
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+---@field entity_name string
+---@field position MapPosition.struct
+---@field home_position MapPosition.struct
+---@field mode SquirrelMode
+---@field intent SquirrelIntent?
+---@field destination MapPosition.struct?
+---@field belt_riding boolean
+---@field belt_pose_render boolean
+---@field feared_player_index integer?
+---@field fear_until_tick integer?
+---@field fear_position MapPosition.struct?
+---@field render_sprite boolean whether the item icon is there
+---@field render_count boolean whether the item count is there
+---@field carrying {name: string, count: integer}?
+
+---@class SquirrelOverlayState
+---@field squirrel_id integer
+---@field state SquirrelState
+---@field radius number
+---@field local_radius number
+---@field belt_interest_radius number
+---@field region_x integer
+---@field region_y integer
+---@field mode SquirrelMode
+---@field habitat_pressure number?
+---@field home_position MapPosition.struct
+
+---@param deps SquirrelViewDeps
+---@return SquirrelView
 function M.install(deps)
+  ---@class SquirrelView
   local view = {}
 
+  ---@param squirrel_id integer
+  ---@return SquirrelSnapshot?
   function view.snapshot(squirrel_id)
     local record = storage_ops.get_squirrel_store()[squirrel_id]
     local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
@@ -44,6 +86,9 @@ function M.install(deps)
     }
   end
 
+  ---@param entity LuaEntity?
+  ---@param tick integer?
+  ---@return SquirrelOverlayState?
   function view.selection_overlay_state(entity, tick)
     if not deps.is_squirrel_entity(entity) then
       return nil
@@ -64,7 +109,7 @@ function M.install(deps)
     local belt_interest_radius = deps.state_wander_distance(state, report) + local_radius
 
     return {
-      squirrel_id = squirrel_id,
+      squirrel_id = squirrel_id --[[@as integer]],
       state = state,
       radius = local_radius,
       local_radius = local_radius,

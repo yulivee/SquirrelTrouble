@@ -170,7 +170,7 @@ describe("squirrels.modes", function()
 
   it("lets a squirrel approach a target", function()
     local record, belt = spawn_busy_squirrel()
-    local target = target_ops.serialize_target(belt, "belt", "iron-plate", 1)
+    local target = target_ops.serialize_target(belt, "belt", "iron-plate", 1) --[[@as SquirrelTarget]]
 
     modes.start_target_run(record, record.entity, target, "inspect", TICK)
 
@@ -189,7 +189,8 @@ describe("squirrels.modes", function()
     local record = spawn_squirrel(at(0, 0), at(-6, 0))
     local chest = place("wooden-chest", at(5, 0))
 
-    modes.start_target_run(record, record.entity, target_ops.serialize_target(chest, "chest", "iron-plate", 1), "steal", TICK)
+    local target = target_ops.serialize_target(chest, "chest", "iron-plate", 1) --[[@as SquirrelTarget]]
+    modes.start_target_run(record, record.entity, target, "steal", TICK)
 
     assert_walks_to(record, chest.position, 0.45)
   end)
@@ -237,15 +238,16 @@ describe("squirrels.modes roam destination", function()
   it("is a free place", function()
     local record = spawn_squirrel(at(0, 0), at(0, 0))
     start_roam(record)
-    local blocked = record.destination ---@type MapPosition
+    local blocked = record.destination --[[@as MapPosition.struct]]
     place("stone-wall", blocked)
 
     -- The same step again.
     record.roam_step = record.roam_step - 1
     start_roam(record)
 
-    assert.is_true(math2d.position.distance(blocked, record.destination) >= 0.5)
-    assert_walks_to(record, record.destination, 0.8)
+    local destination = record.destination --[[@as MapPosition.struct]]
+    assert.is_true(math2d.position.distance(blocked, destination) >= 0.5)
+    assert_walks_to(record, destination, 0.8)
   end)
 end)
 

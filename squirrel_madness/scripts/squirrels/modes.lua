@@ -16,12 +16,18 @@ local stash_ops = require("scripts.squirrels.stash")
 local target_ops = require("scripts.squirrels.target")
 local variant_ops = require("scripts.squirrels.variant")
 
+---@param record SquirrelRecord
 local function stop_activity(record)
   belt_ops.clear_belt_ride(record)
   excursion.set_excursion_focus(record, nil, nil)
   record.feeder_nibbles_remaining = nil
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param destination MapPosition
+---@param arrival_distance number
+---@param tick integer
 local function walk_to(record, entity, destination, arrival_distance, tick)
   record.destination = position_ops.clone(destination)
   record.arrival_distance = arrival_distance
@@ -30,6 +36,9 @@ local function walk_to(record, entity, destination, arrival_distance, tick)
   movement_ops.move_entity(entity, destination)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function enter_idle(record, entity, tick)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   stop_activity(record)
@@ -44,6 +53,9 @@ local function enter_idle(record, entity, tick)
   render_ops.sync_render(record, entity)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function send_home(record, entity, tick)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   stop_activity(record)
@@ -56,6 +68,9 @@ local function send_home(record, entity, tick)
 end
 
 -- The time for the retreat grows with the distance, because the loot is dropped when the time is over.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function start_retreat(record, entity, tick)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   local stash = stash_ops.ensure_stash(record, record.carrying, record.home_position)
@@ -65,17 +80,23 @@ local function start_retreat(record, entity, tick)
   record.target = stash and target_ops.serialize_target(stash, "stash") or nil
   record.blocking_until_tick = nil
   walk_to(record, entity, stash and stash.position or record.home_position, constants.squirrel_stash_reach, tick)
-  local distance = math2d.position.distance(entity.position, record.destination)
+  local distance = math2d.position.distance(entity.position, record.destination --[[@as MapPosition.struct]])
   record.action_due_tick = record.action_due_tick + math.ceil(distance / entity.speed)
   render_ops.sync_render(record, entity)
 end
 
 -- Reads record.state, so set it first. With a focus, the squirrel roams towards it.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 ---@param report RegionReport?
+---@param focus SquirrelTarget?
+---@param focus_intent SquirrelIntent?
 local function start_roam(record, entity, tick, report, focus, focus_intent)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   stop_activity(record)
   record.roam_step = (record.roam_step or 0) + 1
+  ---@type MapPosition
   local destination = roam_ops.bounded_roam_destination(
     record,
     entity,
@@ -97,6 +118,11 @@ local function start_roam(record, entity, tick, report, focus, focus_intent)
   walk_to(record, entity, destination, 0.8, tick)
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param target SquirrelTarget
+---@param intent SquirrelIntent?
+---@param tick integer
 local function start_target_run(record, entity, target, intent, tick)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   stop_activity(record)

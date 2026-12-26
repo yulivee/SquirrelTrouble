@@ -6,6 +6,48 @@ local stash_ops = require("scripts.squirrels.stash")
 local state_ops = require("scripts.squirrels.state")
 local storage_ops = require("scripts.squirrels.storage")
 
+---@alias SquirrelMode "idle"|"roam"|"approach"|"inspect"|"blocking"|"retreat"|"flee"
+
+-- Everything that the mod stores about one squirrel.
+---@class SquirrelRecord
+---@field squirrel_id integer
+---@field entity LuaEntity can be invalid
+---@field entity_unit_number integer?
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+---@field home_position MapPosition.struct
+---@field state SquirrelState
+---@field mode SquirrelMode
+---@field intent SquirrelIntent? nil in the mode "blocking" means "steal"
+---@field target SquirrelTarget?
+---@field carrying SquirrelLoot?
+---@field destination MapPosition.struct?
+---@field arrival_distance number?
+---@field excursion_target SquirrelTarget?
+---@field excursion_intent SquirrelIntent?
+---@field next_decision_tick integer
+---@field action_due_tick integer
+---@field last_action_tick integer
+---@field blocking_until_tick integer?
+---@field last_loot_name string?
+---@field stash_id integer?
+---@field belt_pose_render_id nil
+---@field render_id LuaRenderObject?
+---@field render_count_id LuaRenderObject?
+---@field roam_step integer
+---@field feeder_nibbles_remaining integer?
+---@field belt_ride BeltRide?
+---@field feared_player_index integer?
+---@field fear_until_tick integer?
+---@field fear_position MapPosition.struct?
+---@field flee_goal_position MapPosition.struct?
+---@field flee_last_progress_tick integer?
+---@field flee_last_progress_position MapPosition.struct?
+
+---@param record SquirrelRecord?
+---@param replacement LuaEntity?
+---@return LuaEntity?
 local function replace_record_entity(record, replacement)
   if not (record and replacement and replacement.valid and replacement.unit_number) then
     return nil
@@ -22,6 +64,7 @@ local function replace_record_entity(record, replacement)
   return replacement
 end
 
+---@param record SquirrelRecord?
 local function index_record(record)
   if not record then
     return
@@ -38,6 +81,7 @@ local function index_record(record)
   end
 end
 
+---@param record SquirrelRecord?
 local function unindex_record(record)
   if not record then
     return
@@ -64,6 +108,7 @@ local function unindex_record(record)
   stash_ops.set_record_stash(record, nil)
 end
 
+---@param squirrel_id integer
 local function remove_record(squirrel_id)
   local records = storage_ops.get_squirrel_store()
   local record = records[squirrel_id]
@@ -77,6 +122,12 @@ local function remove_record(squirrel_id)
   records[squirrel_id] = nil
 end
 
+---@param entity LuaEntity?
+---@param home_position MapPosition
+---@param region_x integer
+---@param region_y integer
+---@param tick integer
+---@return SquirrelRecord?
 local function create_record(entity, home_position, region_x, region_y, tick)
   if not (entity and entity.valid) then
     return nil

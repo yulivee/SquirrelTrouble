@@ -107,7 +107,7 @@ describe("selection lifecycle", function()
     select(spawn(constants.names.survey_station, -6))
     assert.is_not_nil(player().gui.left[SURVEY_PANEL])
 
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel = squirrels.entity_for_squirrel_id(squirrel_id)
     assert.is_not_nil(squirrel)
     spawned[#spawned + 1] = squirrel

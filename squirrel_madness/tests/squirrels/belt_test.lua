@@ -19,7 +19,7 @@ local function reset_belt_storage()
 end
 
 describe("squirrels.belt submodule", function()
-  local belt_entity ---@type LuaEntity?
+  local belt_entity ---@type LuaEntity
   local rider
 
   before_each(function()
@@ -38,7 +38,7 @@ describe("squirrels.belt submodule", function()
       position = BELT_POS,
       force = game.forces.player,
       direction = defines.direction.east
-    })
+    }) --[[@as LuaEntity]]
     assert.is_not_nil(belt_entity)
 
     local squirrel_force = game.forces[constants.squirrel_force_name] or game.forces.player
@@ -61,7 +61,7 @@ describe("squirrels.belt submodule", function()
   end)
 
   it("begins a belt ride: blocks the belt, registers the rider, records the ride", function()
-    local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
 
     belt.begin_belt_ride(record, rider, belt_entity, 100)
 
@@ -72,7 +72,7 @@ describe("squirrels.belt submodule", function()
   end)
 
   it("clears a belt ride: releases the block and deregisters the rider", function()
-    local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
     belt.begin_belt_ride(record, rider, belt_entity, 100)
 
     local function total_blocks()
@@ -105,7 +105,7 @@ describe("squirrels.belt submodule", function()
   end)
 
   it("ends the ride when the belt is no longer valid", function()
-    local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
     belt.begin_belt_ride(record, rider, belt_entity, 100)
     belt_entity.destroy()
 
@@ -145,7 +145,7 @@ describe("squirrels.belt submodule", function()
     end)
 
     it("carries the rider from the entrance to the exit", function()
-      local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+      local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
       belt.begin_belt_ride(record, rider, entrance, 100)
 
       belt.advance_belt_ride(record, rider, 130)
@@ -154,7 +154,7 @@ describe("squirrels.belt submodule", function()
     end)
 
     it("keeps the rider at an exit that leads nowhere", function()
-      local record = {squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}
+      local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
       belt.begin_belt_ride(record, rider, exit, 100)
 
       belt.advance_belt_ride(record, rider, 130)

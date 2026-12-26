@@ -55,9 +55,10 @@ local function spawn_squirrel_in_forest()
     })
   end
 
-  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(entity)
+  ---@cast entity -?
   return squirrel_id, entity
 end
 

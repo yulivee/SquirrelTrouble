@@ -3,6 +3,16 @@ local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
+---@class ForestStash
+---@field stash_id integer
+---@field entity LuaEntity can be invalid
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+---@field position MapPosition.struct
+
+---@param record SquirrelRecord?
+---@param stash_id integer?
 local function set_record_stash(record, stash_id)
   if not record or record.stash_id == stash_id then
     return
@@ -25,6 +35,10 @@ local function set_record_stash(record, stash_id)
   end
 end
 
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@return {stash_id: integer, entity: LuaEntity, region_x: integer, region_y: integer, position: MapPosition.struct}[]
 local function available_region_stashes(surface_index, region_x, region_y)
   local matches = {}
 
@@ -54,6 +68,10 @@ local function available_region_stashes(surface_index, region_x, region_y)
   return matches
 end
 
+---@param entity LuaEntity?
+---@param region_x integer
+---@param region_y integer
+---@return integer?
 local function register_stash(entity, region_x, region_y)
   if not (entity and entity.valid) then
     return nil
@@ -72,6 +90,8 @@ local function register_stash(entity, region_x, region_y)
   return stash_id
 end
 
+---@param surface_index integer
+---@param stash_id integer
 local function unregister_stash(surface_index, stash_id)
   local stash = storage_ops.get_surface_stashes(surface_index)[stash_id]
   if not stash then
@@ -88,12 +108,17 @@ local function unregister_stash(surface_index, stash_id)
   end
 end
 
+---@param entity LuaEntity
+---@param item_stack SquirrelLoot?
+---@return boolean?
 local function stash_can_accept(entity, item_stack)
   local inventory = entity.get_inventory(defines.inventory.chest)
   local stack = item_stack or {name = constants.names.nut, count = 1}
   return inventory and inventory.valid and inventory.can_insert(stack)
 end
 
+---@param inventory LuaInventory?
+---@return integer
 local function inventory_total_count(inventory)
   if not (inventory and inventory.valid) then
     return 0
@@ -110,13 +135,16 @@ end
 -- True when a tree trunk sits south of this spot close enough that its canopy would draw over a
 -- stash placed here. can_place_entity only tests collision boxes, which tree sprites overhang by
 -- several tiles, so a colliding-free spot can still be completely hidden.
+---@param surface LuaSurface
+---@param position MapPosition
+---@return boolean
 local function is_canopy_occluded(surface, position)
   return surface.count_entities_filtered({
     type = "tree",
     area = {
       left_top = {
         x = position.x - constants.squirrel_stash_occlusion_width,
-        y = position.y
+        y = position.y --[[@as number]]
       },
       right_bottom = {
         x = position.x + constants.squirrel_stash_occlusion_width,
@@ -127,7 +155,12 @@ local function is_canopy_occluded(surface, position)
   }) > 0
 end
 
+---@param surface LuaSurface
+---@param origin MapPosition
+---@return MapPosition?
 local function find_stash_position(surface, origin)
+  ---@param position MapPosition
+  ---@return boolean
   local function placeable(position)
     return surface.can_place_entity({
       name = constants.names.stash,
@@ -138,6 +171,8 @@ local function find_stash_position(surface, origin)
 
   local fallback = nil
 
+  ---@param position MapPosition
+  ---@return MapPosition?
   local function consider(position)
     if not placeable(position) then
       return nil
@@ -183,6 +218,10 @@ local function find_stash_position(surface, origin)
   )
 end
 
+---@param record SquirrelRecord
+---@param item_stack SquirrelLoot?
+---@param origin_position MapPosition?
+---@return LuaEntity?
 local function ensure_stash(record, item_stack, origin_position)
   local surface = game.surfaces[record.surface_index]
   if not surface then
@@ -233,6 +272,8 @@ local function ensure_stash(record, item_stack, origin_position)
   return nil
 end
 
+---@param surface_index integer?
+---@return integer
 local function cleanup_empty_stashes(surface_index)
   local destroyed = 0
 

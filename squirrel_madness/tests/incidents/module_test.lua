@@ -86,9 +86,10 @@ end
 
 local function spawn_squirrel()
   spawn_forest()
-  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(squirrel_entity)
+  ---@cast squirrel_entity -?
   assert.equal(constants.names.squirrel, squirrel_entity.name)
   return squirrel_id, squirrel_entity
 end
@@ -120,9 +121,10 @@ local function spawn_squirrel_for_relocation()
     origin_trees[index].destroy()
   end
 
-  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+  local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(squirrel_entity)
+  ---@cast squirrel_entity -?
   return squirrel_id, squirrel_entity
 end
 
@@ -265,7 +267,7 @@ describe("incidents", function()
   end)
 
   it("notes the squirrel death in the region but records no incident when the killer has no player", function()
-    local position = {x = ORIGIN.x + 6, y = ORIGIN.y}
+    local position = {x = ORIGIN.x + 6, y = ORIGIN.y} --[[@as MapPosition]]
 
     assert.is_nil(incidents.report("death", surface(), position, nil, game.tick))
 
@@ -372,7 +374,7 @@ describe("incidents", function()
     map_player.set_controller({
       type = defines.controllers.remote,
       surface = surface(),
-      position = {x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y}
+      position = {x = squirrel_entity.position.x + 10, y = squirrel_entity.position.y --[[@as number]]}
     })
 
     after_ticks(constants.squirrel_flee_repath_interval * 2, function()

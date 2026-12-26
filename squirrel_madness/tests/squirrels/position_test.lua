@@ -42,7 +42,7 @@ describe("squirrels.position submodule", function()
   end)
 
   it("counts a position as reached within 1.4 tiles", function()
-    local squirrel = {position = {x = 0, y = 0}}
+    local squirrel = ({position = {x = 0, y = 0}}) --[[@as LuaEntity]]
 
     assert.is_true(position_ops.reached_position(squirrel, {x = 0, y = 0}))
     assert.is_true(position_ops.reached_position(squirrel, {x = 1.39, y = 0}))
@@ -50,7 +50,7 @@ describe("squirrels.position submodule", function()
   end)
 
   it("counts a position as reached up to and including a given distance", function()
-    local squirrel = {position = {x = 0, y = 0}}
+    local squirrel = ({position = {x = 0, y = 0}}) --[[@as LuaEntity]]
 
     assert.is_true(position_ops.reached_position(squirrel, {x = 3, y = 4}, 5))
     assert.is_false(position_ops.reached_position(squirrel, {x = 3, y = 4.1}, 5))

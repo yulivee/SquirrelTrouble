@@ -7,6 +7,9 @@ local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
 
+---@param record SquirrelRecord
+---@param target SquirrelTarget?
+---@param intent SquirrelIntent?
 local function set_excursion_focus(record, target, intent)
   record.excursion_target = target and {
     target_type = target.target_type,
@@ -22,6 +25,11 @@ end
 
 -- Returns the target and what the squirrel does there, or nil while it does not act on its focus:
 -- it has not arrived yet, or it gives up and forgets the focus. The caller starts the approach.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@return SquirrelTarget?
+---@return SquirrelIntent?
 local function target_on_arrival(record, entity, tick)
   local focus = record.excursion_target
   if record.mode ~= "roam" or not (focus and record.excursion_intent) then

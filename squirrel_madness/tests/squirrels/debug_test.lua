@@ -520,14 +520,15 @@ describe("squirrels.debug", function()
 
     local function report_targets(local_target, excursion_target)
       local squirrel_id = spawn_squirrel()
-      return debug_module.install({
+      local deps = ({
         find_local_target = function()
           return local_target, local_target and "steal"
         end,
         find_excursion_target = function()
-          return excursion_target, excursion_target and "scavenge"
+          return excursion_target, excursion_target and "inspect"
         end
-      }).debug_target_for_squirrel(squirrel_id, TICK)
+      }) --[[@as SquirrelDebugDeps]]
+      return debug_module.install(deps).debug_target_for_squirrel(squirrel_id, TICK)
     end
 
     it("prefers the nearby target over the excursion target", function()
@@ -536,7 +537,7 @@ describe("squirrels.debug", function()
         local_target = LOCAL_REPORT,
         local_intent = "steal",
         excursion_target = EXCURSION_REPORT,
-        excursion_intent = "scavenge",
+        excursion_intent = "inspect",
         chosen_target = LOCAL_REPORT
       }, report_targets(LOCAL_TARGET, EXCURSION_TARGET))
     end)
@@ -545,7 +546,7 @@ describe("squirrels.debug", function()
       assert.same({
         state = TREELESS_STATE,
         excursion_target = EXCURSION_REPORT,
-        excursion_intent = "scavenge",
+        excursion_intent = "inspect",
         chosen_target = EXCURSION_REPORT
       }, report_targets(nil, EXCURSION_TARGET))
     end)
@@ -593,11 +594,12 @@ describe("squirrels.debug", function()
   describe("debug_advance_runtime", function()
     local function install_with_tick_log()
       local ticks = {}
-      return debug_module.install({
+      local deps = ({
         on_tick = function(tick)
           ticks[#ticks + 1] = tick
         end
-      }), ticks
+      }) --[[@as SquirrelDebugDeps]]
+      return debug_module.install(deps), ticks
     end
 
     it("runs each tick after the start and reports all surfaces", function()
@@ -625,11 +627,12 @@ describe("squirrels.debug", function()
   describe("a debug command that the hub cannot serve", function()
     it("spawns nothing when there is no free position", function()
       local created = false
-      local debug_ops = debug_module.install({
+      local deps = ({
         ensure_squirrel_force = function() return game.forces["player"] end,
         spawn_position_near_anchor = function() return nil end,
         create_record = function() created = true end
-      })
+      }) --[[@as SquirrelDebugDeps]]
+      local debug_ops = debug_module.install(deps)
 
       assert.is_nil(debug_ops.debug_spawn_squirrel(surface().index, ORIGIN, TICK))
       assert.is_false(created)
@@ -638,7 +641,8 @@ describe("squirrels.debug", function()
     it("leaves the squirrel alone when the belt offers no target", function()
       create_belt()
       local squirrel_id, record = spawn_squirrel()
-      local debug_ops = debug_module.install({choose_belt_item = function() return nil end})
+      local deps = ({choose_belt_item = function() return nil end}) --[[@as SquirrelDebugDeps]]
+      local debug_ops = debug_module.install(deps)
 
       assert.is_nil(debug_ops.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK))
       assert.is_nil(record.intent)

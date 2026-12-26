@@ -50,6 +50,7 @@ describe("squirrels.stash submodule", function()
       force = "neutral"
     })
     assert.is_not_nil(entity)
+    ---@cast entity -?
     return entity
   end
 
@@ -64,7 +65,7 @@ describe("squirrels.stash submodule", function()
   end)
 
   it("tracks stash target counts as records claim and release stashes", function()
-    local record = {}
+    local record = ({}) --[[@as SquirrelRecord]]
     stash.set_record_stash(record, 7)
     assert.equal(7, record.stash_id)
     assert.equal(1, storage.squirrel_stash_target_counts[7])
@@ -80,12 +81,12 @@ describe("squirrels.stash submodule", function()
   end)
 
   it("creates a new stash when a squirrel has none in range", function()
-    local record = {
+    local record = ({
       surface_index = surface().index,
       region_x = REGION_X,
       region_y = REGION_Y,
       home_position = ORIGIN
-    }
+    }) --[[@as SquirrelRecord]]
 
     local entity = stash.ensure_stash(record, {name = constants.names.nut, count = 1}, ORIGIN)
 
@@ -98,12 +99,12 @@ describe("squirrels.stash submodule", function()
   it("reuses an existing acceptable stash in the region", function()
     local existing = new_stash_entity()
     local existing_id = stash.register_stash(existing, REGION_X, REGION_Y)
-    local record = {
+    local record = ({
       surface_index = surface().index,
       region_x = REGION_X,
       region_y = REGION_Y,
       home_position = ORIGIN
-    }
+    }) --[[@as SquirrelRecord]]
 
     local entity = stash.ensure_stash(record, {name = constants.names.nut, count = 1}, ORIGIN)
 
@@ -177,7 +178,7 @@ describe("squirrels.stash submodule", function()
     -- and it must still be a legal placement near the origin
     assert.is_true(surface().can_place_entity({
       name = constants.names.stash,
-      position = chosen,
+      position = chosen --[[@as MapPosition]],
       force = "neutral"
     }))
 
@@ -213,7 +214,7 @@ describe("squirrels.stash submodule", function()
     assert.is_not_nil(chosen)
     assert.is_true(surface().can_place_entity({
       name = constants.names.stash,
-      position = chosen,
+      position = chosen --[[@as MapPosition]],
       force = "neutral"
     }))
 

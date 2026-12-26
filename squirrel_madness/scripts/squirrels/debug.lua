@@ -8,13 +8,77 @@ local state_ops = require("scripts.squirrels.state")
 
 local M = {}
 
+---@class SquirrelDebugDeps
+---@field create_record fun(entity: LuaEntity, home_position: MapPosition, region_x: integer, region_y: integer, tick: integer): SquirrelRecord?
+---@field ensure_squirrel_force fun(): LuaForce
+---@field spawn_position_near_anchor fun(surface: LuaSurface, anchor: MapPosition, radius: number?, force: LuaForce, minimum_player_distance: number?): MapPosition?
+---@field remove_record fun(squirrel_id: integer)
+---@field choose_belt_item fun(entity: LuaEntity, preferred_item_name: string?, allow_empty: boolean?, quality: string?): SquirrelTarget?
+---@field start_belt_block fun(record: SquirrelRecord, entity: LuaEntity, belt_entity: LuaEntity, tick: integer): LuaEntity
+---@field advance_belt_ride fun(record: SquirrelRecord, entity: LuaEntity, tick: integer): boolean
+---@field perform_belt_theft fun(record: SquirrelRecord, entity: LuaEntity, tick: integer)
+---@field find_local_target fun(record: SquirrelRecord, state: SquirrelState, report: RegionReport?, tick: integer, origin_position: MapPosition): SquirrelTarget?, SquirrelIntent?
+---@field find_excursion_target fun(record: SquirrelRecord, state: SquirrelState, report: RegionReport?, tick: integer, origin_position: MapPosition): SquirrelTarget?, SquirrelIntent?
+---@field inventory_total_count fun(inventory: LuaInventory?): integer
+---@field item_desirability fun(item_name: string): number
+---@field on_tick fun(tick: integer)
+---@field snapshot fun(squirrel_id: integer): SquirrelSnapshot?
+
+---@class SquirrelDebugTarget
+---@field target_type SquirrelTargetType
+---@field item_name string?
+---@field count integer
+---@field position MapPosition.struct
+
+---@class SquirrelTargetReport
+---@field state SquirrelState
+---@field local_target SquirrelDebugTarget?
+---@field local_intent SquirrelIntent?
+---@field excursion_target SquirrelDebugTarget?
+---@field excursion_intent SquirrelIntent?
+---@field chosen_target SquirrelDebugTarget?
+
+---@class SquirrelReportEntry
+---@field squirrel_id integer
+---@field entity_name string
+---@field state SquirrelState
+---@field mode SquirrelMode
+---@field intent SquirrelIntent?
+---@field region_x integer
+---@field region_y integer
+---@field carrying string? the name of the item
+---@field stash_id integer?
+---@field belt_riding boolean
+---@field position MapPosition.struct
+---@field home_position MapPosition.struct
+---@field last_action_tick integer
+
+---@class StashReportEntry
+---@field stash_id integer
+---@field region_x integer
+---@field region_y integer
+---@field position MapPosition.struct
+---@field item_count integer
+
+---@class SquirrelDebugReport
+---@field squirrels SquirrelReportEntry[]
+---@field stashes StashReportEntry[]
+---@field tick integer
+
+---@param deps SquirrelDebugDeps
+---@return SquirrelDebug
 function M.install(deps)
+  ---@class SquirrelDebug
   local debug = {}
 
+  ---@param squirrel_id integer
+  ---@return SquirrelRecord?
   local function get_squirrel_record(squirrel_id)
     return storage_ops.get_squirrel_store()[squirrel_id]
   end
 
+  ---@param target SquirrelTarget?
+  ---@return SquirrelDebugTarget?
   local function serialize_debug_target(target)
     if not target then
       return nil
@@ -28,6 +92,8 @@ function M.install(deps)
     }
   end
 
+  ---@param surface_index integer?
+  ---@return integer
   function debug.debug_clear_surface(surface_index)
     local destroyed = 0
 
@@ -48,6 +114,11 @@ function M.install(deps)
     return destroyed
   end
 
+  ---@param surface_index integer
+  ---@param squirrel_id integer
+  ---@param position MapPosition
+  ---@param tick integer?
+  ---@return SquirrelSnapshot?
   function debug.debug_force_belt_sit(surface_index, squirrel_id, position, tick)
     local surface = game.surfaces[surface_index]
     local record = get_squirrel_record(squirrel_id)
@@ -79,6 +150,11 @@ function M.install(deps)
     return deps.snapshot(squirrel_id)
   end
 
+  ---@param surface_index integer
+  ---@param squirrel_id integer
+  ---@param position MapPosition
+  ---@param tick integer?
+  ---@return SquirrelSnapshot?
   function debug.debug_force_single_belt_grab(surface_index, squirrel_id, position, tick)
     local surface = game.surfaces[surface_index]
     local record = get_squirrel_record(squirrel_id)
@@ -110,6 +186,9 @@ function M.install(deps)
     return deps.snapshot(squirrel_id)
   end
 
+  ---@param duration integer
+  ---@param start_tick integer?
+  ---@return SquirrelDebugReport
   function debug.debug_advance_runtime(duration, start_tick)
     local final_tick = start_tick or game.tick
 
@@ -121,6 +200,9 @@ function M.install(deps)
     return debug.debug_report(nil, final_tick)
   end
 
+  ---@param squirrel_id integer
+  ---@param tick integer?
+  ---@return SquirrelTargetReport?
   function debug.debug_target_for_squirrel(squirrel_id, tick)
     local record = get_squirrel_record(squirrel_id)
     if not record then
@@ -148,6 +230,9 @@ function M.install(deps)
     }
   end
 
+  ---@param surface_index integer?
+  ---@param tick integer?
+  ---@return SquirrelDebugReport
   function debug.debug_report(surface_index, tick)
     local report = {
       squirrels = {},
@@ -206,16 +291,25 @@ function M.install(deps)
     return report
   end
 
+  ---@param surface_index integer
+  ---@param position MapPosition
+  ---@param tick integer?
+  ---@return SquirrelState
   function debug.debug_state_for_position(surface_index, position, tick)
     local coord = regions.position_to_region_coord(position)
     local state = state_ops.squirrel_state_for_region(surface_index, coord.x, coord.y, tick or game.tick, true)
     return state
   end
 
+  ---@param item_name string
+  ---@return number
   function debug.debug_item_desirability(item_name)
     return deps.item_desirability(item_name)
   end
 
+  ---@param surface_index integer
+  ---@param position MapPosition
+  ---@return integer
   function debug.debug_belt_block_count(surface_index, position)
     local surface = game.surfaces[surface_index]
     if not surface then
@@ -234,6 +328,10 @@ function M.install(deps)
     return storage_ops.get_belt_block_counts()[target_ops.target_key(belt)] or 0
   end
 
+  ---@param surface_index integer
+  ---@param position MapPosition
+  ---@param tick integer?
+  ---@return integer?
   function debug.debug_spawn_squirrel(surface_index, position, tick)
     local surface = game.surfaces[surface_index]
     if not surface then

@@ -90,7 +90,7 @@ describe("squirrels.chest_theft", function()
 end)
 
 describe("squirrels.chest_theft of one squirrel at a chest", function()
-  local record ---@type table
+  local record ---@type SquirrelRecord
 
   before_each(function()
     theft_scene.set_up()

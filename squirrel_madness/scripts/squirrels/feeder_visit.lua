@@ -10,12 +10,17 @@ local target_ops = require("scripts.squirrels.target")
 local variant_ops = require("scripts.squirrels.variant")
 
 ---@param report RegionReport?
+---@return integer
 local function feeder_nibble_target(report)
   local habitat_pressure = report and report.habitat_pressure or 0
   return math.max(1, 1 + math.floor(habitat_pressure / 35))
 end
 
 -- Can replace the entity, so callers must read record.entity afterwards.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param feeder_entity LuaEntity
+---@param tick integer
 local function start_feeder_visit(record, entity, feeder_entity, tick)
   entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   local report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick)
@@ -34,6 +39,9 @@ local function start_feeder_visit(record, entity, feeder_entity, tick)
 end
 
 -- One step of a visit: the squirrel eats one nut and waits, or it goes home. Call it when the action is due.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function perform_feeder_visit(record, entity, tick)
   local feeder = target_ops.resolve_target_reference(record.surface_index, record.target)
   local nibbles = record.feeder_nibbles_remaining or 0

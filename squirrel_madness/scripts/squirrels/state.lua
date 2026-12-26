@@ -4,6 +4,17 @@ local storage_ops = require("scripts.squirrels.storage")
 
 local M = {}
 
+---@alias SquirrelState "calm"|"curious"|"mischievous"|"agitated"|"grieving"
+
+---@class RegionActivity
+---@field last_theft_tick integer
+---@field grief_until_tick integer
+---@field last_spawn_tick integer
+
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@return RegionActivity
 function M.get_region_activity(surface_index, region_x, region_y)
   local activities = storage_ops.get_surface_region_activity(surface_index)
   local key = storage_ops.region_key(region_x, region_y)
@@ -15,6 +26,11 @@ function M.get_region_activity(surface_index, region_x, region_y)
   return activities[key]
 end
 
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@param tick integer
+---@param fresh boolean?
 ---@return RegionReport?
 function M.region_report(surface_index, region_x, region_y, tick, fresh)
   local surface = game.surfaces[surface_index]
@@ -29,7 +45,12 @@ function M.region_report(surface_index, region_x, region_y, tick, fresh)
   return regions.get_region_report_by_coord(surface, region_x, region_y)
 end
 
----@return string state
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@param tick integer
+---@param fresh boolean?
+---@return SquirrelState state
 ---@return RegionReport? report
 function M.squirrel_state_for_region(surface_index, region_x, region_y, tick, fresh)
   local report = M.region_report(surface_index, region_x, region_y, tick, fresh)

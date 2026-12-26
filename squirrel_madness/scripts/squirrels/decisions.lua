@@ -16,6 +16,9 @@ local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function process_idle_decision(record, entity, tick)
   local fear_position = flee.current_fear_position(record, tick)
   if fear_position then
@@ -43,6 +46,10 @@ local function process_idle_decision(record, entity, tick)
 end
 
 -- Returns whether the squirrel has reached the target of its excursion and now approaches it.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@return boolean
 local function approach_excursion_target(record, entity, tick)
   local target, intent = excursion.target_on_arrival(record, entity, tick)
   if not target then
@@ -53,11 +60,18 @@ local function approach_excursion_target(record, entity, tick)
   return true
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@return boolean?
 local function is_due(record, entity, tick)
   return tick >= record.action_due_tick
     or (record.destination and position_ops.reached_position(entity, record.destination, record.arrival_distance))
 end
 
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function inspect_chest(record, entity, tick)
   record.mode = "inspect"
   record.destination = nil
@@ -67,13 +81,18 @@ local function inspect_chest(record, entity, tick)
 end
 
 -- Also runs when the time for the walk is over, so the squirrel can still be away from its target.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function arrive_at_target(record, entity, tick)
   local target_entity = target_ops.resolve_target_reference(record.surface_index, record.target)
   local target_type = target_entity and record.target.target_type
 
   if target_type == "belt" then
+    ---@cast target_entity -?
     belt_theft.start_belt_block(record, entity, target_entity, tick)
   elseif target_type == "feeder" then
+    ---@cast target_entity -?
     feeder_visit.start_feeder_visit(record, entity, target_entity, tick)
   elseif target_type == "chest" and record.intent == "steal" then
     chest_theft.perform_chest_theft(record, entity, tick)
@@ -85,6 +104,9 @@ local function arrive_at_target(record, entity, tick)
 end
 
 -- The next step of a squirrel that sits on a belt or eats at a feeder. No intent means theft.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function continue_blocking(record, entity, tick)
   if record.intent == "inspect" then
     belt_theft.finish_belt_inspection(record, entity, tick)
@@ -97,6 +119,9 @@ end
 
 -- Loot must not jump into a stash that is far away. The stash can be another one than at the start of
 -- the retreat, because that one can be full or gone.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function finish_retreat(record, entity, tick)
   local stash = record.carrying and stash_ops.ensure_stash(record, record.carrying, entity.position)
   local is_far = stash and not position_ops.reached_position(entity, stash.position, constants.squirrel_stash_reach)
@@ -125,6 +150,9 @@ local ARRIVALS = {
 }
 
 -- Call it in every tick. It does nothing unless the squirrel flees.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function update_fleeing_squirrel(record, entity, tick)
   if record.mode ~= "flee" then
     return
@@ -139,6 +167,9 @@ local function update_fleeing_squirrel(record, entity, tick)
 end
 
 -- Call it every squirrel_update_interval ticks, after update_fleeing_squirrel.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
 local function update_squirrel(record, entity, tick)
   if record.mode == "idle" then
     if tick >= record.next_decision_tick then

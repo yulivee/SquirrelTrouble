@@ -31,7 +31,7 @@ describe("squirrels.carrying submodule", function()
   end)
 
   it("accumulates count when carrying more of the same item", function()
-    local record = {}
+    local record = ({}) --[[@as SquirrelRecord]]
     carrying.set_carrying(record, nil, constants.names.nut, 3)
     carrying.set_carrying(record, nil, constants.names.nut, 4)
 
@@ -39,14 +39,14 @@ describe("squirrels.carrying submodule", function()
   end)
 
   it("reports carried count only for the matching item", function()
-    local record = {carrying = {name = constants.names.nut, count = 5}}
+    local record = ({carrying = {name = constants.names.nut, count = 5}}) --[[@as SquirrelRecord]]
 
     assert.equal(5, carrying.carrying_count(record, constants.names.nut))
     assert.equal(0, carrying.carrying_count(record, "wood"))
   end)
 
   it("derives remaining capacity from the item stack size and caps at zero", function()
-    local record = {}
+    local record = ({}) --[[@as SquirrelRecord]]
     local stack = carrying.carrying_stack_size(constants.names.nut)
 
     assert.is_true(stack >= 1)

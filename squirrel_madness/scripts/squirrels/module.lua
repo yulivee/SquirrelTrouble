@@ -24,14 +24,20 @@ local variant_ops = require("scripts.squirrels.variant")
 local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
+---@param name string
+---@return boolean
 local function is_squirrel_entity_name(name)
   return constants.squirrel_entity_names[name] == true
 end
 
+---@param entity LuaEntity?
+---@return boolean?
+---@return_cast entity LuaEntity
 local function is_squirrel_entity(entity)
   return entity and entity.valid and is_squirrel_entity_name(entity.name)
 end
 
+---@return LuaForce
 local function ensure_squirrel_force()
   local force = game.forces[constants.squirrel_force_name]
   if not force then
@@ -55,6 +61,8 @@ squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
+---@param chunk_position ChunkPosition
+---@return Area
 local function chunk_area(chunk_position)
   local left = chunk_position.x * constants.chunk_size
   local top = chunk_position.y * constants.chunk_size
@@ -80,6 +88,7 @@ local population_ops = population_module.install({
 squirrels.ensure_population_in_region = population_ops.ensure_population_in_region
 squirrels.seed_chunk_population = population_ops.seed_chunk_population
 
+---@param tick integer
 local function remove_vanished_squirrels(tick)
   storage.squirrel_last_cleanup_tick = storage.squirrel_last_cleanup_tick or 0
   if tick < (storage.squirrel_last_cleanup_tick + constants.squirrel_cleanup_interval) then
@@ -104,6 +113,8 @@ local function remove_vanished_squirrels(tick)
   end
 end
 
+---@param update fun(record: SquirrelRecord, entity: LuaEntity, tick: integer)
+---@param tick integer
 local function update_each_squirrel(update, tick)
   for _, record in pairs(storage_ops.get_squirrel_store()) do
     local entity = target_ops.resolve_entity_reference(record.entity)
@@ -113,6 +124,7 @@ local function update_each_squirrel(update, tick)
   end
 end
 
+---@param tick integer
 local function update_regions(tick)
   local active_coords = population_ops.active_region_coords()
   local active_lookup = {}
@@ -135,6 +147,7 @@ end
 
 -- A fleeing squirrel moves on in every tick, and before the regions change. The other squirrels wait
 -- for the update interval, and a squirrel whose fear has just ended can be updated again in the same tick.
+---@param tick integer
 function squirrels.on_tick(tick)
   belt_ops.advance_active_belt_riders(tick)
   remove_vanished_squirrels(tick)
@@ -146,6 +159,8 @@ function squirrels.on_tick(tick)
   end
 end
 
+---@param entity LuaEntity?
+---@param tick integer?
 function squirrels.on_squirrel_removed(entity, tick)
   if not is_squirrel_entity(entity) then
     return
@@ -166,6 +181,10 @@ function squirrels.on_squirrel_removed(entity, tick)
   end
 end
 
+---@param entity LuaEntity
+---@param tick integer?
+---@param player LuaPlayer
+---@return LuaEntity?
 local function flee_from_player(entity, tick, player)
   local squirrel_id = entity.unit_number and storage_ops.get_entity_squirrel_index()[entity.unit_number] or nil
   local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
@@ -191,6 +210,10 @@ end
 -- The squirrel's reaction to rough handling by player: it flees (or retreats
 -- or goes home) and squeaks. Returns the squirrel's current entity, which can
 -- differ from entity after a variant swap.
+---@param entity LuaEntity
+---@param tick integer?
+---@param player LuaPlayer
+---@return LuaEntity
 function squirrels.on_hurt(entity, tick, player)
   local active_entity = flee_from_player(entity, tick, player) or entity
   player.play_sound({
@@ -205,6 +228,11 @@ function squirrels.on_hurt(entity, tick, player)
   return active_entity
 end
 
+---@param squirrel_id integer
+---@param region_x integer
+---@param region_y integer
+---@param tick integer?
+---@return {position: MapPosition.struct, region_x: integer, region_y: integer}?
 function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   local record = storage_ops.get_squirrel_store()[squirrel_id]
   local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
@@ -257,6 +285,8 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   }
 end
 
+---@param entity LuaEntity?
+---@return integer?
 function squirrels.squirrel_id_for_entity(entity)
   if not (is_squirrel_entity(entity) and entity.unit_number) then
     return nil
@@ -265,10 +295,15 @@ function squirrels.squirrel_id_for_entity(entity)
   return storage_ops.get_entity_squirrel_index()[entity.unit_number]
 end
 
+---@param entity LuaEntity?
+---@return boolean?
+---@return_cast entity LuaEntity
 function squirrels.is_squirrel_entity(entity)
   return is_squirrel_entity(entity)
 end
 
+---@param squirrel_id integer?
+---@return LuaEntity?
 function squirrels.entity_for_squirrel_id(squirrel_id)
   local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
   local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
