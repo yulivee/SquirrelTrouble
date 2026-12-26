@@ -249,6 +249,38 @@ describe("squirrels.belt_theft", function()
     end
   end)
 
+  for turn, quarter_turns in pairs({left = -1, right = 1}) do
+    it("faces the way the belt moves, also after a curve to the " .. turn, function()
+      local directions = {"north", "east", "south", "west"}
+      for index, direction in ipairs(directions) do
+        local direction_after = directions[(index - 1 + quarter_turns) % 4 + 1]
+        local label = direction .. " to " .. direction_after
+        local belt = surface().create_entity({
+          name = "transport-belt", position = at(0, 0), direction = defines.direction[direction], force = "player"
+        })
+        local ahead = ({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}})[direction]
+        local curve = surface().create_entity({
+          name = "transport-belt",
+          position = at(ahead[1], ahead[2]),
+          direction = defines.direction[direction_after],
+          force = "player"
+        })
+        local record = spawn_beside(belt, "iron-plate")
+        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+        assert.equal(defines.direction[direction] / 16, record.entity.orientation, label .. " before the curve")
+
+        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
+
+        assert.equal(curve, record.belt_ride.belt.entity, label)
+        assert.equal(defines.direction[direction_after] / 16, record.entity.orientation, label .. " after the curve")
+        belt_ops.clear_belt_ride(record)
+        record.entity.destroy()
+        curve.destroy()
+        belt.destroy()
+      end
+    end)
+  end
+
   it("lets a squirrel go home after an inspection and leave the belt alone for a while", function()
     local belt = place_plates({{}})
     local record = spawn_thief(belt)
