@@ -47,7 +47,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 ## Dashboard
 
-<https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested, and which files with high CRAP scores change most often. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge.
+<https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested, and which files with high CRAP scores change most often. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge. A merge that changes only documentation adds no point, because it is not measured.
 
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `npm run check:crap` and `npm run test:branches`. It also runs on pull requests, where the `metrics` artifact of the run holds the result.
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. This branch holds the only copy of the history, so do not delete it.
