@@ -566,8 +566,7 @@ describe("squirrels.belt_theft in the game loop", function()
     end)
   end)
 
-  it("runs home with its loot and puts it into the stash there", function()
-    async(60 * 12)
+  local function steal_far_from_home()
     local _, record = theft_scene.spawn_squirrel()
     local belt = place("transport-belt", {x = BELT_ORIGIN.x + 14.5, y = BELT_ORIGIN.y + 0.5})
     assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
@@ -579,6 +578,12 @@ describe("squirrels.belt_theft in the game loop", function()
       -constants.squirrel_region_action_cooldown
     start_theft(record, "approach", target_ops.serialize_target(belt, "belt", "iron-plate", 1))
     record.action_due_tick = game.tick
+    return record, belt
+  end
+
+  it("runs home with its loot and puts it into the stash there", function()
+    async(60 * 12)
+    local record, belt = steal_far_from_home()
 
     local stash
     on_tick(function()
@@ -590,6 +595,33 @@ describe("squirrels.belt_theft in the game loop", function()
         assert.is_true(math2d.position.distance(belt.position, stash.position) > 10)
         assert.is_true(math2d.position.distance(record.entity.position, stash.position) <= constants.squirrel_stash_reach)
         assert.equal(1, stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
+        done()
+      end
+    end)
+  end)
+
+  it("drops its loot and is free again when walls keep it away from the stash", function()
+    async(60 * 12)
+    local record, belt = steal_far_from_home()
+    for x = -2, 2 do
+      for y = -2, 2 do
+        if math.max(math.abs(x), math.abs(y)) == 2 then
+          place("stone-wall", {x = belt.position.x + x, y = belt.position.y + y})
+        end
+      end
+    end
+
+    local stash
+    on_tick(function()
+      if record.mode == "retreat" then
+        stash = record.target.entity
+      elseif stash then
+        assert.equal("roam", record.mode)
+        assert.is_nil(record.carrying)
+        assert.equal(0, stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
+        local dropped = surface().find_entities_filtered({name = "item-on-ground", position = belt.position, radius = 4})
+        assert.equal(1, #dropped)
+        assert.equal("iron-plate", dropped[1].stack.name)
         done()
       end
     end)
