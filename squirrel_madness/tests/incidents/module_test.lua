@@ -210,6 +210,20 @@ describe("incidents", function()
     assert.equal(1, fresh_region_report(position).recent_rough_handling)
   end)
 
+  it("forgets the rough handling of a squirrel when the cooldown window is over", function()
+    local _, squirrel_entity = spawn_squirrel()
+    local tick = game.tick
+    assert.is_table(incidents.report("rough-handling", surface(), squirrel_entity.position, player(), tick, {
+      entity = squirrel_entity
+    }))
+
+    incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown - 1)
+    assert.equal(1, table_size(storage.squirrel_damage_attribution))
+
+    incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown)
+    assert.equal(0, table_size(storage.squirrel_damage_attribution))
+  end)
+
   it("records one kill incident when a character kills a squirrel", function()
     local _, squirrel_entity = spawn_squirrel()
     local position = squirrel_entity.position
@@ -221,6 +235,21 @@ describe("incidents", function()
     assert.equal("death", all[1].kind)
     assert.equal(player().index, all[1].player_index)
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
+  end)
+
+  it("forgets a kill after the retaliation window and leaves the retaliation as it is", function()
+    local _, squirrel_entity = spawn_squirrel()
+    assert.is_true(squirrel_entity.die(player().force, player().character))
+    local tick = recorded_incidents()[1].tick
+
+    incidents.forget_expired_incidents(tick + constants.retaliation_window)
+    assert.equal(1, #recorded_incidents())
+
+    incidents.forget_expired_incidents(tick + constants.retaliation_window + 1)
+    assert.equal(0, #recorded_incidents())
+    local state = remote.call(constants.mod_name, "debug_get_retaliation_state", surface().index, player().index)
+    assert.equal(1, #state.recent_incidents)
+    assert.equal(constants.retaliation_death_severity, state.total_severity)
   end)
 
   it("returns the incident from the entry point and makes the hurt squirrel flee", function()

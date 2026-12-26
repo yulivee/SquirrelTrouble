@@ -17,6 +17,7 @@ local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 local modes = require("scripts.squirrels.modes")
 local belt_theft = require("scripts.squirrels.belt_theft")
+local cooldowns = require("scripts.squirrels.cooldowns")
 local movement_ops = require("scripts.squirrels.movement")
 local record_ops = require("scripts.squirrels.record")
 local variant_ops = require("scripts.squirrels.variant")
@@ -58,6 +59,8 @@ local function ensure_squirrel_force()
 end
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
+
+squirrels.forget_expired_targets = cooldowns.forget_expired_targets
 
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 

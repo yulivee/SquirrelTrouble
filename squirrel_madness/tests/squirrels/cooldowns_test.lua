@@ -38,6 +38,15 @@ describe("squirrels.cooldowns", function()
     assert.is_falsy(cooldowns.target_is_on_cooldown(second, TICK))
   end)
 
+  it("forgets a target when its cooldown is over", function()
+    cooldowns.note_target_cooldown(({unit_number = 901}) --[[@as LuaEntity]], TICK)
+    cooldowns.note_target_cooldown(({unit_number = 902}) --[[@as LuaEntity]], TICK + 1)
+
+    cooldowns.forget_expired_targets(TICK + constants.squirrel_target_cooldown)
+
+    assert.same({["902"] = TICK + 1 + constants.squirrel_target_cooldown}, storage.squirrel_target_cooldowns)
+  end)
+
   it("lets a squirrel steal again after its own cooldown", function()
     local thief = squirrel_in_region(3)
     assert.is_true(cooldowns.theft_is_available(thief, TICK))

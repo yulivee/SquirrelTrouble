@@ -991,6 +991,30 @@ describe("runtime periodic refresh", function()
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree_harvested, at(13, 0)))
   end)
 
+  it("forgets target cooldowns and rough handling that are over", function()
+    local handled_tick = game.tick - constants.squirrel_damage_attribution_cooldown
+    storage.squirrel_target_cooldowns = {over = game.tick, running = game.tick + 1}
+    storage.squirrel_damage_attribution = {over = handled_tick, running = handled_tick + 1}
+
+    run_refresh()
+
+    assert.same({running = game.tick + 1}, storage.squirrel_target_cooldowns)
+    assert.same({running = handled_tick + 1}, storage.squirrel_damage_attribution)
+  end)
+
+  it("forgets incidents that are older than the retaliation window", function()
+    local oldest_tick = game.tick - constants.retaliation_window
+    local kept = {incident_id = 2, tick = oldest_tick, surface_index = surface().index}
+    storage.squirrel_incidents = {
+      [1] = {incident_id = 1, tick = oldest_tick - 1, surface_index = surface().index},
+      [2] = kept
+    }
+
+    run_refresh()
+
+    assert.same({kept}, remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index))
+  end)
+
   it("queues the regions again although the player did not move", function()
     run_refresh()
     storage.region_refresh_queue = {}
