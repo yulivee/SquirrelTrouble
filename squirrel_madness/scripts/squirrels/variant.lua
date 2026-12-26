@@ -12,7 +12,7 @@ local get_squirrel_store = storage_ops.get_squirrel_store
 local get_ignored_removals = storage_ops.get_ignored_removals
 local resolve_entity_reference = target_ops.resolve_entity_reference
 
-local function create_variant_entity(entity, name, direction)
+local function create_variant_entity(entity, name, orientation)
   local replacement = entity.surface.create_entity({
     name = name,
     position = entity.position,
@@ -25,8 +25,7 @@ local function create_variant_entity(entity, name, direction)
   end
 
   replacement.health = math.min(entity.health or replacement.health, replacement.max_health or replacement.health)
-  replacement.direction = direction
-  replacement.orientation = direction_to_orientation(direction)
+  replacement.orientation = orientation
   return replacement
 end
 
@@ -38,7 +37,6 @@ local function ensure_entity_variant(record, desired_name, direction)
 
   if entity.name == desired_name then
     if direction ~= nil then
-      entity.direction = direction
       entity.orientation = direction_to_orientation(direction)
     end
     return entity
@@ -46,7 +44,9 @@ local function ensure_entity_variant(record, desired_name, direction)
 
   destroy_render(record)
 
-  local replacement = create_variant_entity(entity, desired_name, direction or entity.direction)
+  -- The game always reports direction 0 for a unit, so only the orientation tells where the squirrel faces.
+  local orientation = direction and direction_to_orientation(direction) or entity.orientation
+  local replacement = create_variant_entity(entity, desired_name, orientation)
   if not replacement then
     return entity
   end
