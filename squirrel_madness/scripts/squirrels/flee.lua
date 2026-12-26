@@ -78,12 +78,18 @@ function M.install(deps)
     }
   end
 
+  local function flee_goal_in_direction(origin, direction)
+    return {
+      x = origin.x + (direction.x * constants.squirrel_flee_goal_distance),
+      y = origin.y + (direction.y * constants.squirrel_flee_goal_distance)
+    }
+  end
+
   local function compute_flee_goal_position(record, entity, avoid_position)
     local origin = (entity and entity.valid and entity.position) or record.home_position
     local home_direction = normalized_direction(origin, record.home_position)
     local player_away_direction = normalized_direction(avoid_position, origin)
     local preferred_direction = home_direction or player_away_direction
-    local goal_distance = constants.squirrel_flee_goal_distance
 
     if not preferred_direction then
       local angle = ((((record.squirrel_id or 1) * 67) + ((record.roam_step or 0) * 31)) % 360) * (math.pi / 180)
@@ -93,17 +99,10 @@ function M.install(deps)
       }
     end
 
-    local goal = {
-      x = origin.x + (preferred_direction.x * goal_distance),
-      y = origin.y + (preferred_direction.y * goal_distance)
-    }
+    local goal = flee_goal_in_direction(origin, preferred_direction)
 
     if math2d.position.distance_squared(goal, avoid_position) < (constants.squirrel_flee_min_distance_from_player ^ 2) then
-      local away_direction = player_away_direction or preferred_direction
-      goal = {
-        x = avoid_position.x + (away_direction.x * constants.squirrel_flee_min_distance_from_player),
-        y = avoid_position.y + (away_direction.y * constants.squirrel_flee_min_distance_from_player)
-      }
+      goal = flee_goal_in_direction(origin, player_away_direction or preferred_direction)
     end
 
     return goal
@@ -124,9 +123,7 @@ function M.install(deps)
     return computed_goal
   end
 
-  local function flee_destination(record, entity, avoid_position)
-    local origin = (entity and entity.valid and entity.position) or record.home_position
-    local goal = flee_goal_position(record, entity, avoid_position)
+  local function next_flee_step(record, origin, goal, avoid_position)
     local goal_direction = normalized_direction(origin, goal)
 
     if not goal_direction then
@@ -162,6 +159,21 @@ function M.install(deps)
     end
 
     return best_candidate
+  end
+
+  local function flee_destination(record, entity, avoid_position)
+    local origin = (entity and entity.valid and entity.position) or record.home_position
+    local goal = flee_goal_position(record, entity, avoid_position)
+    local destination = next_flee_step(record, origin, goal, avoid_position)
+    local goal_is_reached = math2d.position.distance_squared(origin, goal) < (constants.squirrel_flee_step_distance ^ 2)
+    local away_direction = normalized_direction(avoid_position, origin)
+    if destination or goal_is_reached or not away_direction then
+      return destination
+    end
+
+    -- Every step toward the goal is blocked or leads closer to the engineer.
+    record.flee_goal_position = flee_goal_in_direction(origin, away_direction)
+    return next_flee_step(record, origin, record.flee_goal_position, avoid_position)
   end
 
   local function flee_is_stuck(record, entity, tick)
