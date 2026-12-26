@@ -418,11 +418,11 @@ process_idle_decision = function(record, entity, tick)
 
   local excursion_target, excursion_intent = find_excursion_target(record, state, report, tick, origin_position)
   if excursion_target then
-    start_roam(record, entity, tick, state, report, excursion_target, excursion_intent)
+    start_roam(record, entity, tick, report, excursion_target, excursion_intent)
     return
   end
 
-  start_roam(record, entity, tick, state, report)
+  start_roam(record, entity, tick, report)
 end
 
 local population_ops = population_module.install({

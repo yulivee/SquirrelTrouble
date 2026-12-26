@@ -78,7 +78,7 @@ local function assert_no_focus(record)
 end
 
 local function start_roam(record, report, focus, focus_intent)
-  modes.start_roam(record, record.entity, TICK, record.state, report, focus, focus_intent)
+  modes.start_roam(record, record.entity, TICK, report, focus, focus_intent)
 end
 
 describe("squirrels.modes", function()
