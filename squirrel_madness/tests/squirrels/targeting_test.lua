@@ -1,10 +1,13 @@
--- Behavioral tests for scripts/squirrels/targeting.lua. Installs the submodule
--- with controllable stubs and lets a real squirrel arrive at real belts, chests,
--- and feeders on a roam: what it commits to, and when it gives up.
+-- Behavioral tests for scripts/squirrels/targeting.lua. In the first group, a squirrel in a
+-- forest searches for a target. The other groups install the submodule with controllable
+-- stubs and let a real squirrel arrive at real belts, chests, and feeders on a roam: what
+-- it commits to, and when it gives up.
 
 local constants = require("scripts.constants")
+local cooldowns = require("scripts.squirrels.cooldowns")
 local position_ops = require("scripts.squirrels.position")
 local regions = require("scripts.regions.module")
+local scene = require("tests.squirrels.scene")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 local targeting_module = require("scripts.squirrels.targeting")
@@ -15,8 +18,6 @@ local TICK = 100000
 
 local squirrel
 local targeting
-local theft_available
-local theft_check
 local started_run
 
 local function surface()
@@ -65,17 +66,9 @@ local function set_up()
   squirrel = surface().create_entity({name = constants.names.squirrel, position = at(1.3, 0), force = "neutral"})
   assert.is_not_nil(squirrel)
 
-  theft_available = true
-  theft_check = nil
   started_run = nil
 
   targeting = targeting_module.install({
-    CHEST_TYPES = {container = true, ["logistic-container"] = true},
-    get_target_cooldowns = storage_ops.get_target_cooldowns,
-    theft_is_available = function(record, tick)
-      theft_check = {record = record, tick = tick}
-      return theft_available
-    end,
     start_target_run = function(record, entity, target, intent, tick)
       started_run = {record = record, entity = entity, target = target, intent = intent, tick = tick}
     end,
@@ -111,7 +104,7 @@ local function place_filled(name, item_name, count, position)
   return container, inventory
 end
 
--- A squirrel that roams towards a target which it saw from far away.
+-- A squirrel that roams towards a target which it saw from far away. It may steal again from TICK on.
 local function roaming_to(entity, target_type, item_name, intent)
   local coord = regions.position_to_region_coord(TARGET)
   return {
@@ -120,6 +113,7 @@ local function roaming_to(entity, target_type, item_name, intent)
     region_x = coord.x,
     region_y = coord.y,
     mode = "roam",
+    last_action_tick = TICK - constants.squirrel_action_cooldown,
     excursion_target = target_ops.serialize_target(entity, target_type, item_name, 1),
     excursion_intent = intent
   }
@@ -127,7 +121,6 @@ end
 
 local function assert_commits(record, expected)
   local tick = expected.tick or TICK
-  theft_check = nil
   started_run = nil
 
   assert.is_true(targeting.maybe_commit_roam_target(record, squirrel, tick))
@@ -141,13 +134,6 @@ local function assert_commits(record, expected)
   assert.equal(expected.count, started_run.target.count)
   assert.equal(expected.intent, started_run.intent)
   assert.equal(tick, started_run.tick)
-
-  -- A calm squirrel eats from a feeder without a theft check.
-  if expected.intent ~= "feed" then
-    assert.is_not_nil(theft_check)
-    assert.equal(record, theft_check.record)
-    assert.equal(tick, theft_check.tick)
-  end
 end
 
 local function assert_gives_up(record)
@@ -159,6 +145,80 @@ local function assert_gives_up(record)
   assert.is_nil(record.excursion_target)
   assert.is_nil(record.excursion_intent)
 end
+
+describe("squirrels.targeting search", function()
+  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local spawn_forest = scene.spawn_forest
+  local track_entity = scene.track_entity
+
+  before_each(scene.set_up)
+  after_each(scene.tear_down)
+
+  it("makes stocked feeders outrank nearby calm belt sitting", function()
+    spawn_forest(18, BELT_ORIGIN)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 6, BELT_ORIGIN.y)
+    local belt = track_entity(surface().create_entity({
+      name = "transport-belt",
+      position = {x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y},
+      direction = defines.direction.east,
+      force = game.forces.player
+    }))
+    local feeder = track_entity(surface().create_entity({
+      name = constants.names.feeder,
+      position = {x = BELT_ORIGIN.x + 9, y = BELT_ORIGIN.y + 2},
+      force = game.forces.player
+    }))
+
+    assert.is_number(squirrel_id)
+    assert.is_not_nil(belt)
+    assert.is_not_nil(feeder)
+    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+
+    local inventory = feeder.get_inventory(defines.inventory.chest)
+    assert.is_not_nil(inventory)
+    assert.equal(constants.stocked_feeder_threshold, inventory.insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold
+    }))
+
+    local target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)
+
+    assert.equal("calm", target.state)
+    assert.is_table(target.local_target)
+    assert.equal("feeder", target.local_target.target_type)
+    assert.equal("feed", target.local_intent)
+    assert.is_table(target.chosen_target)
+    assert.equal("feeder", target.chosen_target.target_type)
+  end)
+
+  it("uses excursion targets when interesting belts are outside the squirrel's immediate local radius", function()
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local belt = track_entity(surface().create_entity({
+      name = "transport-belt",
+      position = {x = BELT_ORIGIN.x + 18, y = BELT_ORIGIN.y},
+      direction = defines.direction.east,
+      force = game.forces.player
+    }))
+
+    assert.is_number(squirrel_id)
+    assert.is_not_nil(belt)
+    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+
+    regions.note_tree_loss(surface().index, trees[1].position, 1, game.tick)
+    trees[1].destroy()
+
+    local target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)
+
+    assert.equal("curious", target.state)
+    assert.is_nil(target.local_target)
+    assert.is_table(target.excursion_target)
+    assert.equal("belt", target.excursion_target.target_type)
+    assert.equal("inspect", target.excursion_intent)
+    assert.is_table(target.chosen_target)
+    assert.equal("belt", target.chosen_target.target_type)
+  end)
+end)
 
 describe("squirrels.targeting arrival on a roam", function()
   before_each(set_up)
@@ -175,9 +235,9 @@ describe("squirrels.targeting arrival on a roam", function()
 
   it("only inspects the belt when it may not steal yet", function()
     set_habitat_pressure(constants.squirrel_mischief_pressure)
-    theft_available = false
     local belt = place_belt("iron-plate")
     local record = roaming_to(belt, "belt", "iron-plate", "steal")
+    record.last_action_tick = record.last_action_tick + 1
 
     assert_commits(record, {entity = belt, target_type = "belt", item_name = "iron-plate", count = 1, intent = "inspect"})
   end)
@@ -218,7 +278,7 @@ describe("squirrels.targeting arrival on a roam", function()
     end
   end)
 
-  it("raids a chest although a stocked feeder is near", function()
+  it("steals from a chest although a stocked feeder is near", function()
     set_habitat_pressure(constants.squirrel_chest_pressure_threshold)
     local chest = place_filled("wooden-chest", "iron-gear-wheel", 5)
     place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))
@@ -296,7 +356,7 @@ describe("squirrels.targeting gives up on arrival", function()
     local belt, record, expected = arrive_at_belt()
     assert_commits(record, expected)
 
-    targeting.note_target_cooldown(belt, TICK)
+    cooldowns.note_target_cooldown(belt, TICK)
     expected.tick = TICK + constants.squirrel_target_cooldown
     assert_commits(record, expected)
 
@@ -309,7 +369,7 @@ describe("squirrels.targeting gives up on arrival", function()
     assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
     assert.is_not_nil(record.excursion_target)
 
-    targeting.note_target_cooldown(belt, TICK)
+    cooldowns.note_target_cooldown(belt, TICK)
 
     assert_gives_up(record)
   end)
@@ -356,12 +416,174 @@ describe("squirrels.targeting gives up on arrival", function()
     assert_gives_up(record)
   end)
 
-  it("when the habitat pressure is too low to raid the chest", function()
+  it("when the habitat pressure is too low to steal from the chest", function()
     local _, record, expected = arrive_at_chest()
     assert_commits(record, expected)
 
     set_habitat_pressure(constants.squirrel_chest_pressure_threshold - 1)
 
     assert_gives_up(record)
+  end)
+end)
+
+-- The squirrel stands at its home, 1.3 tiles east of the center of the field.
+describe("squirrels.targeting search among several targets", function()
+  before_each(set_up)
+  after_each(tear_down)
+
+  local HIGH = constants.squirrel_chest_pressure_threshold
+
+  local function resident()
+    local coord = regions.position_to_region_coord(TARGET)
+    return {
+      surface_index = surface().index,
+      region_x = coord.x,
+      region_y = coord.y,
+      home_position = at(0, 0),
+      last_action_tick = TICK - constants.squirrel_action_cooldown
+    }
+  end
+
+  local function belt_at(dx, dy, item_name)
+    local belt = place("transport-belt", at(dx, dy))
+    if item_name then
+      assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = item_name, count = 1}))
+    end
+    return belt
+  end
+
+  local function local_target(record, state, pressure)
+    return targeting.find_local_target(record, state, {habitat_pressure = pressure or 0}, TICK, at(0, 0))
+  end
+
+  it("prefers the closest belt, then the next one while the first is on cooldown", function()
+    local far, near = belt_at(-6, 0), belt_at(3, 0)
+    assert.equal(near, local_target(resident(), "calm").entity)
+
+    cooldowns.note_target_cooldown(near, TICK)
+
+    assert.equal(far, local_target(resident(), "calm").entity)
+  end)
+
+  it("does not look at a belt that a stocked feeder protects", function()
+    belt_at(3, 0)
+    local _, inventory = place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))
+    cooldowns.note_target_cooldown(inventory.entity_owner, TICK)
+
+    assert.is_nil(local_target(resident(), "calm"))
+  end)
+
+  it("looks in a circle around itself, and farther away only for an excursion", function()
+    local belt = belt_at(9, 9)
+    local record = resident()
+
+    assert.is_nil(local_target(record, "calm"))
+    local target, intent = targeting.find_excursion_target(record, "calm", {habitat_pressure = 0}, TICK, at(0, 0))
+
+    assert.equal(belt, target.entity)
+    assert.equal("inspect", intent)
+  end)
+
+  it("leaves a target alone that is too far from its home", function()
+    belt_at(3, 0)
+    local record = resident()
+    -- A calm squirrel goes at most 6.5 + 12 tiles from home.
+    record.home_position = at(3 - 18.4, 0)
+    assert.is_not_nil(local_target(record, "calm"))
+
+    record.home_position = at(3 - 18.6, 0)
+    assert.is_nil(local_target(record, "calm"))
+    assert.is_nil(targeting.find_excursion_target(record, "calm", {habitat_pressure = 0}, TICK, at(0, 0)))
+  end)
+
+  -- One nut does not make the feeder stocked, so the feeder protects no belt here.
+  it("goes to the closer one of a belt and a feeder, but on an excursion it prefers the feeder", function()
+    local belt = belt_at(-1, 0)
+    local far_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(-8, 8))
+    local record = resident()
+
+    assert.equal(belt, local_target(record, "calm").entity)
+    assert.equal(far_feeder, targeting.find_excursion_target(record, "calm", {habitat_pressure = 0}, TICK, at(0, 0)).entity)
+
+    belt.destroy()
+    belt_at(-7, -7)
+    local near_feeder = place_filled(constants.names.feeder, constants.names.nut, 1, at(4, 0))
+
+    assert.equal(near_feeder, local_target(record, "calm").entity)
+  end)
+
+  it("prefers a farther belt with the item that it stole last", function()
+    belt_at(3, 0, "iron-plate")
+    local copper = belt_at(-6, 0, "copper-plate")
+    local record = resident()
+    record.last_loot_name = "copper-plate"
+
+    assert.equal(copper, local_target(record, "calm").entity)
+  end)
+
+  it("steals from a chest that holds something, and passes by an empty one", function()
+    place("wooden-chest", at(2, 0))
+    local chest = place_filled("wooden-chest", "iron-plate", 5, at(-4, 0))
+
+    local target, intent = local_target(resident(), "agitated", HIGH)
+
+    assert.equal(chest, target.entity)
+    assert.equal("chest", target.target_type)
+    assert.equal(5, target.count)
+    assert.equal("steal", intent)
+  end)
+
+  it("moves on to the closest belt near it that still has the item it steals", function()
+    belt_at(1, 0, "copper-plate")
+    local near, far = belt_at(3, 0, "iron-plate"), belt_at(-6, 0, "iron-plate")
+    belt_at(9, 0, "iron-plate")
+
+    local function next_belt()
+      local target = targeting.find_nearby_belt_target(resident(), "agitated", {habitat_pressure = HIGH}, TICK, at(0, 0), "iron-plate", "normal")
+      return target and target.entity
+    end
+
+    assert.equal(near, next_belt())
+    cooldowns.note_target_cooldown(near, TICK)
+    assert.equal(far, next_belt())
+    cooldowns.note_target_cooldown(far, TICK)
+    assert.is_nil(next_belt())
+  end)
+
+  it("steals from chests only within 40 tiles of its home, but from belts farther away", function()
+    local chest = place_filled("wooden-chest", "iron-plate", 5, at(-4, 0))
+    local record = resident()
+    record.home_position = at(-4 - 39, 0)
+    assert.equal(chest, local_target(record, "agitated", HIGH).entity)
+
+    record.home_position = at(-4 - 41, 0)
+    assert.is_nil(local_target(record, "agitated", HIGH))
+
+    local belt = belt_at(-4, 2, "iron-plate")
+    assert.equal(belt, local_target(record, "agitated", HIGH).entity)
+  end)
+
+  it("moves on to no belt that is too far from its home", function()
+    belt_at(3, 0, "iron-plate")
+    local record = resident()
+
+    local function next_belt()
+      return targeting.find_nearby_belt_target(record, "agitated", {habitat_pressure = 0}, TICK, at(0, 0), "iron-plate", "normal")
+    end
+
+    -- An agitated squirrel goes at most 36 + 8 tiles from home for the next belt.
+    record.home_position = at(3 - 43, 0)
+    assert.is_not_nil(next_belt())
+    record.home_position = at(3 - 45, 0)
+    assert.is_nil(next_belt())
+  end)
+
+  it("moves on to no belt that a stocked feeder protects", function()
+    belt_at(3, 0, "iron-plate")
+    place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))
+
+    assert.is_nil(targeting.find_nearby_belt_target(
+      resident(), "agitated", {habitat_pressure = HIGH}, TICK, at(0, 0), "iron-plate", "normal"
+    ))
   end)
 end)
