@@ -41,6 +41,7 @@ local function build_squirrel_target(record, opportunity, origin_position, max_d
   end
 
   local candidate = serialize_target(entity, opportunity.target_type, opportunity.item_name, opportunity.count)
+  candidate.line_index = opportunity.line_index
   candidate.score = 0
   if candidate.item_name and record.last_loot_name == candidate.item_name then
     candidate.score = candidate.score + constants.squirrel_repeat_item_bonus
@@ -209,17 +210,16 @@ end
 
 -- The same entity as a target again, with the item that is there now, or nil when nothing is there for
 -- the squirrel. The caller checks validity, cooldown, and distance.
+---@param target_entity LuaEntity
+---@param target_type string
+---@param preferred_item_name string?
+---@return SquirrelTarget?
 local function refresh_target_from_entity(target_entity, target_type, preferred_item_name)
   if target_type == "belt" and belt_is_protected(target_entity.surface.index, target_entity.position) then
     return nil
   end
 
-  local opportunity = choose_item(target_entity, target_type, preferred_item_name)
-  if not opportunity then
-    return nil
-  end
-
-  return serialize_target(target_entity, target_type, opportunity.item_name, opportunity.count)
+  return choose_item(target_entity, target_type, preferred_item_name)
 end
 
 return {

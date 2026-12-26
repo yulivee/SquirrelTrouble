@@ -36,6 +36,17 @@ function M.resolve_entity_by_unit_number(unit_number)
   return game.get_entity_by_unit_number(unit_number)
 end
 
+---@class SquirrelTarget
+---@field target_type string
+---@field entity LuaEntity
+---@field unit_number integer?
+---@field name string
+---@field position {x: number, y: number}
+---@field item_name string?
+---@field count integer
+---@field line_index integer? the transport line of the item on a belt
+---@field score number? how much the squirrel likes the target, while it compares targets
+
 function M.serialize_target(entity, target_type, item_name, count)
   if not (entity and entity.valid) then
     return nil

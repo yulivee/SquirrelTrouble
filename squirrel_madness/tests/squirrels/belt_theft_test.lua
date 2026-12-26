@@ -2,17 +2,20 @@
 -- theft from a belt continues and ends.
 
 local constants = require("scripts.constants")
+local belt_ops = require("scripts.squirrels.belt")
 local belt_theft = require("scripts.squirrels.belt_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local excursion = require("scripts.squirrels.excursion")
 local field = require("tests.squirrels.field")
 local math2d = require("math2d")
+local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
+local targeting = require("scripts.squirrels.targeting")
 local theft_scene = require("tests.squirrels.theft_scene")
 
 local BELT_ORIGIN = scene.BELT_ORIGIN
@@ -157,6 +160,124 @@ describe("squirrels.belt_theft", function()
       assert.is_nil(record.feeder_nibbles_remaining)
       assert.is_nil(record.excursion_target)
       assert.is_nil(record.excursion_intent)
+    end)
+  end
+
+  -- How far the squirrel sits beside the line of the item, across the direction of the belt.
+  local function distance_beside_line(belt, line_index, squirrel)
+    local item_position = belt.get_line_item_position(line_index, 0)
+    if belt.direction == defines.direction.north or belt.direction == defines.direction.south then
+      return math.abs(squirrel.position.x - item_position.x)
+    end
+    return math.abs(squirrel.position.y - item_position.y)
+  end
+
+  for _, case in ipairs({
+    {name = "transport-belt"},
+    {name = "underground-belt", type = "input"},
+    {name = "underground-belt", type = "output"},
+    {name = "splitter"}
+  }) do
+    it("puts a squirrel beside the item on each line of the " .. case.name .. (case.type and " " .. case.type or ""), function()
+      for _, direction in ipairs({"north", "east", "south", "west"}) do
+        local belt = surface().create_entity({
+          name = case.name, type = case.type, position = at(0, 0), direction = defines.direction[direction], force = "player"
+        })
+        for line_index = 1, belt.get_max_transport_line_index() do
+          local record = spawn_beside(belt, "iron-plate")
+          record.target.line_index = line_index
+
+          belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+
+          local label = direction .. " line " .. line_index
+          assert.is_true(distance_beside_line(belt, line_index, record.entity) < 0.15, label)
+          belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 6)
+          assert.is_true(distance_beside_line(belt, line_index, record.entity) < 0.15, label .. " after some ticks")
+          belt_ops.clear_belt_ride(record)
+          record.entity.destroy()
+        end
+        belt.destroy()
+      end
+    end)
+  end
+
+  it("rides from the right half of a splitter onto the middle of the next belt", function()
+    local splitter = surface().create_entity({
+      name = "splitter", position = at(0, 0.5), direction = defines.direction.east, force = "player"
+    })
+    local next_belt = surface().create_entity({
+      name = "transport-belt", position = at(1, 1), direction = defines.direction.east, force = "player"
+    })
+    local record = spawn_beside(splitter, "iron-plate")
+    record.target.line_index = 4
+    belt_theft.start_belt_block(record, record.entity, splitter, FIELD_TICK)
+
+    belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
+
+    assert.equal(next_belt, record.belt_ride.belt.entity)
+    assert.is_true(distance_beside_line(next_belt, 2, record.entity) < 0.15)
+  end)
+
+  it("rides onto the half of a splitter that continues the belt", function()
+    for _, direction in ipairs({"north", "east", "south", "west"}) do
+      for half, half_offset in pairs({left = -0.5, right = 0.5}) do
+        local label = direction .. " " .. half
+        local belt = surface().create_entity({
+          name = "transport-belt", position = at(0, 0), direction = defines.direction[direction], force = "player"
+        })
+        -- The splitter lies ahead of the belt, and its other half lies beside the path of the belt.
+        local ahead = ({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}})[direction]
+        local splitter = surface().create_entity({
+          name = "splitter",
+          position = at(ahead[1] + ahead[2] * half_offset, ahead[2] - ahead[1] * half_offset),
+          direction = defines.direction[direction],
+          force = "player"
+        })
+        local record = spawn_beside(belt, "iron-plate")
+        record.target.line_index = 2
+        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+
+        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
+
+        assert.equal(splitter, record.belt_ride.belt.entity, label)
+        assert.is_true(distance_beside_line(belt, 2, record.entity) < 0.15, label)
+        belt_ops.clear_belt_ride(record)
+        record.entity.destroy()
+        splitter.destroy()
+        belt.destroy()
+      end
+    end
+  end)
+
+  for turn, quarter_turns in pairs({left = -1, right = 1}) do
+    it("faces the way the belt moves, also after a curve to the " .. turn, function()
+      local directions = {"north", "east", "south", "west"}
+      for index, direction in ipairs(directions) do
+        local direction_after = directions[(index - 1 + quarter_turns) % 4 + 1]
+        local label = direction .. " to " .. direction_after
+        local belt = surface().create_entity({
+          name = "transport-belt", position = at(0, 0), direction = defines.direction[direction], force = "player"
+        })
+        local ahead = ({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}})[direction]
+        local curve = surface().create_entity({
+          name = "transport-belt",
+          position = at(ahead[1], ahead[2]),
+          direction = defines.direction[direction_after],
+          force = "player"
+        })
+        local record = spawn_beside(belt, "iron-plate")
+        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+        assert.equal(defines.direction[direction] / 16, record.entity.orientation, label .. " before the curve")
+
+        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
+
+        assert.equal(curve, record.belt_ride.belt.entity, label)
+        assert.equal(defines.direction[direction_after] / 16, record.entity.orientation, label .. " after the curve")
+        belt_ops.clear_belt_ride(record)
+        record.entity.destroy()
+        curve.destroy()
+        belt.destroy()
+      end
     end)
   end
 
@@ -673,6 +794,75 @@ describe("squirrels.belt_theft in the game loop", function()
     assert.is_true(after.mode == "roam" or after.mode == "idle")
     assert.equal(0, total_debug_belt_block_count(belts))
   end)
+
+  -- The squirrel walks to the belt and sits down in real game ticks. The belt leads nowhere, so the
+  -- item waits at its end.
+  local function expect_squirrel_sits_at_item(distance, direction, line_index, start)
+    spawn_forest(18, BELT_ORIGIN)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+    local belt = track_entity(surface().create_entity({
+      name = "transport-belt",
+      position = {x = BELT_ORIGIN.x + distance, y = BELT_ORIGIN.y - 4},
+      direction = defines.direction[direction],
+      force = "player"
+    }))
+    assert.is_true(belt.get_transport_line(line_index).insert_at(0.5, {name = "iron-plate", count = 1}))
+    local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_ORIGIN.x, y = BELT_ORIGIN.y - 4}, game.tick)
+    local record = storage.squirrels[squirrel_id]
+    if start then
+      start(record, belt)
+    end
+
+    async(60 * 60)
+    on_tick(function()
+      if not record.belt_ride then
+        return
+      end
+      local item_position = belt.get_line_item_position(line_index, 0)
+      local other_position = belt.get_line_item_position(3 - line_index, 0)
+      local position = record.entity.position
+      local across = (direction == "north" or direction == "south") and "x" or "y"
+      assert.equal(belt, record.target.entity)
+      assert.is_true(
+        math.abs(position[across] - item_position[across]) < math.abs(position[across] - other_position[across]),
+        "the squirrel sits on the other side"
+      )
+      done()
+    end)
+  end
+
+  -- The squirrel arrives on a roam, so it looks at the belt again and approaches it without a new decision.
+  local function start_excursion(record, belt)
+    local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, game.tick)
+    record.state = state
+    local focus, intent = targeting.find_excursion_target(record, state, report, game.tick, record.entity.position)
+    assert.equal(belt, focus.entity)
+    -- With the next roam step, squirrel 1 goes straight towards its focus and stops beside the belt.
+    record.roam_step = 6
+    modes.start_roam(record, record.entity, game.tick, report, focus, intent)
+
+    local mode = "roam"
+    on_tick(function()
+      if record.mode ~= mode then
+        assert.equal(mode == "roam" and "approach" or "blocking", record.mode)
+        mode = record.mode
+      end
+    end)
+  end
+
+  for _, direction in ipairs({"north", "east", "south", "west"}) do
+    for line_index, side in ipairs({"left", "right"}) do
+      it("sits at the item on the " .. side .. " side of a near belt that runs " .. direction, function()
+        expect_squirrel_sits_at_item(6, direction, line_index)
+      end)
+    end
+  end
+
+  for line_index, side in ipairs({"left", "right"}) do
+    it("sits at the item on the " .. side .. " side of a belt that it set out for on an excursion", function()
+      expect_squirrel_sits_at_item(4, "east", line_index, start_excursion)
+    end)
+  end
 
   it("rate-limits belt theft per squirrel and per region", function()
     create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y - 4}, 6, "iron-plate", 40)
