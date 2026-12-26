@@ -301,6 +301,7 @@ find_excursion_target = targeting_ops.find_excursion_target
 find_nearby_belt_target = targeting_ops.find_nearby_belt_target
 maybe_commit_roam_target = targeting_ops.maybe_commit_roam_target
 
+---@param report RegionReport?
 local function feeder_nibble_target(report)
   local habitat_pressure = report and report.habitat_pressure or 0
   return math.max(1, 1 + math.floor(habitat_pressure / 35))

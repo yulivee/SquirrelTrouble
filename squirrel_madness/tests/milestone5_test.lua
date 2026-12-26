@@ -310,7 +310,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
     remote.call(constants.mod_name, "debug_relocate_squirrel", squirrel_id, player().index)
 
-    local feedback = storage.squirrel_retaliation_feedback
+    local feedback = storage.squirrel_retaliation_feedback ---@type table[]
     assert.equal("relocation-destination-pin", feedback[1].kind)
     feedback[1].tag = nil
 
@@ -531,7 +531,7 @@ describe("milestone 5 retaliation and relocation foundation", function()
     assert.is_not_nil(squirrel_entity)
     assert.is_true(squirrel_entity.die(player().force, player().character))
 
-    local feedback = storage.squirrel_retaliation_feedback
+    local feedback = storage.squirrel_retaliation_feedback ---@type table[]
     assert.equal("death-site-pin", feedback[1].kind)
     feedback[1].tag = nil
     feedback[1].tag_number = nil

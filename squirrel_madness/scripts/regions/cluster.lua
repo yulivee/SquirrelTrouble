@@ -64,6 +64,7 @@ local function find_cluster_seed(surface, anchor_position, tick)
   return best_region or ensure_region_recomputed(surface, anchor.x, anchor.y, tick)
 end
 
+---@return ClusterReport
 local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_region_y, members)
   local report = {
     scope = "cluster",
@@ -111,9 +112,11 @@ local function aggregate_cluster_report(seed_region, anchor_region_x, anchor_reg
     max_region_y = max_region_y
   }
 
+  ---@cast report ClusterReport
   return report
 end
 
+---@return ClusterReport
 function M.build_forest_cluster(surface, anchor_position, tick)
   local anchor = position_to_region_coord(anchor_position)
   local seed_region = find_cluster_seed(surface, anchor_position, tick)

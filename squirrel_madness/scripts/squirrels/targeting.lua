@@ -36,7 +36,7 @@ function M.install(deps)
     end
 
     local lower_name = item_name:lower()
-    local score = 5
+    local score = 5 ---@type number
 
     if item_name == constants.names.nut or item_name == "raw-fish" then
       score = score + 75
@@ -146,6 +146,7 @@ function M.install(deps)
     return best
   end
 
+  ---@param report RegionReport?
   local function choose_feeder_item(entity, report)
     if not constants.feeder_variant_by_name[entity.name] then
       return nil
@@ -171,6 +172,7 @@ function M.install(deps)
     }
   end
 
+  ---@param report RegionReport?
   local function state_wander_distance(state, report)
     local base = constants.squirrel_home_wander_distance
 
@@ -211,6 +213,7 @@ function M.install(deps)
     return state == "mischievous" or state == "agitated" or state == "grieving"
   end
 
+  ---@param report RegionReport?
   local function local_target_intent(state, report, target_type, can_theft)
     if target_type == "feeder" then
       return "feed"

@@ -19,7 +19,7 @@ local function reset_belt_storage()
 end
 
 describe("squirrels.belt submodule", function()
-  local belt_entity
+  local belt_entity ---@type LuaEntity?
   local rider
 
   before_each(function()
@@ -96,7 +96,7 @@ describe("squirrels.belt submodule", function()
   end)
 
   it("removes items from a belt transport line", function()
-    local line = belt_entity.get_transport_line(1)
+    local line = belt_entity.get_transport_line(defines.transport_line.left_line)
     line.insert_at_back({name = constants.names.nut, count = 1})
 
     local removed = belt.remove_belt_item(belt_entity, constants.names.nut, 1)
@@ -116,8 +116,8 @@ describe("squirrels.belt submodule", function()
   end)
 
   describe("on an underground belt", function()
-    local entrance
-    local exit
+    local entrance ---@type LuaEntity?
+    local exit ---@type LuaEntity?
 
     before_each(function()
       belt_entity.destroy()

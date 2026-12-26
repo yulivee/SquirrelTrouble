@@ -90,7 +90,10 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 
 ## Type check
 
-- `npm run check:types` uses LuaLS and decides whether a pull request can merge. The editor uses EmmyLua, which reports more, mostly because our code has no type annotations. Shared settings for the editor are in `.emmyrc.json`.
+- `npm run check:types` uses LuaLS and decides whether a pull request can merge. The editor uses EmmyLua, which reports more and also checks the tests. Keep both free of warnings. Shared settings for the editor are in `.emmyrc.json`.
+- Fix the cause of a warning, usually with a type annotation. Turn a warning off only on its own line, with the reason in a comment. Never turn off `undefined-field`, because it finds misspelled field names.
+- Give a parameter that takes a region report or a cluster report its type, `RegionReport` or `ClusterReport` from `scripts/regions/factors.lua`. Without it, no check sees a misspelled field.
+- A `local` without a value that a `before_each` fills needs a type, for example `local squirrel ---@type LuaEntity?`.
 - Write `game.forces["player"]`, not `game.forces.player`. Both work in the game, but the type check reports the second one as an undefined field. The same applies to `game.surfaces` and `game.players`.
 
 ## Localised strings

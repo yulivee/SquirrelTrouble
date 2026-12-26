@@ -10,6 +10,7 @@ local M = {}
 
 -- Recomputes the region at position now, even when it is clean, and returns
 -- its report.
+---@return RegionReport
 function M.force_recompute_at_position(surface, position, tick)
   local coord = store.position_to_region_coord(position)
   return regions.serialize(recompute.recompute_region(surface, coord.x, coord.y, tick))

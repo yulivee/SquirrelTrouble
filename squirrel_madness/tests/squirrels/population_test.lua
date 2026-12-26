@@ -25,10 +25,10 @@ local function reset_population_storage()
 end
 
 describe("squirrels.population submodule", function()
-  local population
+  local population ---@type table<string, function>
   local removed_ids
-  local spawned_trees
-  local cull_entities
+  local spawned_trees ---@type LuaEntity[]
+  local cull_entities ---@type LuaEntity[]
 
   local function install_population(overrides)
     local deps = {

@@ -12,8 +12,8 @@ end
 
 describe("squirrels.carrying submodule", function()
   local sync_calls
-  local stash_entity
-  local carrying
+  local stash_entity ---@type LuaEntity?
+  local carrying ---@type table<string, function>
 
   local function install_with_stash(stash)
     return carrying_module.install({

@@ -40,8 +40,9 @@ local function spawn_forest(count, origin)
   return trees
 end
 
+---@return LuaEntity[]
 local function create_belt_line(origin, length, item_name, item_count)
-  local belts = {}
+  local belts = {} ---@type LuaEntity[]
 
   for index = 0, length - 1 do
     local belt = track_entity(surface().create_entity({
@@ -56,8 +57,9 @@ local function create_belt_line(origin, length, item_name, item_count)
 
   for index = 1, item_count do
     local belt = belts[((index - 1) % #belts) + 1]
-    local line_index = (math.floor((index - 1) / #belts) % 2) + 1
-    belt.get_transport_line(line_index).insert_at_back({name = item_name, count = 1})
+    local is_left = math.floor((index - 1) / #belts) % 2 == 0
+    local line = is_left and defines.transport_line.left_line or defines.transport_line.right_line
+    belt.get_transport_line(line).insert_at_back({name = item_name, count = 1})
   end
 
   return belts
@@ -83,7 +85,7 @@ local function total_belt_item_count(belts, item_name)
 end
 
 local function total_debug_belt_block_count(belts)
-  local total = 0
+  local total = 0 ---@type number
 
   for _, belt in ipairs(belts) do
     if belt.valid then
@@ -934,7 +936,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
       local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_ORIGIN.x + 6, y = BELT_ORIGIN.y}, game.tick)
       local belt = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 1, item_name, 0)[1]
       for _ = 1, count do
-        assert.is_true(belt.get_transport_line(1).insert_at_back({name = item_name, count = 1, quality = quality}))
+        assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at_back({name = item_name, count = 1, quality = quality}))
       end
       return squirrel_id, belt
     end

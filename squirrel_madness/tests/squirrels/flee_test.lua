@@ -10,13 +10,13 @@ local position_ops = require("scripts.squirrels.position")
 local START = {x = 5200.5, y = 5200.5}
 local FIELD_RADIUS = 8
 
-local squirrel
-local flee
+local squirrel ---@type LuaEntity?
+local flee ---@type table<string, function>
 local player_position
 local player_lookup
-local replacement
+local replacement ---@type LuaEntity?
 local replacement_name
-local moved_entity, moved_to
+local moved_entity, moved_to ---@type LuaEntity?, MapPosition?
 local stopped_entity
 local rendered_entity
 local belt_ride_cleared

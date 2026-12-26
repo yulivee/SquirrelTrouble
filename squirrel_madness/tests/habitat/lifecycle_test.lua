@@ -88,7 +88,7 @@ describe("habitat.lifecycle submodule", function()
 
     assert.is_true(ok)
     assert.equal(1, #storage.pending_entity_replacements)
-    local scheduled = storage.pending_entity_replacements[1]
+    local scheduled = storage.pending_entity_replacements[1] ---@type table
     assert.equal(constants.names.nut_tree_harvested, scheduled.name)
     assert.equal(501, scheduled.due_tick)
     -- NOTE: harvest_nut_tree does not destroy the original entity. In runtime it

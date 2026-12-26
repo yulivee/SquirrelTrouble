@@ -15,9 +15,9 @@ local storage_lib = require("scripts.storage")
 local ORIGIN = {x = 5200, y = -5200}
 local FREE_RADIUS = 40
 
-local saved_storage
-local saved_position
-local saved_spawn_position
+local saved_storage ---@type table<string, any>
+local saved_position ---@type MapPosition
+local saved_spawn_position ---@type MapPosition
 
 local function surface()
   return game.surfaces["nauvis"]
@@ -60,6 +60,7 @@ local function prepare_ground()
   clear_entities(128)
 end
 
+---@return LuaEntity
 local function spawn(name, position, options)
   local entity = surface().create_entity({
     name = name,
@@ -68,7 +69,15 @@ local function spawn(name, position, options)
     raise_built = options and options.raise_built or false
   })
   assert.is_not_nil(entity)
+  ---@cast entity LuaEntity
   return entity
+end
+
+-- The tests pass only the event fields that the handler reads.
+---@return fun(event: table)
+local function handler_of(event)
+  local handler = script.get_event_handler(event) ---@type any
+  return handler
 end
 
 local function spawn_squirrel(position)
@@ -355,7 +364,7 @@ describe("runtime entity creation", function()
     local feeder = spawn(constants.names.feeder, at(3, 0))
     feeder.destroy()
 
-    script.get_event_handler(defines.events.script_raised_built)({entity = feeder})
+    handler_of(defines.events.script_raised_built)({entity = feeder})
 
     assert.equal(0, table_size(storage.feeders))
   end)
@@ -436,11 +445,11 @@ describe("runtime entity removal", function()
 
   it("counts a picked nut tree that a player mines as a lost tree and forgets its regrowth", function()
     spawn(constants.names.nut_tree, at(3, 0), {force = "neutral"})
-    assert.is_true(player().mine_entity(surface().find_entity(constants.names.nut_tree, at(3, 0)), true))
+    assert.is_true(player().mine_entity(assert(surface().find_entity(constants.names.nut_tree, at(3, 0))), true))
     run_tick(game.tick + 1)
     assert.equal(1, table_size(storage.harvested_nut_trees))
 
-    assert.is_true(player().mine_entity(surface().find_entity(constants.names.nut_tree_harvested, at(3, 0)), true))
+    assert.is_true(player().mine_entity(assert(surface().find_entity(constants.names.nut_tree_harvested, at(3, 0))), true))
 
     assert.equal(0, table_size(storage.harvested_nut_trees))
     assert.equal(1, report_at(ORIGIN).recent_tree_loss)
@@ -457,7 +466,7 @@ describe("runtime entity removal", function()
         name = ghost_name, inner_name = inner_name, position = tree.position, force = player().force
       })
       assert.same(tree.position, ghost.position)
-      assert.is_true(player().mine_entity(ghost, true))
+      assert.is_true(player().mine_entity(assert(ghost), true))
       assert.equal(1, table_size(storage.harvested_nut_trees), ghost_name)
     end
   end)
@@ -571,7 +580,7 @@ describe("runtime entity removal", function()
     local feeder = spawn(constants.names.feeder, at(3, 0), {raise_built = true})
     feeder.destroy()
 
-    script.get_event_handler(defines.events.script_raised_destroy)({entity = feeder})
+    handler_of(defines.events.script_raised_destroy)({entity = feeder})
 
     assert.equal(1, table_size(storage.feeders))
   end)
@@ -635,7 +644,7 @@ describe("runtime player events", function()
 
   local function step_to(position)
     player().teleport(position, surface())
-    script.get_event_handler(defines.events.on_player_changed_position)({
+    handler_of(defines.events.on_player_changed_position)({
       player_index = player().index,
       tick = game.tick
     })
@@ -709,7 +718,7 @@ describe("runtime player events", function()
   end)
 
   it("runs the region survey for the survey key", function()
-    local handler = script.get_event_handler(constants.names.survey_input)
+    local handler = handler_of(constants.names.survey_input)
     local messages = messages_during(function()
       handler({player_index = player().index, input_name = constants.names.survey_input, tick = game.tick})
     end)
@@ -718,7 +727,7 @@ describe("runtime player events", function()
   end)
 
   it("handles the selected squirrel for the relocation key", function()
-    local handler = script.get_event_handler(constants.names.relocation_input)
+    local handler = handler_of(constants.names.relocation_input)
     local messages = messages_during(function()
       handler({player_index = player().index, input_name = constants.names.relocation_input, tick = game.tick})
     end)
@@ -745,7 +754,7 @@ describe("runtime map and research events", function()
       }, {force = "neutral"})
     end
     local event = {surface = surface(), position = chunk, area = area, tick = game.tick}
-    local handler = script.get_event_handler(defines.events.on_chunk_generated)
+    local handler = handler_of(defines.events.on_chunk_generated)
 
     handler(event)
 

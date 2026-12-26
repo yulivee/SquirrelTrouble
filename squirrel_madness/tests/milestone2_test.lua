@@ -142,7 +142,7 @@ after_each(function()
 end)
 
 describe("milestone 2 habitat recovery", function()
-  local recovery_forest
+  local recovery_forest ---@type LuaEntity[]
 
   before_each(function()
     spawn_forest(24, DENSE_FOREST_ORIGIN)

@@ -11,7 +11,7 @@ local function surface()
 end
 
 describe("relocation", function()
-  local area
+  local area ---@type {left_top: MapPosition, right_bottom: MapPosition}
 
   local function clear_region()
     for _, entity in ipairs(surface().find_entities_filtered({area = area})) do
