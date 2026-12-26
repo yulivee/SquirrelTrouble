@@ -192,7 +192,6 @@ local function configure_squirrel(prototype, animation)
   prototype.water_reflection = nil
   prototype.ai_settings = prototype.ai_settings or {}
   prototype.ai_settings.destroy_when_commands_fail = false
-  prototype.ai_settings.path_resolution_modifier = -4
   prototype.run_animation = animation
   prototype.attack_parameters = prototype.attack_parameters or {}
   prototype.attack_parameters.sound = nil

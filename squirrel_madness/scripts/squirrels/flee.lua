@@ -23,6 +23,13 @@ local function squirrel_fear_is_active(record, tick)
   return record and record.fear_until_tick and tick < record.fear_until_tick
 end
 
+local function set_flee_goal(record, goal)
+  record.flee_goal_position = goal and clone_position(goal) or nil
+  record.flee_nearest_goal_distance = nil
+  record.flee_nearest_goal_tick = nil
+  record.flee_goal_min_distance_squared = nil
+end
+
 local function clear_squirrel_fear(record)
   if not record then
     return
@@ -31,7 +38,7 @@ local function clear_squirrel_fear(record)
   record.feared_player_index = nil
   record.fear_until_tick = nil
   record.fear_position = nil
-  record.flee_goal_position = nil
+  set_flee_goal(record, nil)
 end
 
 local function current_fear_position(record, tick)
@@ -113,10 +120,21 @@ local function compute_flee_goal_position(record, entity, avoid_position)
   return goal
 end
 
+-- The place becomes the goal. When the engineer is already near, the squirrel flees again
+-- only when the engineer comes closer than now.
+local function rest_in_place(record, origin, avoid_position)
+  set_flee_goal(record, origin)
+  record.flee_goal_min_distance_squared = math.min(
+    constants.squirrel_flee_min_distance_from_player ^ 2,
+    math2d.position.distance_squared(origin, avoid_position)
+  )
+end
+
 local function flee_goal_position(record, entity, avoid_position)
   local current_goal = record.flee_goal_position
   if current_goal and avoid_position then
-    if math2d.position.distance_squared(current_goal, avoid_position) >= (constants.squirrel_flee_min_distance_from_player ^ 2) then
+    local min_distance_squared = record.flee_goal_min_distance_squared or (constants.squirrel_flee_min_distance_from_player ^ 2)
+    if math2d.position.distance_squared(current_goal, avoid_position) >= min_distance_squared then
       return clone_position(current_goal)
     end
   elseif current_goal then
@@ -124,7 +142,7 @@ local function flee_goal_position(record, entity, avoid_position)
   end
 
   local computed_goal = compute_flee_goal_position(record, entity, avoid_position)
-  record.flee_goal_position = computed_goal and clone_position(computed_goal) or nil
+  set_flee_goal(record, computed_goal)
   return computed_goal
 end
 
@@ -166,18 +184,39 @@ local function next_flee_step(record, origin, goal, avoid_position)
   return best_candidate
 end
 
-local function flee_destination(record, entity, avoid_position)
+-- A detour around an obstacle brings the squirrel no nearer to its goal for a while.
+local function detour_takes_too_long(record, origin, goal, tick)
+  local distance = math2d.position.distance(origin, goal)
+  local nearest = record.flee_nearest_goal_distance
+  if not nearest or distance <= nearest - constants.squirrel_flee_progress_distance then
+    record.flee_nearest_goal_distance = distance
+    record.flee_nearest_goal_tick = tick
+    return false
+  end
+
+  return tick >= record.flee_nearest_goal_tick + constants.squirrel_flee_detour_ticks
+end
+
+local function flee_destination(record, entity, avoid_position, tick)
   local origin = (entity and entity.valid and entity.position) or record.home_position
   local goal = flee_goal_position(record, entity, avoid_position)
+  if math2d.position.distance_squared(origin, goal) < (constants.squirrel_flee_step_distance ^ 2) then
+    return nil
+  end
+
+  if detour_takes_too_long(record, origin, goal, tick) then
+    rest_in_place(record, origin, avoid_position)
+    return nil
+  end
+
   local destination = next_flee_step(record, origin, goal, avoid_position)
-  local goal_is_reached = math2d.position.distance_squared(origin, goal) < (constants.squirrel_flee_step_distance ^ 2)
   local away_direction = normalized_direction(avoid_position, origin)
-  if destination or goal_is_reached or not away_direction then
+  if destination or not away_direction then
     return destination
   end
 
   -- Every step toward the goal is blocked or leads closer to the engineer.
-  record.flee_goal_position = flee_goal_in_direction(origin, away_direction)
+  set_flee_goal(record, flee_goal_in_direction(origin, away_direction))
   return next_flee_step(record, origin, record.flee_goal_position, avoid_position)
 end
 
@@ -209,7 +248,7 @@ local function start_flee(record, entity, tick, avoid_position)
   record.target = nil
   set_excursion_focus(record, nil, nil)
   record.feeder_nibbles_remaining = nil
-  record.destination = flee_destination(record, entity, avoid_position)
+  record.destination = flee_destination(record, entity, avoid_position, tick)
   record.arrival_distance = 0.6
   record.blocking_until_tick = nil
   record.action_due_tick = math.min(

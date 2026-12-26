@@ -391,6 +391,101 @@ describe("squirrels.flee flight", function()
   end)
 end)
 
+describe("squirrels.flee end of the flight", function()
+  before_each(set_up)
+  after_each(clear_field)
+
+  local tick
+
+  -- Lets the squirrel run 1.5 tiles toward each destination, as far as it gets in 8 ticks.
+  local function run(record, engineer_position, ticks)
+    for _ = 1, ticks / 8 do
+      tick = tick + 8
+      flee.start_flee(record, squirrel, tick, engineer_position)
+      if record.destination then
+        local from, to = squirrel.position, record.destination
+        local share = math.min(1, 1.5 / math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2))
+        squirrel.teleport({x = from.x + ((to.x - from.x) * share), y = from.y + ((to.y - from.y) * share)})
+      end
+    end
+  end
+
+  local function build_walls(left, right, top, bottom)
+    for dx = left, right do
+      for dy = top, bottom do
+        surface().create_entity({name = "stone-wall", position = at(dx, dy), force = "player"})
+      end
+    end
+  end
+
+  local function assert_rests(record, engineer_position)
+    local place = squirrel.position
+    for _ = 1, 30 do
+      run(record, engineer_position, 8)
+      assert.is_nil(record.destination)
+      -- `place` is where the squirrel was before, so it cannot replace the position that it has now.
+      ---@diagnostic disable-next-line: preferred-local-alias
+      assert_position(place, squirrel.position)
+    end
+  end
+
+  before_each(function()
+    tick = 1000
+  end)
+
+  it("rests at its goal until the engineer comes closer than 16 tiles to it", function()
+    for _, place in ipairs({at(-4, 0), at(-4, 0.3), at(-4.2, 0.4), at(-3.5, 1)}) do
+      squirrel.teleport(place)
+      local record = new_record()
+      record.flee_goal_position = at(2, 0)
+      run(record, at(-20, 0), 80)
+      assert_rests(record, at(-20, 0))
+      assert_rests(record, at(-14, 0))
+
+      run(record, at(-13.9, 0), 8)
+      assert.is_not_nil(record.destination)
+    end
+  end)
+
+  it("rests in front of an obstacle that blocks its goal", function()
+    build_walls(2, 8, -4, 4)
+    squirrel.teleport(at(-4, 0.3))
+    local record = new_record()
+    record.flee_goal_position = at(6, 0)
+    run(record, at(-20, 0), 320)
+
+    assert.is_true(squirrel.position.x < at(2, 0).x)
+    assert_rests(record, at(-20, 0))
+  end)
+
+  it("rests in front of an obstacle near the engineer, until the engineer comes closer", function()
+    build_walls(2, 8, -8, 8)
+    squirrel.teleport(at(0, 0.3))
+    local record = new_record(at(20, 0))
+    run(record, at(-12, 0), 320)
+    assert.is_true(squirrel.position.x < at(2, 0).x)
+    assert_rests(record, at(-12, 0))
+    assert_rests(record, at(-13, 0))
+
+    run(record, at(-11, 0), 8)
+    assert.is_not_nil(record.destination)
+  end)
+
+  it("has almost 3 seconds for each detour that brings it no nearer to its goal", function()
+    local record = new_record(at(20, 0))
+    for _, place in ipairs({at(0, 0), at(2, 0)}) do
+      squirrel.teleport(place)
+      run(record, at(-20, 0), 8)
+
+      for _ = 1, 22 do
+        squirrel.teleport({x = place.x - 1, y = place.y + 3})
+        run(record, at(-20, 0), 8)
+        assert.is_not_nil(record.destination)
+      end
+    end
+  end)
+end)
+
 describe("squirrels.flee stuck squirrel", function()
   before_each(set_up)
   after_each(clear_field)
