@@ -18,16 +18,15 @@ local population_module = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 local roam_ops = require("scripts.squirrels.roam")
+local movement_ops = require("scripts.squirrels.movement")
+local record_ops = require("scripts.squirrels.record")
+local variant_ops = require("scripts.squirrels.variant")
 
 local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
-local stop_entity
 local process_idle_decision
 local start_target_run
-local destroy_render
-local sync_render
-local direction_to_orientation
 local find_local_target
 local find_excursion_target
 local find_nearby_belt_target
@@ -47,7 +46,6 @@ local player_position_for_index = position_ops.player_position_for_index
 local position_with_offset = position_ops.with_offset
 local reached_position = position_ops.reached_position
 
-local region_key = storage_ops.region_key
 local active_region_key = storage_ops.active_region_key
 
 local function ensure_squirrel_force()
@@ -70,12 +68,7 @@ local function ensure_squirrel_force()
 end
 
 local get_squirrel_store = storage_ops.get_squirrel_store
-local next_squirrel_id = storage_ops.next_squirrel_id
-local get_surface_region_index = storage_ops.get_surface_region_index
-local get_region_squirrel_entry = storage_ops.get_region_squirrel_entry
 local get_entity_squirrel_index = storage_ops.get_entity_squirrel_index
-local get_stash_target_counts = storage_ops.get_stash_target_counts
-local get_ignored_removals = storage_ops.get_ignored_removals
 
 local get_region_activity = state_ops.get_region_activity
 local region_report = state_ops.region_report
@@ -89,65 +82,6 @@ local note_target_cooldown = cooldowns.note_target_cooldown
 local note_theft = cooldowns.note_theft
 local theft_is_available = cooldowns.theft_is_available
 local state_wander_distance = intent_ops.state_wander_distance
-
-direction_to_orientation = render_ops.direction_to_orientation
-
-local function replace_record_entity(record, replacement)
-  if not (record and replacement and replacement.valid and replacement.unit_number) then
-    return nil
-  end
-
-  local old_unit_number = record.entity_unit_number
-  if old_unit_number then
-    get_entity_squirrel_index()[old_unit_number] = nil
-  end
-
-  record.entity = replacement
-  record.entity_unit_number = replacement.unit_number
-  get_entity_squirrel_index()[replacement.unit_number] = record.squirrel_id
-  return replacement
-end
-
-local function ensure_entity_variant(record, desired_name, direction)
-  local entity = record and resolve_entity_reference(record.entity) or nil
-  if not (record and entity and entity.valid) then
-    return nil
-  end
-
-  if entity.name == desired_name then
-    if direction ~= nil then
-      entity.direction = direction
-      entity.orientation = direction_to_orientation(direction)
-    end
-    return entity
-  end
-
-  destroy_render(record)
-
-  local replacement = entity.surface.create_entity({
-    name = desired_name,
-    position = entity.position,
-    force = entity.force,
-    create_build_effect_smoke = false,
-    spawn_decorations = false
-  })
-  if not (replacement and replacement.valid) then
-    return entity
-  end
-
-  replacement.health = math.min(entity.health or replacement.health, replacement.max_health or replacement.health)
-  replacement.direction = direction or entity.direction
-  replacement.orientation = direction_to_orientation(direction or entity.direction)
-
-  if entity.unit_number then
-    get_ignored_removals()[entity.unit_number] = true
-  end
-
-  replace_record_entity(record, replacement)
-  entity.destroy()
-  sync_render(record, replacement)
-  return replacement
-end
 
 local function resolve_target(record)
   return resolve_target_reference(record.surface_index, record.target)
@@ -172,9 +106,7 @@ local function set_excursion_focus(record, target, intent)
   record.excursion_intent = target and intent or nil
 end
 
-destroy_render = render_ops.destroy_render
-
-sync_render = render_ops.sync_render
+local sync_render = render_ops.sync_render
 
 local set_record_stash = stash_ops.set_record_stash
 local inventory_total_count = stash_ops.inventory_total_count
@@ -182,65 +114,18 @@ local ensure_stash = stash_ops.ensure_stash
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
-local function index_record(record)
-  if not record then
-    return
-  end
+local create_record = record_ops.create_record
+local remove_record = record_ops.remove_record
+local index_record = record_ops.index_record
+local unindex_record = record_ops.unindex_record
 
-  local region_entry = get_region_squirrel_entry(record.surface_index, record.region_x, record.region_y)
-  if not region_entry.ids[record.squirrel_id] then
-    region_entry.ids[record.squirrel_id] = true
-    region_entry.count = region_entry.count + 1
-  end
+local ensure_entity_variant = variant_ops.ensure_entity_variant
 
-  if record.entity_unit_number then
-    get_entity_squirrel_index()[record.entity_unit_number] = record.squirrel_id
-  end
+squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
+squirrels.should_ignore_removed_entity = variant_ops.should_ignore_removed_entity
 
-  if record.stash_id then
-    local target_counts = get_stash_target_counts()
-    target_counts[record.stash_id] = (target_counts[record.stash_id] or 0) + 1
-  end
-end
-
-local function unindex_record(record)
-  if not record then
-    return
-  end
-
-  local surface_index = record.surface_index
-  local region_x = record.region_x
-  local region_y = record.region_y
-  local region_entry = get_region_squirrel_entry(surface_index, region_x, region_y)
-
-  if region_entry.ids[record.squirrel_id] then
-    region_entry.ids[record.squirrel_id] = nil
-    region_entry.count = math.max(0, region_entry.count - 1)
-  end
-
-  if region_entry.count == 0 then
-    get_surface_region_index(surface_index)[region_key(region_x, region_y)] = nil
-  end
-
-  if record.entity_unit_number then
-    get_entity_squirrel_index()[record.entity_unit_number] = nil
-  end
-
-  set_record_stash(record, nil)
-end
-
-local function remove_record(squirrel_id)
-  local records = get_squirrel_store()
-  local record = records[squirrel_id]
-  if not record then
-    return
-  end
-
-  clear_belt_ride(record)
-  destroy_render(record)
-  unindex_record(record)
-  records[squirrel_id] = nil
-end
+local move_entity = movement_ops.move_entity
+local stop_entity = movement_ops.stop_entity
 
 local function chunk_area(chunk_position)
   local left = chunk_position.x * constants.chunk_size
@@ -253,42 +138,6 @@ local function chunk_area(chunk_position)
       y = top + constants.chunk_size
     }
   }
-end
-
-local function move_entity(entity, destination)
-  if not (entity and entity.valid) then
-    return false
-  end
-
-  local commandable = entity.commandable
-  if not commandable then
-    error(("Expected squirrel entity '%s' to be commandable"):format(entity.name))
-  end
-
-  commandable.set_command({
-    type = defines.command.go_to_location,
-    destination = destination,
-    radius = 0.8,
-    distraction = defines.distraction.none
-  })
-
-  return true
-end
-
-function stop_entity(entity)
-  if not (entity and entity.valid) then
-    return
-  end
-
-  local commandable = entity.commandable
-  if not commandable then
-    error(("Expected squirrel entity '%s' to be commandable"):format(entity.name))
-  end
-
-  commandable.set_command({
-    type = defines.command.stop,
-    distraction = defines.distraction.none
-  })
 end
 
 local flee_ops = flee_module.install({
@@ -652,53 +501,6 @@ local function perform_chest_scavenge(record, entity, tick)
   return true
 end
 
-local function create_record(entity, home_position, region_x, region_y, tick)
-  if not (entity and entity.valid) then
-    return nil
-  end
-
-  local squirrel_id = next_squirrel_id()
-  local record = {
-    squirrel_id = squirrel_id,
-    entity = entity,
-    entity_unit_number = entity.unit_number,
-    surface_index = entity.surface.index,
-    home_position = clone_position(home_position),
-    region_x = region_x,
-    region_y = region_y,
-    state = "calm",
-    mode = "idle",
-    intent = nil,
-    target = nil,
-    carrying = nil,
-    destination = nil,
-    excursion_target = nil,
-    excursion_intent = nil,
-    next_decision_tick = tick,
-    action_due_tick = tick,
-    last_action_tick = 0,
-    last_loot_name = nil,
-    stash_id = nil,
-    belt_pose_render_id = nil,
-    render_id = nil,
-    render_count_id = nil,
-    roam_step = 0,
-    arrival_distance = nil,
-    blocking_until_tick = nil,
-    feeder_nibbles_remaining = nil,
-    belt_ride = nil,
-    feared_player_index = nil,
-    fear_until_tick = nil,
-    fear_position = nil
-  }
-
-  get_squirrel_store()[squirrel_id] = record
-  index_record(record)
-  get_region_activity(entity.surface.index, region_x, region_y).last_spawn_tick = tick
-  stop_entity(entity)
-  return record
-end
-
 process_idle_decision = function(record, entity, tick)
   local fear_position = current_fear_position(record, tick)
   if fear_position then
@@ -970,15 +772,6 @@ function squirrels.on_hurt(entity, tick, player)
   return active_entity
 end
 
-function squirrels.normalize_entity_variants()
-  for _, record in pairs(get_squirrel_store()) do
-    local entity = resolve_entity_reference(record.entity)
-    if entity and entity.valid and entity.name == constants.names.squirrel_panicked then
-      ensure_entity_variant(record, constants.names.squirrel)
-    end
-  end
-end
-
 function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   local record = get_squirrel_store()[squirrel_id]
   local entity = record and resolve_entity_reference(record.entity) or nil
@@ -1041,20 +834,6 @@ end
 
 function squirrels.is_squirrel_entity(entity)
   return is_squirrel_entity(entity)
-end
-
-function squirrels.should_ignore_removed_entity(entity)
-  if not (entity and entity.unit_number) then
-    return false
-  end
-
-  local ignored = get_ignored_removals()
-  if not ignored[entity.unit_number] then
-    return false
-  end
-
-  ignored[entity.unit_number] = nil
-  return true
 end
 
 function squirrels.entity_for_squirrel_id(squirrel_id)
