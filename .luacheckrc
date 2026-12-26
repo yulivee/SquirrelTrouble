@@ -31,4 +31,16 @@ stds.factorio_test = {
 
 -- The base game defines these for its own data stage code.
 files["squirrel_madness/prototypes"] = {read_globals = {"grams", "util"}}
-files["squirrel_madness/tests"] = {std = "+factorio_test"}
+
+-- Each stage of Factorio lacks the globals of the other one, and using one crashes.
+local runtime_only = {"commands", "game", "prototypes", "rcon", "remote", "rendering", "script", "storage"}
+for _, path in ipairs({"prototypes", "data*.lua", "settings*.lua"}) do
+  local stage = files["squirrel_madness/" .. path] or {}
+  stage.not_globals = runtime_only
+  files["squirrel_madness/" .. path] = stage
+end
+for _, path in ipairs({"control.lua", "migrations", "scripts", "tests"}) do
+  files["squirrel_madness/" .. path] = {not_globals = {"data", "mods"}}
+end
+
+files["squirrel_madness/tests"].std = "+factorio_test"
