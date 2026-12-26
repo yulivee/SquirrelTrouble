@@ -4,6 +4,8 @@
 
 local state_ops = require("scripts.squirrels.state")
 local constants = require("scripts.constants")
+local regions = require("scripts.regions.module")
+local scene = require("tests.squirrels.scene")
 
 local SURFACE_INDEX = 1
 local REGION_X, REGION_Y = 41, 41
@@ -76,5 +78,40 @@ describe("squirrels.state submodule", function()
 
     local state = state_ops.squirrel_state_for_region(SURFACE_INDEX, REGION_X, REGION_Y, 100, true)
     assert.not_equal("grieving", state)
+  end)
+end)
+
+describe("squirrels.state of a damaged forest", function()
+  local BELT_ORIGIN = scene.BELT_ORIGIN
+
+  before_each(scene.set_up)
+  after_each(scene.tear_down)
+
+  it("tracks calm, curious, mischievous, agitated, and grieving state selection", function()
+    local trees = scene.spawn_forest(18, BELT_ORIGIN)
+
+    assert.equal("calm", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y))
+
+    regions.note_tree_loss(surface().index, trees[1].position, 1, game.tick)
+    trees[1].destroy()
+    assert.equal("curious", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y))
+
+    for index = 2, 4 do
+      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
+      trees[index].destroy()
+    end
+    assert.equal("mischievous", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y))
+
+    for index = 5, 8 do
+      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
+      trees[index].destroy()
+    end
+    assert.equal("agitated", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y))
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 2, BELT_ORIGIN.y + 2)
+
+    assert.is_number(squirrel_id)
+    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", squirrel_id))
+    assert.equal("grieving", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y))
   end)
 end)

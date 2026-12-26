@@ -5,6 +5,7 @@
 -- unit_number re-keying when an entity is replaced underneath a record.
 
 local feeders = require("scripts.feeders.module")
+local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
 
 local ORIGIN = {x = 1200, y = 1200}
@@ -161,5 +162,21 @@ describe("feeders.module tracking", function()
     assert.is_not_nil(swapped)
     assert.equal(constants.names.feeder, swapped.name)
     assert.is_not_nil(storage.feeders[swapped.unit_number])
+  end)
+
+  it("sync_entity marks the region dirty when an empty feeder is refilled", function()
+    local feeder = new_feeder()
+    feeders.register(feeder)
+    local region = regions.mark_dirty(surface().index, ORIGIN)
+    region.dirty = false
+    feeder.get_inventory(defines.inventory.chest).insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold
+    })
+
+    local _, _, stocked_changed = feeders.sync_entity(feeder)
+
+    assert.is_true(stocked_changed)
+    assert.is_true(region.dirty)
   end)
 end)

@@ -147,7 +147,10 @@ function feeders.sync_entity(entity)
   ---@type {surface_index: integer, position: MapPosition, nut_count: integer, stocked: boolean}?
   local record = entity.unit_number and storage.feeders[entity.unit_number] or nil
   local nut_count = get_nut_count(entity)
-  local stocked_before = record and record.stocked or is_stocked(nut_count)
+  local stocked_before = is_stocked(nut_count)
+  if record then
+    stocked_before = record.stocked
+  end
   local variant = constants.feeder_variant_by_name[entity.name]
   local desired_name = wants_full_variant(nut_count) and variant.full or variant.empty
   local changed_visual = false

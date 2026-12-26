@@ -1,14 +1,16 @@
 -- Behavioral tests for scripts/squirrels/population.lua. Installs the submodule
 -- with controllable stubs for the hub callbacks and exercises the spawn-site
 -- helpers, region counting and culling against live entities, trees and
--- storage. The ensure_population_in_region / seed_chunk_population manager paths
--- are covered end-to-end by the milestone seeding/tick suites.
+-- storage. The tests at the end run the real ensure_population_in_region and
+-- seed_chunk_population through the debug remote.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
 local population_module = require("scripts.squirrels.population")
 local position_ops = require("scripts.squirrels.position")
+local scene = require("tests.squirrels.scene")
+local theft_scene = require("tests.squirrels.theft_scene")
 
 local AREA = {x = 300, y = 300}
 local TREE_NAME = "tree-01"
@@ -22,6 +24,12 @@ local function reset_population_storage()
   storage.next_squirrel_id = 1
   storage.squirrel_region_index = {}
   storage.squirrel_stashes = {}
+end
+
+local function clear_trees(area)
+  for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
+    tree.destroy()
+  end
 end
 
 describe("squirrels.population submodule", function()
@@ -96,12 +104,6 @@ describe("squirrels.population submodule", function()
 
     assert.is_not_nil(position)
   end)
-
-  local function clear_trees(area)
-    for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
-      tree.destroy()
-    end
-  end
 
   local function place_tree(name, position)
     local tree = surface().create_entity({name = name, position = position})
@@ -214,5 +216,116 @@ describe("squirrels.population submodule", function()
     assert.is_true(active[view_region.x .. ":" .. view_region.y])
     assert.is_false(near_engineer)
     assert.is_false(near_view)
+  end)
+end)
+
+describe("squirrels.population in the game", function()
+  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local CHEST_ORIGIN = scene.CHEST_ORIGIN
+  local fill_region_with_forest = scene.fill_region_with_forest
+  local spawn_forest = scene.spawn_forest
+  local track_entity = scene.track_entity
+
+  before_each(theft_scene.set_up)
+  after_each(theft_scene.tear_down)
+
+  local function player()
+    return game.players[1]
+  end
+
+  -- The scene clears only the middle of the region, and natural trees count too.
+  local function clear_region_trees(position)
+    local coord = regions.position_to_region_coord(position)
+    clear_trees(regions.region_area(coord.x, coord.y))
+  end
+
+  it("seeds initial squirrel presence during chunk generation for forested chunks", function()
+    local chunk_x = math.floor(BELT_ORIGIN.x / constants.chunk_size)
+    local chunk_y = math.floor(BELT_ORIGIN.y / constants.chunk_size)
+
+    for x = 4, constants.chunk_size - 4, 5 do
+      for y = 4, constants.chunk_size - 4, 5 do
+        track_entity(surface().create_entity({
+          name = TREE_NAME,
+          position = {x = (chunk_x * constants.chunk_size) + x, y = (chunk_y * constants.chunk_size) + y}
+        }))
+      end
+    end
+
+    local created = remote.call(constants.mod_name, "debug_seed_squirrel_chunk", surface().index, chunk_x, chunk_y)
+    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.equal(1, created)
+    assert.equal(1, #report.squirrels)
+  end)
+
+  it("spawns visible squirrels only in eligible forest-edge regions", function()
+    clear_region_trees(CHEST_ORIGIN)
+    local barren = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
+
+    spawn_forest(18, BELT_ORIGIN)
+    local created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.equal(0, barren)
+    assert.is_true(created >= 2)
+    assert.equal(created, #report.squirrels)
+  end)
+
+  it("scales regional squirrel population with forest density", function()
+    clear_region_trees(CHEST_ORIGIN)
+    spawn_forest(12, CHEST_ORIGIN)
+
+    local dense_coord = regions.position_to_region_coord(BELT_ORIGIN)
+    fill_region_with_forest(dense_coord.x, dense_coord.y, 5)
+
+    local sparse_created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
+    local dense_created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+
+    assert.is_true(sparse_created >= 2)
+    assert.is_true(dense_created > sparse_created)
+  end)
+
+  it("prefers spawning squirrels outside the player's immediate view when the forest has space", function()
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+
+    fill_region_with_forest(coord.x, coord.y, 6)
+    player().teleport({
+      x = BELT_ORIGIN.x + 8,
+      y = BELT_ORIGIN.y + 8
+    }, surface())
+
+    local created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.is_true(created >= 1)
+    assert.is_true(#report.squirrels >= 1)
+
+    for _, squirrel in ipairs(report.squirrels) do
+      local dx = squirrel.position.x - player().position.x
+      local dy = squirrel.position.y - player().position.y
+      local distance_squared = (dx * dx) + (dy * dy)
+
+      assert.is_true(distance_squared >= (constants.squirrel_spawn_relaxed_player_buffer ^ 2))
+    end
+  end)
+
+  it("replenishes regional squirrel population after a squirrel is removed", function()
+    spawn_forest(24, BELT_ORIGIN)
+    player().teleport(BELT_ORIGIN, surface())
+    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+
+    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.is_true(#before.squirrels >= 2)
+    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", before.squirrels[1].squirrel_id))
+
+    local after_loss = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+    local replenished = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local final = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
+
+    assert.equal(#before.squirrels - 1, #after_loss.squirrels)
+    assert.equal(1, replenished)
+    assert.equal(#before.squirrels, #final.squirrels)
   end)
 end)

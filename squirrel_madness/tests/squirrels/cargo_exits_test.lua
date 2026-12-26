@@ -1,6 +1,6 @@
 -- Stolen cargo must survive every way a squirrel leaves its place in the real
--- world: it is killed, relocated, or removed because no player is near.
--- tests/milestone4_test.lua covers a squirrel that vanishes without an event.
+-- world: it is killed, relocated, removed because no player is near, or it
+-- vanishes without an event.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
@@ -43,9 +43,11 @@ describe("stolen cargo", function()
   local player_position ---@type MapPosition
   local squirrel_id
   local squirrel_entity ---@type LuaEntity
+  local last_cleanup_tick
 
   before_each(function()
     player_position = player().position
+    last_cleanup_tick = storage.squirrel_last_cleanup_tick
     surface().request_to_generate_chunks(ORIGIN, 3)
     surface().force_generate_chunk_requests()
     local tiles = {}
@@ -67,6 +69,7 @@ describe("stolen cargo", function()
     squirrels.debug_clear_surface(surface().index)
     clear_area()
     player().teleport(player_position, surface())
+    storage.squirrel_last_cleanup_tick = last_cleanup_tick
     storage.squirrel_incidents = {}
     storage.squirrel_retaliation = {}
     storage.squirrel_retaliation_feedback = {}
@@ -98,5 +101,21 @@ describe("stolen cargo", function()
       stashed = stashed + stash.get_inventory(defines.inventory.chest).get_item_count(ITEM)
     end
     assert.equal(4, stashed)
+  end)
+
+  it("spills when the squirrel vanishes without a removal event", function()
+    -- The game loop removes squirrels that are not near a player.
+    player().teleport(ORIGIN, surface())
+    local home = storage.squirrels[squirrel_id].home_position
+
+    -- destroy() raises no event, so nothing has spilled the cargo yet.
+    storage.squirrel_last_cleanup_tick = game.tick
+    squirrel_entity.destroy()
+    assert.equal(0, count_on_ground(home))
+
+    squirrels.debug_advance_runtime(constants.squirrel_cleanup_interval)
+
+    assert.is_nil(storage.squirrels[squirrel_id])
+    assert.equal(4, count_on_ground(home))
   end)
 end)
