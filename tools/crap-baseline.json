@@ -7,7 +7,6 @@
   "squirrel_madness/scripts/selection/squirrel.lua:describe_panel": 18,
   "squirrel_madness/scripts/selection/squirrel.lua:squirrel_selection.refresh": 60.9,
   "squirrel_madness/scripts/squirrels/debug.lua:debug.debug_report": 16,
-  "squirrel_madness/scripts/squirrels/decisions.lua:process_arrival": 21.7,
   "squirrel_madness/scripts/squirrels/stash.lua:ensure_stash": 18.9,
   "squirrel_madness/scripts/squirrels/view.lua:view.snapshot": 16,
   "squirrel_madness/scripts/storage.lua:storage_lib.ensure": 37

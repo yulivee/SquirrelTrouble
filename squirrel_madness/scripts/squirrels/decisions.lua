@@ -37,10 +37,6 @@ local resolve_target_reference = target_ops.resolve_target_reference
 local find_excursion_target = targeting.find_excursion_target
 local find_local_target = targeting.find_local_target
 
-local function resolve_target(record)
-  return resolve_target_reference(record.surface_index, record.target)
-end
-
 local function process_idle_decision(record, entity, tick)
   local fear_position = current_fear_position(record, tick)
   if fear_position then
@@ -50,26 +46,21 @@ local function process_idle_decision(record, entity, tick)
 
   local state, report = squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick)
   record.state = state
-  local origin_position = (entity and entity.valid and entity.position) or record.home_position
 
   if record.carrying then
     start_retreat(record, entity, tick)
     return
   end
 
-  local local_target, local_intent = find_local_target(record, state, report, tick, origin_position)
-  if local_target and local_intent then
+  local local_target, local_intent = find_local_target(record, state, report, tick, entity.position)
+  if local_target then
     start_target_run(record, entity, local_target, local_intent, tick)
     return
   end
 
-  local excursion_target, excursion_intent = find_excursion_target(record, state, report, tick, origin_position)
-  if excursion_target then
-    start_roam(record, entity, tick, report, excursion_target, excursion_intent)
-    return
-  end
-
-  start_roam(record, entity, tick, report)
+  -- Without an excursion target, the squirrel roams without a focus.
+  local excursion_target, excursion_intent = find_excursion_target(record, state, report, tick, entity.position)
+  start_roam(record, entity, tick, report, excursion_target, excursion_intent)
 end
 
 -- Returns whether the squirrel has reached the target of its excursion and now approaches it.
@@ -83,74 +74,65 @@ local function approach_excursion_target(record, entity, tick)
   return true
 end
 
-local function process_arrival(record, entity, tick)
-  local target_entity = resolve_target(record)
+local function is_due(record, entity, tick)
+  return tick >= record.action_due_tick
+    or (record.destination and reached_position(entity, record.destination, record.arrival_distance))
+end
 
-  if record.mode == "roam" then
-    if approach_excursion_target(record, entity, tick) then
-      return
-    end
-    enter_idle(record, entity, tick)
-    return
-  end
+local function inspect_chest(record, entity, tick)
+  record.mode = "inspect"
+  record.destination = nil
+  record.arrival_distance = nil
+  record.action_due_tick = tick + constants.squirrel_curious_pause_duration
+  stop_entity(entity)
+end
 
-  if record.mode == "approach" then
-    if not target_entity then
-      send_home(record, entity, tick)
-      return
-    end
+-- Also runs when the time for the walk is over, so the squirrel can still be away from its target.
+local function arrive_at_target(record, entity, tick)
+  local target_entity = resolve_target_reference(record.surface_index, record.target)
+  local target_type = target_entity and record.target.target_type
 
-    if record.target.target_type == "belt" then
-      start_belt_block(record, entity, target_entity, tick)
-      return
-    end
-
-    if record.target.target_type == "feeder" then
-      start_feeder_visit(record, entity, target_entity, tick)
-      return
-    end
-
-    if record.target.target_type == "chest" then
-      if record.intent == "steal" then
-        perform_chest_theft(record, entity, tick)
-      else
-        record.mode = "inspect"
-        record.destination = nil
-        record.arrival_distance = nil
-        record.action_due_tick = tick + constants.squirrel_curious_pause_duration
-        stop_entity(entity)
-      end
-      return
-    end
-
+  if target_type == "belt" then
+    start_belt_block(record, entity, target_entity, tick)
+  elseif target_type == "feeder" then
+    start_feeder_visit(record, entity, target_entity, tick)
+  elseif target_type == "chest" and record.intent == "steal" then
+    perform_chest_theft(record, entity, tick)
+  elseif target_type == "chest" then
+    inspect_chest(record, entity, tick)
+  else
     send_home(record, entity, tick)
-    return
-  end
-
-  if record.mode == "inspect" then
-    enter_idle(record, entity, tick)
-    return
-  end
-
-  if record.mode == "blocking" then
-    if record.intent == "inspect" then
-      finish_belt_inspection(record, entity, tick)
-    elseif record.intent == "feed" then
-      perform_feeder_visit(record, entity, tick)
-    else
-      perform_belt_theft(record, entity, tick)
-    end
-    return
-  end
-
-  if record.mode == "retreat" then
-    if deposit(record, entity) then
-      send_home(record, entity, tick)
-    else
-      enter_idle(record, entity, tick)
-    end
   end
 end
+
+-- The next step of a squirrel that sits on a belt or eats at a feeder. No intent means theft.
+local function continue_blocking(record, entity, tick)
+  if record.intent == "inspect" then
+    finish_belt_inspection(record, entity, tick)
+  elseif record.intent == "feed" then
+    perform_feeder_visit(record, entity, tick)
+  else
+    perform_belt_theft(record, entity, tick)
+  end
+end
+
+local function finish_retreat(record, entity, tick)
+  if deposit(record, entity) then
+    send_home(record, entity, tick)
+  else
+    enter_idle(record, entity, tick)
+  end
+end
+
+-- What a squirrel does in each mode when it arrives or when its time is over. The modes "idle" and
+-- "flee" are missing, because the update functions handle them.
+local ARRIVALS = {
+  roam = enter_idle,
+  approach = arrive_at_target,
+  inspect = enter_idle,
+  blocking = continue_blocking,
+  retreat = finish_retreat
+}
 
 -- Call it in every tick. It does nothing unless the squirrel flees.
 local function update_fleeing_squirrel(record, entity, tick)
@@ -159,41 +141,29 @@ local function update_fleeing_squirrel(record, entity, tick)
   end
 
   local fear_position = current_fear_position(record, tick)
-
   if not fear_position then
     process_idle_decision(record, entity, tick)
-  elseif
-    flee_is_stuck(record, entity, tick)
-    or
-    (record.destination and reached_position(entity, record.destination, record.arrival_distance))
-    or tick >= record.action_due_tick
-  then
+  elseif flee_is_stuck(record, entity, tick) or is_due(record, entity, tick) then
     start_flee(record, entity, tick, fear_position)
   end
 end
 
 -- Call it every squirrel_update_interval ticks, after update_fleeing_squirrel.
 local function update_squirrel(record, entity, tick)
-  if record.mode == "idle" and tick >= record.next_decision_tick then
-    process_idle_decision(record, entity, tick)
-  elseif record.mode == "roam" and approach_excursion_target(record, entity, tick) then -- luacheck: ignore 542
-    -- Roaming excursions commit to real targets once the squirrel reaches them.
-  elseif
-    record.mode == "roam"
-    and record.destination
-    and reached_position(entity, record.destination, record.arrival_distance)
-  then
-    process_arrival(record, entity, tick)
-  elseif record.mode == "roam" and tick >= record.action_due_tick then
-    enter_idle(record, entity, tick)
-  elseif tick >= record.action_due_tick then
-    process_arrival(record, entity, tick)
-  elseif
-    record.mode ~= "roam"
-    and record.destination
-    and reached_position(entity, record.destination, record.arrival_distance)
-  then
-    process_arrival(record, entity, tick)
+  if record.mode == "idle" then
+    if tick >= record.next_decision_tick then
+      process_idle_decision(record, entity, tick)
+    end
+    return
+  end
+
+  if record.mode == "roam" and approach_excursion_target(record, entity, tick) then
+    return
+  end
+
+  local arrive = ARRIVALS[record.mode]
+  if arrive and is_due(record, entity, tick) then
+    arrive(record, entity, tick)
   end
 end
 
