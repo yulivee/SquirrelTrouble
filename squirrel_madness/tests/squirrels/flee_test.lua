@@ -1,26 +1,17 @@
--- Behavioral tests for scripts/squirrels/flee.lua. Installs the submodule with
--- controllable stubs and lets a real squirrel choose its way on the real surface:
+-- Behavioral tests for scripts/squirrels/flee.lua. A real squirrel chooses its way on the real surface:
 -- how long the fear lasts, where the squirrel runs, and when it is stuck.
 
+local belt_ops = require("scripts.squirrels.belt")
 local constants = require("scripts.constants")
-local flee_module = require("scripts.squirrels.flee")
-local position_ops = require("scripts.squirrels.position")
+local excursion = require("scripts.squirrels.excursion")
+local flee = require("scripts.squirrels.flee")
+local target_ops = require("scripts.squirrels.target")
 
 -- The squirrel stands in the middle of a tile. The tests give all other places in tiles from there.
 local START = {x = 5200.5, y = 5200.5}
 local FIELD_RADIUS = 8
 
 local squirrel
-local flee
-local player_position
-local player_lookup
-local replacement
-local replacement_name
-local moved_entity, moved_to
-local stopped_entity
-local rendered_entity
-local belt_ride_cleared
-local focus_cleared
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -68,40 +59,6 @@ local function set_up()
 
   squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"})
   assert.is_not_nil(squirrel)
-
-  player_position, player_lookup = nil, nil
-  replacement, replacement_name = nil, nil
-  moved_entity, moved_to = nil, nil
-  stopped_entity, rendered_entity = nil, nil
-  belt_ride_cleared, focus_cleared = false, false
-
-  flee = flee_module.install({
-    clone_position = position_ops.clone,
-    position_with_offset = position_ops.with_offset,
-    player_position_for_index = function(surface_index, player_index)
-      player_lookup = {surface_index, player_index}
-      return player_position
-    end,
-    ensure_entity_variant = function(_, name)
-      replacement_name = name
-      return replacement
-    end,
-    clear_belt_ride = function()
-      belt_ride_cleared = true
-    end,
-    set_excursion_focus = function(_, position, target)
-      focus_cleared = position == nil and target == nil
-    end,
-    stop_entity = function(entity)
-      stopped_entity = entity
-    end,
-    sync_render = function(_, entity)
-      rendered_entity = entity
-    end,
-    move_entity = function(entity, destination)
-      moved_entity, moved_to = entity, destination
-    end
-  })
 end
 
 local function new_record(home)
@@ -121,6 +78,21 @@ local function assert_position(expected, actual)
       expected.x - START.x, expected.y - START.y, actual.x - START.x, actual.y - START.y
     )
   )
+end
+
+local function assert_walks_to(expected)
+  local command = squirrel.commandable.command
+  assert.equal(defines.command.go_to_location, command.type)
+  assert_position(expected, command.destination)
+end
+
+local function assert_stopped()
+  assert.equal(defines.command.stop, squirrel.commandable.command.type)
+end
+
+local function assert_shows_cargo(record, entity)
+  assert.is_not_nil(record.render_id)
+  assert.equal(entity, record.render_id.target.entity)
 end
 
 describe("squirrels.flee fear", function()
@@ -162,15 +134,22 @@ describe("squirrels.flee fear", function()
   end)
 
   it("follows the engineer and remembers the last place it saw", function()
+    local player = game.players[1]
+    local position_before = player.position
     local record = new_record()
     flee.set_squirrel_fear(record, engineer(), 1000)
 
-    player_position = at(4, 6)
-    assert_position(at(4, 6), flee.current_fear_position(record, 1100))
-    assert.same({surface().index, 3}, player_lookup)
+    -- Outside of the field, because clear_field would also destroy the engineer.
+    player.teleport(at(20, 6), surface())
+    record.feared_player_index = player.index
+    local seen = flee.current_fear_position(record, 1100)
+    player.teleport(position_before, surface())
 
-    player_position = nil
-    assert_position(at(4, 6), flee.current_fear_position(record, 1200))
+    assert_position(at(20, 6), seen)
+
+    -- This player does not exist.
+    record.feared_player_index = 99
+    assert_position(at(20, 6), flee.current_fear_position(record, 1200))
   end)
 
   it("needs an engineer who exists", function()
@@ -193,14 +172,13 @@ describe("squirrels.flee flight", function()
 
   it("runs toward home, one step at a time", function()
     local record = new_record(at(20, 0))
+    record.carrying = {name = "iron-plate", count = 1}
     flee.start_flee(record, squirrel, 1000, at(-3, 0))
 
     assert_position(at(32, 0), record.flee_goal_position)
     assert_position(at(4, 0), record.destination)
-    assert_position(at(4, 0), moved_to)
-    assert.equal(squirrel, moved_entity)
-    assert.equal(squirrel, rendered_entity)
-    assert.is_nil(stopped_entity)
+    assert_walks_to(at(4, 0))
+    assert_shows_cargo(record, squirrel)
   end)
 
   it("runs straight away from the engineer when it is at home", function()
@@ -239,12 +217,11 @@ describe("squirrels.flee flight", function()
   it("runs straight away when the engineer stands between it and its home", function()
     for _, distance in ipairs({5, 10, 16, 18, 40}) do
       local record = new_record(at(20, 0))
-      stopped_entity = nil
       flee.start_flee(record, squirrel, 1000, at(distance, 0))
 
       assert_position(at(-32, 0), record.flee_goal_position)
       assert_position(at(-3, 0), record.destination)
-      assert.is_nil(stopped_entity)
+      assert_walks_to(at(-3, 0))
     end
   end)
 
@@ -262,7 +239,7 @@ describe("squirrels.flee flight", function()
     record.flee_goal_position = at(3, 0)
     flee.start_flee(record, squirrel, 1000, at(20, 0))
     assert.is_nil(record.destination)
-    assert.equal(squirrel, stopped_entity)
+    assert_stopped()
     assert_position(at(3, 0), record.flee_goal_position)
 
     record.flee_goal_position = at(4, 0)
@@ -323,12 +300,12 @@ describe("squirrels.flee flight", function()
   it("stands still when no way is free", function()
     wall_in({})
     local record = new_record(at(20, 0))
+    record.carrying = {name = "iron-plate", count = 1}
     flee.start_flee(record, squirrel, 1000, at(-3, 0))
 
     assert.is_nil(record.destination)
-    assert.is_nil(moved_entity)
-    assert.equal(squirrel, stopped_entity)
-    assert.equal(squirrel, rendered_entity)
+    assert_stopped()
+    assert_shows_cargo(record, squirrel)
     assert.equal("flee", record.mode)
   end)
 
@@ -352,14 +329,18 @@ describe("squirrels.flee flight", function()
     flee.start_flee(record, squirrel, 1000, at(-20, 0))
 
     assert.is_nil(record.destination)
-    assert.equal(squirrel, stopped_entity)
+    assert_stopped()
   end)
 
   it("drops what it was doing", function()
     local record = new_record(at(20, 0))
+    local belt = surface().create_entity({name = "transport-belt", position = START, force = "player"})
+    local target = target_ops.serialize_target(belt, "belt", "iron-plate", 1)
     record.roam_step = 4
     record.intent = "steal"
-    record.target = {kind = "belt"}
+    record.target = target
+    excursion.set_excursion_focus(record, target, "steal")
+    belt_ops.begin_belt_ride(record, squirrel, belt, 900)
     record.feeder_nibbles_remaining = 2
     record.blocking_until_tick = 5000
     flee.start_flee(record, squirrel, 1000, at(-3, 0))
@@ -370,8 +351,10 @@ describe("squirrels.flee flight", function()
     assert.is_nil(record.target)
     assert.is_nil(record.feeder_nibbles_remaining)
     assert.is_nil(record.blocking_until_tick)
-    assert.is_true(belt_ride_cleared)
-    assert.is_true(focus_cleared)
+    assert.is_nil(record.belt_ride)
+    assert.is_false(belt.disabled_by_script)
+    assert.is_nil(record.excursion_target)
+    assert.is_nil(record.excursion_intent)
   end)
 
   it("plans the next step after 8 ticks, or earlier when the fear ends", function()
@@ -391,16 +374,20 @@ describe("squirrels.flee flight", function()
   end)
 
   it("flees with the entity that replaces a squirrel of another variant", function()
-    replacement = surface().create_entity({
-      name = constants.names.squirrel, position = at(0, 3), force = "neutral"
-    })
-    local record = new_record(at(20, 3))
-    flee.start_flee(record, squirrel, 1000, at(-3, 3))
+    squirrel.destroy()
+    local sitting = surface().create_entity({name = constants.names.squirrel_sitting, position = START, force = "neutral"})
+    local record = new_record(at(20, 0))
+    record.entity = sitting
+    record.carrying = {name = "iron-plate", count = 1}
+    flee.start_flee(record, sitting, 1000, at(-3, 0))
 
-    assert.equal(constants.names.squirrel, replacement_name)
-    assert.equal(replacement, moved_entity)
-    assert.equal(replacement, rendered_entity)
-    assert_position(at(4, 3), record.destination)
+    assert.is_false(sitting.valid)
+    squirrel = record.entity
+    assert.equal(constants.names.squirrel, squirrel.name)
+    assert_position(at(4, 0), record.destination)
+    assert_walks_to(at(4, 0))
+    assert_shows_cargo(record, squirrel)
+    storage.squirrel_entity_index[squirrel.unit_number] = nil
   end)
 end)
 

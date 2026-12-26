@@ -1,12 +1,12 @@
+-- Tests that cross several parts: a theft from the belt to the stash, and a player who selects or steps on
+-- a squirrel. Tests of a single part sit next to it, for example in tests/squirrels/.
+
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
-local squirrels = require("scripts.squirrels.module")
 local theft_scene = require("tests.squirrels.theft_scene")
 
-local BARREN_ORIGIN = {x = 1232, y = 80}
 local FOREST_ORIGIN = {x = 1296, y = 144}
 local BELT_ORIGIN = {x = 1360, y = 144}
-local CHEST_ORIGIN = {x = 1424, y = 144}
 local TREE_NAME = "tree-01"
 local create_belt_line = theft_scene.create_belt_line
 local fell_trees = theft_scene.fell_trees
@@ -84,29 +84,6 @@ local function fill_region_with_forest(region_x, region_y, spacing)
   return trees
 end
 
-local function fill_chunk_with_forest(chunk_x, chunk_y, spacing)
-  local area = {
-    left_top = {x = chunk_x * constants.chunk_size, y = chunk_y * constants.chunk_size},
-    right_bottom = {
-      x = (chunk_x * constants.chunk_size) + constants.chunk_size,
-      y = (chunk_y * constants.chunk_size) + constants.chunk_size
-    }
-  }
-  local trees = {}
-  local step = spacing or 5
-
-  for x = area.left_top.x + 4, area.right_bottom.x - 4, step do
-    for y = area.left_top.y + 4, area.right_bottom.y - 4, step do
-      trees[#trees + 1] = track_entity(surface().create_entity({
-        name = TREE_NAME,
-        position = {x = x, y = y}
-      }))
-    end
-  end
-
-  return trees
-end
-
 local function prepare_origin(origin)
   surface().request_to_generate_chunks(origin, 2)
   surface().force_generate_chunk_requests()
@@ -168,10 +145,8 @@ before_each(function()
   spawned_entities = {}
   surface().clear_pollution()
   reset_runtime_storage()
-  prepare_origin(BARREN_ORIGIN)
   prepare_origin(FOREST_ORIGIN)
   prepare_origin(BELT_ORIGIN)
-  prepare_origin(CHEST_ORIGIN)
   player().teleport({x = 0, y = 0}, surface())
   local inventory = player().get_main_inventory()
   if inventory then
@@ -200,211 +175,6 @@ after_each(function()
 end)
 
 describe("milestone 4 squirrel nuisance runtime", function()
-  it("seeds initial squirrel presence during chunk generation for forested chunks", function()
-    local chunk_x = math.floor(FOREST_ORIGIN.x / constants.chunk_size)
-    local chunk_y = math.floor(FOREST_ORIGIN.y / constants.chunk_size)
-
-    fill_chunk_with_forest(chunk_x, chunk_y, 5)
-
-    local created = remote.call(constants.mod_name, "debug_seed_squirrel_chunk", surface().index, chunk_x, chunk_y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.equal(1, created)
-    assert.equal(1, #report.squirrels)
-  end)
-
-  it("spawns visible squirrels only in eligible forest-edge regions", function()
-    local barren = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BARREN_ORIGIN.x, BARREN_ORIGIN.y)
-
-    spawn_forest(18, FOREST_ORIGIN)
-    local created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.equal(0, barren)
-    assert.is_true(created >= 2)
-    assert.equal(created, #report.squirrels)
-  end)
-
-  it("scales regional squirrel population with forest density", function()
-    spawn_forest(12, BARREN_ORIGIN)
-
-    local dense_coord = regions.position_to_region_coord(FOREST_ORIGIN)
-    fill_region_with_forest(dense_coord.x, dense_coord.y, 5)
-
-    local sparse_created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BARREN_ORIGIN.x, BARREN_ORIGIN.y)
-    local dense_created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-
-    assert.is_true(sparse_created >= 2)
-    assert.is_true(dense_created > sparse_created)
-  end)
-
-  it("refills active squirrel populations gradually instead of spawning a full region burst", function()
-    spawn_forest(18, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-    remote.call(constants.mod_name, "force_recompute_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-
-    squirrels.on_tick(constants.squirrel_update_interval)
-    local first = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    squirrels.on_tick(constants.squirrel_update_interval * 2)
-    local second = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.equal(1, #first.squirrels)
-    assert.is_true(#second.squirrels >= 2)
-  end)
-
-  it("prefers spawning squirrels outside the player's immediate view when the forest has space", function()
-    local coord = regions.position_to_region_coord(FOREST_ORIGIN)
-
-    fill_region_with_forest(coord.x, coord.y, 6)
-    player().teleport({
-      x = FOREST_ORIGIN.x + 8,
-      y = FOREST_ORIGIN.y + 8
-    }, surface())
-
-    local created = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.is_true(created >= 1)
-    assert.is_true(#report.squirrels >= 1)
-
-    for _, squirrel in ipairs(report.squirrels) do
-      local dx = squirrel.position.x - player().position.x
-      local dy = squirrel.position.y - player().position.y
-      local distance_squared = (dx * dx) + (dy * dy)
-
-      assert.is_true(distance_squared >= (constants.squirrel_spawn_relaxed_player_buffer ^ 2))
-    end
-  end)
-
-  it("keeps spawned squirrels present across multiple runtime updates", function()
-    spawn_forest(24, FOREST_ORIGIN)
-    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    player().teleport(FOREST_ORIGIN, surface())
-
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local before_ids = {}
-
-    for _, squirrel in ipairs(before.squirrels) do
-      before_ids[squirrel.squirrel_id] = true
-    end
-
-    local after = remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      constants.squirrel_move_timeout + constants.squirrel_decision_interval + 180
-    )
-
-    assert.is_true(#before.squirrels >= 2)
-    assert.is_true(#after.squirrels >= #before.squirrels)
-
-    for _, squirrel in ipairs(after.squirrels) do
-      before_ids[squirrel.squirrel_id] = nil
-    end
-
-    assert.equal(0, table_size(before_ids))
-  end)
-
-  it("tracks calm, curious, mischievous, agitated, and grieving state selection", function()
-    local trees = spawn_forest(18, FOREST_ORIGIN)
-
-    assert.equal("calm", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y))
-
-    regions.note_tree_loss(surface().index, trees[1].position, 1, game.tick)
-    trees[1].destroy()
-    assert.equal("curious", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y))
-
-    for index = 2, 4 do
-      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
-      trees[index].destroy()
-    end
-    assert.equal("mischievous", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y))
-
-    for index = 5, 8 do
-      regions.note_tree_loss(surface().index, trees[index].position, 1, game.tick)
-      trees[index].destroy()
-    end
-    assert.equal("agitated", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y))
-
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 2, FOREST_ORIGIN.y + 2)
-
-    assert.is_number(squirrel_id)
-    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", squirrel_id))
-    assert.equal("grieving", remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y))
-  end)
-
-  it("shows and clears the feeder protection-radius overlay for the selecting player", function()
-    spawn_forest(18, BELT_ORIGIN)
-    local feeder = track_entity(surface().create_entity({
-      name = constants.names.feeder,
-      position = {x = BELT_ORIGIN.x + 9, y = BELT_ORIGIN.y + 2},
-      force = game.forces.player
-    }))
-    local inventory = feeder.get_inventory(defines.inventory.chest)
-
-    assert.is_not_nil(inventory)
-    assert.equal(constants.stocked_feeder_threshold, inventory.insert({
-      name = constants.names.nut,
-      count = constants.stocked_feeder_threshold
-    }))
-
-    local shown = remote.call(
-      constants.mod_name,
-      "debug_show_feeder_overlay",
-      player().index,
-      surface().index,
-      feeder.position.x,
-      feeder.position.y
-    )
-    local overlay = remote.call(constants.mod_name, "debug_get_feeder_overlay_state", player().index)
-
-    assert.is_table(shown)
-    assert.is_true(shown.stocked)
-    assert.is_table(overlay)
-    assert.is_true(overlay.stocked)
-    assert.equal(constants.squirrel_feeder_protection_radius, overlay.radius)
-    assert.equal(2, overlay.render_count)
-
-    assert.is_true(remote.call(constants.mod_name, "debug_clear_feeder_overlay", player().index))
-    assert.is_nil(remote.call(constants.mod_name, "debug_get_feeder_overlay_state", player().index))
-  end)
-
-  it("shows and clears squirrel local and belt-interest overlays for the selecting player", function()
-    spawn_forest(18, FOREST_ORIGIN)
-
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 4, FOREST_ORIGIN.y + 4)
-    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-    local original = constants.debug_squirrel_selection_overlay
-
-    assert.is_number(squirrel_id)
-    assert.is_table(snapshot)
-
-    constants.debug_squirrel_selection_overlay = true
-
-    local shown = remote.call(
-      constants.mod_name,
-      "debug_show_squirrel_overlay",
-      player().index,
-      surface().index,
-      snapshot.position.x,
-      snapshot.position.y
-    )
-    local overlay = remote.call(constants.mod_name, "debug_get_squirrel_overlay_state", player().index)
-
-    assert.is_table(shown)
-    assert.is_table(overlay)
-    assert.equal(shown.local_radius, overlay.local_radius)
-    assert.equal(shown.belt_interest_radius, overlay.belt_interest_radius)
-    assert.is_true(overlay.belt_interest_radius > overlay.local_radius)
-    assert.equal(shown.state, overlay.state)
-    assert.equal(2, overlay.render_count)
-
-    assert.is_true(remote.call(constants.mod_name, "debug_clear_squirrel_overlay", player().index))
-    assert.is_nil(remote.call(constants.mod_name, "debug_get_squirrel_overlay_state", player().index))
-
-    constants.debug_squirrel_selection_overlay = original
-  end)
-
   it("keeps a clicked squirrel selected when the cursor moves across nearby entities", function()
     spawn_forest(18, FOREST_ORIGIN)
     local belts = create_belt_line({x = FOREST_ORIGIN.x + 10, y = FOREST_ORIGIN.y + 6}, 4, "iron-plate", 0)
@@ -465,34 +235,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
 
     assert.is_table(reaffirmed)
     assert.equal(constants.names.squirrel_sitting, reaffirmed.name)
-  end)
-
-  it("suppresses squirrel selection overlays when the debug flag is disabled", function()
-    spawn_forest(18, FOREST_ORIGIN)
-
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 4, FOREST_ORIGIN.y + 4)
-    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-    local original = constants.debug_squirrel_selection_overlay
-
-    assert.is_number(squirrel_id)
-    assert.is_table(snapshot)
-
-    constants.debug_squirrel_selection_overlay = false
-
-    local shown = remote.call(
-      constants.mod_name,
-      "debug_show_squirrel_overlay",
-      player().index,
-      surface().index,
-      snapshot.position.x,
-      snapshot.position.y
-    )
-    local overlay = remote.call(constants.mod_name, "debug_get_squirrel_overlay_state", player().index)
-
-    constants.debug_squirrel_selection_overlay = original
-
-    assert.is_nil(shown)
-    assert.is_nil(overlay)
   end)
 
   it("lets pressured squirrels range outward and raid nearby belts in an active forest-edge region", function()
@@ -594,19 +336,6 @@ describe("milestone 4 squirrel nuisance runtime", function()
     end)
   end)
 
-  it("exposes remote/debug inspection for squirrel state and local nuisance actions", function()
-    spawn_forest(18, FOREST_ORIGIN)
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.is_number(squirrel_id)
-    assert.equal(1, #report.squirrels)
-    assert.equal(squirrel_id, report.squirrels[1].squirrel_id)
-    assert.is_string(report.squirrels[1].state)
-    assert.is_string(report.squirrels[1].mode)
-    assert.is_table(report.squirrels[1].position)
-  end)
-
   it("treats walking onto a squirrel as rough handling and makes it flee", function()
     spawn_forest(18, FOREST_ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 6, FOREST_ORIGIN.y + 2)
@@ -640,146 +369,5 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_not_nil(snapshot_after.destination)
     assert.is_true(snapshot_after.destination.x > snapshot_before.position.x)
     assert.is_true(after.rough_handling_penalty > before.rough_handling_penalty)
-  end)
-
-  it("can clear all squirrels on a surface in one debug call", function()
-    spawn_forest(24, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local destroyed = remote.call(constants.mod_name, "debug_clear_surface_squirrels", surface().index)
-    local after = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.is_true(#before.squirrels >= 2)
-    assert.equal(#before.squirrels, destroyed)
-    assert.equal(0, #after.squirrels)
-  end)
-
-  it("replenishes regional squirrel population after a squirrel is removed", function()
-    spawn_forest(24, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.is_true(#before.squirrels >= 2)
-    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", before.squirrels[1].squirrel_id))
-
-    local after_loss = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local replenished = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    local final = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    assert.equal(#before.squirrels - 1, #after_loss.squirrels)
-    assert.equal(1, replenished)
-    assert.equal(#before.squirrels, #final.squirrels)
-  end)
-
-  it("culls squirrels outside the active player region set", function()
-    spawn_forest(24, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-
-    player().teleport({x = 0, y = 0}, surface())
-
-    local after = remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      constants.squirrel_update_interval
-    )
-
-    assert.is_true(#before.squirrels >= 2)
-    assert.equal(0, #after.squirrels)
-  end)
-
-  it("throttles the invalid-squirrel safety sweep instead of scanning every tick", function()
-    spawn_forest(18, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local entity = surface().find_entities_filtered({
-      position = report.squirrels[1].position,
-      name = constants.names.squirrel,
-      limit = 1
-    })[1]
-
-    assert.is_number(squirrel_id)
-    assert.is_not_nil(entity)
-
-    local baseline_tick = game.tick
-    entity.destroy()
-    storage.squirrel_last_cleanup_tick = baseline_tick
-
-    assert.is_not_nil(storage.squirrels[squirrel_id])
-    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_update_interval)
-    assert.equal(baseline_tick, storage.squirrel_last_cleanup_tick)
-    assert.is_not_nil(storage.squirrels[squirrel_id])
-
-    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_cleanup_interval)
-
-    assert.is_true(storage.squirrel_last_cleanup_tick > baseline_tick)
-    assert.is_nil(storage.squirrels[squirrel_id])
-  end)
-
-  it("spills carried loot when a squirrel vanishes without a removal event", function()
-    spawn_forest(12, FOREST_ORIGIN)
-    player().teleport(FOREST_ORIGIN, surface())
-
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
-    local record = storage.squirrels[squirrel_id]
-
-    assert.is_not_nil(record)
-
-    local report = remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index)
-    local entity = surface().find_entities_filtered({
-      position = report.squirrels[1].position,
-      name = constants.names.squirrel,
-      limit = 1
-    })[1]
-
-    assert.is_not_nil(entity)
-
-    -- hard-won cargo: the case that hurts most if it disappears
-    record.carrying = {name = "automation-science-pack", count = 4}
-
-    local home = {x = record.home_position.x, y = record.home_position.y}
-
-    for _, item in ipairs(surface().find_entities_filtered({
-      name = "item-on-ground",
-      position = home,
-      radius = 12
-    })) do
-      item.destroy()
-    end
-
-    -- destroy() raises no event, so nothing has spilled the cargo yet
-    local baseline_tick = game.tick
-    entity.destroy()
-    storage.squirrel_last_cleanup_tick = baseline_tick
-
-    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_cleanup_interval)
-
-    assert.is_nil(storage.squirrels[squirrel_id])
-
-    local recovered = 0
-    for _, item in ipairs(surface().find_entities_filtered({
-      name = "item-on-ground",
-      position = home,
-      radius = 12
-    })) do
-      if item.stack and item.stack.valid_for_read and item.stack.name == "automation-science-pack" then
-        recovered = recovered + item.stack.count
-      end
-      item.destroy()
-    end
-
-    assert.equal(4, recovered)
-  end)
-
-  it("keeps the relocation custom input registered for squirrel control", function()
-    assert.is_not_nil(prototypes.custom_input[constants.names.relocation_input])
   end)
 end)

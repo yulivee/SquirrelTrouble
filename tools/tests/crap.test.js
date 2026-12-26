@@ -87,7 +87,7 @@ test("--update-baseline refuses new and worse functions and keeps the file", () 
     const { status, stdout } = spawnSync(process.execPath, [script, lcovPath, "--update-baseline"], { encoding: "utf8" });
 
     assert.equal(status, 1);
-    assert.match(stdout, /squirrels\.on_tick/);
+    assert.match(stdout, /squirrel_selection\.refresh/);
     assert.equal(fs.readFileSync(baselinePath, "utf8"), before);
   } finally {
     fs.writeFileSync(baselinePath, before);
