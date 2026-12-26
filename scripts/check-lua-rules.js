@@ -189,7 +189,17 @@ function checkFile(file, ast, { ensured, removed }) {
 // Takes {path inside the mod: source}, returns [{file, line, column, message}].
 function checkRules(sources) {
   const keys = storageKeys(parse(sources[STORAGE_FILE] ?? ""));
-  return Object.entries(sources).flatMap(([file, source]) => checkFile(file, parse(source), keys));
+  return Object.entries(sources).flatMap(([file, source]) => {
+    let ast;
+    try {
+      ast = parse(source);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      const message = `${error.message.replace(/^\[.*?\] /, "")}. Factorio runs Lua 5.2, without later syntax such as // and bitwise operators.`;
+      return [{ file, line: error.line, column: error.column + 1, message }];
+    }
+    return checkFile(file, ast, keys);
+  });
 }
 
 module.exports = { checkRules };
