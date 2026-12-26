@@ -25,7 +25,8 @@ Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistak
 
 - `ensure()` in `scripts/storage.lua` gives each key its default value: `storage.key = storage.key or default`. `on_init`, `on_configuration_changed`, and the periodic refresh call it. When you remove a key, set it to `nil` there, so that old saves drop it.
 - `on_load` may only read `storage`, and `game` does not exist there. Use it for one thing: to register an event handler again that was registered under a condition. A player who joins a multiplayer game runs only `control.lua` and `on_load`, so a missing registration causes a desync.
-- When existing saves must get new or repaired data, read [old-saves.md](old-saves.md) first.
+- Store the `LuaEntity` itself, not its unit number: the game cannot find most entities by it.
+- Before you change the shape of stored data, read [old-saves.md](old-saves.md).
 
 ## Entities, players and surfaces
 
@@ -43,7 +44,7 @@ A localised string takes at most **20 parameters**, without the key. For more, n
 
 ## Looking up the API
 
-Before you call an API that the mod does not call yet, or one that the changelog lists as changed, look it up in this order. Without a local Factorio install, read [api-online.md](api-online.md).
+Before you call an API that the mod does not call yet, or one that the changelog lists as changed, look it up in this order. [api-online.md](api-online.md) has the addresses for a machine without Factorio, and links that also help with one: what Factorio adds to Lua, the names of all base game prototypes, and other mods.
 
 1. Context7, to find the API and what it does: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`. Its snippets are partly rewritten summaries, so exact types and signatures can be wrong.
 2. The local HTML docs, for exact types and signatures. They always match the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`.
@@ -55,6 +56,7 @@ Before you call an API that the mod does not call yet, or one that the changelog
 - Fix the cause of a finding, usually with a type annotation. Turn a finding off only on its own line, with the reason in a comment, and never `undefined-field`: it finds misspelled field names. When a finding makes no sense, read [emmylua-quirks.md](emmylua-quirks.md).
 - In `scripts/` and `prototypes/`, annotate every function with `---@param` and `---@return`. The type check does not see a missing annotation of a function that is a table field or has no parameters. A callback inside a call, such as the comparator of `table.sort`, gets its types from the call.
 - Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it, and use it for every parameter that takes the table, for example `RegionReport`. An untyped value is `any`, and no check sees a misspelled field of it. Do not write `any` to get around a finding.
+- EmmyLua does not find a misspelled field behind an optional field without a check for `nil` first: `record.target.item_namee` passes, but after `if record.target then` it is a finding.
 - Use `MapPosition` for a position that a function takes, and `MapPosition.struct` for one that it stores or returns: only this one promises `x` and `y`. For an area with such corners, return `Area` from `scripts/util/position.lua`.
 
 ## FactorioTest
