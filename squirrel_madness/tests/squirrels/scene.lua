@@ -8,7 +8,7 @@ M.BELT_ORIGIN = {x = 1360, y = 144}
 M.CHEST_ORIGIN = {x = 1424, y = 144}
 
 local TREE_NAME = "tree-01"
-local spawned_entities
+local spawned_entities = {}
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]

@@ -1,6 +1,7 @@
 -- What a squirrel does next: idle, go home, retreat, roam, or approach a target. The caller has already
 -- decided. Each of these functions ends what the squirrel did before. All except start_retreat can
 -- replace the entity, so callers must read record.entity afterwards.
+-- stop_activity is for the files that start an activity at a target.
 
 local constants = require("scripts.constants")
 local belt_ops = require("scripts.squirrels.belt")
@@ -119,5 +120,6 @@ return {
   send_home = send_home,
   start_retreat = start_retreat,
   start_roam = start_roam,
-  start_target_run = start_target_run
+  start_target_run = start_target_run,
+  stop_activity = stop_activity
 }
