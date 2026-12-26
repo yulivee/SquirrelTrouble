@@ -16,6 +16,7 @@ local TICK = 100000
 local squirrel
 local targeting
 local theft_available
+local theft_check
 local started_run
 
 local function surface()
@@ -65,12 +66,14 @@ local function set_up()
   assert.is_not_nil(squirrel)
 
   theft_available = true
+  theft_check = nil
   started_run = nil
 
   targeting = targeting_module.install({
     CHEST_TYPES = {container = true, ["logistic-container"] = true},
     get_target_cooldowns = storage_ops.get_target_cooldowns,
-    theft_is_available = function()
+    theft_is_available = function(record, tick)
+      theft_check = {record = record, tick = tick}
       return theft_available
     end,
     start_target_run = function(record, entity, target, intent, tick)
@@ -124,6 +127,7 @@ end
 
 local function assert_commits(record, expected)
   local tick = expected.tick or TICK
+  theft_check = nil
   started_run = nil
 
   assert.is_true(targeting.maybe_commit_roam_target(record, squirrel, tick))
@@ -137,6 +141,13 @@ local function assert_commits(record, expected)
   assert.equal(expected.count, started_run.target.count)
   assert.equal(expected.intent, started_run.intent)
   assert.equal(tick, started_run.tick)
+
+  -- A calm squirrel eats from a feeder without a theft check.
+  if expected.intent ~= "feed" then
+    assert.is_not_nil(theft_check)
+    assert.equal(record, theft_check.record)
+    assert.equal(tick, theft_check.tick)
+  end
 end
 
 local function assert_gives_up(record)
@@ -182,9 +193,45 @@ describe("squirrels.targeting arrival on a roam", function()
     })
   end)
 
-  it("commits to eating one nut from a feeder", function()
+  -- Iron and copper plates are equally desirable, so only the focus decides.
+  it("prefers the item on the belt that it set out for", function()
+    set_habitat_pressure(constants.squirrel_mischief_pressure)
+    local belt = place_belt("iron-plate")
+    assert.is_true(belt.get_transport_line(2).insert_at(0.5, {name = "copper-plate", count = 1}))
+
+    for _, item_name in ipairs({"iron-plate", "copper-plate"}) do
+      assert_commits(roaming_to(belt, "belt", item_name, "steal"), {
+        entity = belt, target_type = "belt", item_name = item_name, count = 1, intent = "steal"
+      })
+    end
+  end)
+
+  it("prefers the item in the chest that it set out for", function()
+    set_habitat_pressure(constants.squirrel_chest_pressure_threshold)
+    local chest, inventory = place_filled("wooden-chest", "iron-plate", 5)
+    assert.equal(5, inventory.insert({name = "copper-plate", count = 5}))
+
+    for _, item_name in ipairs({"iron-plate", "copper-plate"}) do
+      assert_commits(roaming_to(chest, "chest", item_name, "steal"), {
+        entity = chest, target_type = "chest", item_name = item_name, count = 5, intent = "steal"
+      })
+    end
+  end)
+
+  it("raids a chest although a stocked feeder is near", function()
+    set_habitat_pressure(constants.squirrel_chest_pressure_threshold)
+    local chest = place_filled("wooden-chest", "iron-gear-wheel", 5)
+    place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))
+    local record = roaming_to(chest, "chest", "iron-gear-wheel", "steal")
+
+    assert_commits(record, {
+      entity = chest, target_type = "chest", item_name = "iron-gear-wheel", count = 5, intent = "steal"
+    })
+  end)
+
+  it("commits to eating one nut from a stocked feeder", function()
     set_habitat_pressure(0)
-    local feeder = place_filled(constants.names.feeder, constants.names.nut, 5)
+    local feeder = place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold)
     local record = roaming_to(feeder, "feeder", constants.names.nut, "feed")
 
     assert_commits(record, {
@@ -252,6 +299,17 @@ describe("squirrels.targeting gives up on arrival", function()
     targeting.note_target_cooldown(belt, TICK)
     expected.tick = TICK + constants.squirrel_target_cooldown
     assert_commits(record, expected)
+
+    assert_gives_up(record)
+  end)
+
+  it("while the target is on cooldown, also before it arrives", function()
+    local belt, record = arrive_at_belt()
+    assert.is_true(squirrel.teleport(at(1.5, 0)))
+    assert.is_false(targeting.maybe_commit_roam_target(record, squirrel, TICK))
+    assert.is_not_nil(record.excursion_target)
+
+    targeting.note_target_cooldown(belt, TICK)
 
     assert_gives_up(record)
   end)
