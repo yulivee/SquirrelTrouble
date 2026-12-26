@@ -445,6 +445,22 @@ describe("runtime entity removal", function()
     assert.equal(1, report_at(ORIGIN).recent_tree_loss)
   end)
 
+  it("keeps the regrowth of a picked nut tree when a player removes ghosts on the same spot", function()
+    local tree = spawn(constants.names.nut_tree_harvested, at(3.5, 0.5), {force = "neutral"})
+    storage.harvested_nut_trees = {
+      {surface_index = surface().index, position = tree.position, mature_tick = game.tick + 1000}
+    }
+
+    for ghost_name, inner_name in pairs({["entity-ghost"] = "wooden-chest", ["tile-ghost"] = "concrete"}) do
+      local ghost = surface().create_entity({
+        name = ghost_name, inner_name = inner_name, position = tree.position, force = player().force
+      })
+      assert.same(tree.position, ghost.position)
+      assert.is_true(player().mine_entity(ghost, true))
+      assert.equal(1, table_size(storage.harvested_nut_trees), ghost_name)
+    end
+  end)
+
   it("shows the deforestation hint after a player mines three trees", function()
     local function mine_tree(dx)
       assert.is_true(player().mine_entity(spawn("tree-01", at(dx, 0), {force = "neutral"}), true))
