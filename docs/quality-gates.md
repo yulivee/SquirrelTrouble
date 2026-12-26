@@ -45,6 +45,16 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 4. Run `npm run test:mutation -- squirrel_madness/scripts/util/position.lua`. The setup is done when the output ends with `Mutation score:`.
 
+## Dashboard
+
+<https://yulivee.github.io/SquirrelTrouble/> shows how the test count, the line coverage, and the CRAP scores develop. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge.
+
+- [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last test run. It also runs on pull requests, where the `metrics` artifact of the run holds the result.
+- [publish-metrics.sh](../scripts/publish-metrics.sh) adds them to `history.jsonl` on the `metrics` branch. This branch holds the only copy of the history, so do not delete it.
+- [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put a `history.jsonl` next to it and serve the folder, for example with `npx http-server tools/dashboard`. Do not commit that file.
+
+The coverage counts only lines inside functions. A function that no test calls counts with all its lines as not covered.
+
 ## CRAP check
 
 The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
