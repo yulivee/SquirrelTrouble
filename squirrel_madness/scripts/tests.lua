@@ -5,6 +5,7 @@ require("tests.coverage")
 
 require("tests.smoke_test")
 require("tests.storage_test")
+require("tests.runtime_test")
 require("tests.living_trees_test")
 require("tests.relocation_test")
 require("tests.milestone0_test")
