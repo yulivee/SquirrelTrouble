@@ -1,13 +1,12 @@
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
-local flee_module = require("scripts.squirrels.flee")
+local flee = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local excursion_ops = require("scripts.squirrels.excursion")
 local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
 local targeting = require("scripts.squirrels.targeting")
-local render_ops = require("scripts.squirrels.render")
 local carrying_ops = require("scripts.squirrels.carrying")
 local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
@@ -39,8 +38,6 @@ local function is_squirrel_entity(entity)
 end
 
 local clone_position = position_ops.clone
-local player_position_for_index = position_ops.player_position_for_index
-local position_with_offset = position_ops.with_offset
 local reached_position = position_ops.reached_position
 
 local active_region_key = storage_ops.active_region_key
@@ -85,8 +82,6 @@ clear_belt_ride = belt_ops.clear_belt_ride
 local advance_belt_ride = belt_ops.advance_belt_ride
 local advance_active_belt_riders = belt_ops.advance_active_belt_riders
 
-local sync_render = render_ops.sync_render
-
 local set_record_stash = stash_ops.set_record_stash
 local inventory_total_count = stash_ops.inventory_total_count
 
@@ -97,14 +92,10 @@ local remove_record = record_ops.remove_record
 local index_record = record_ops.index_record
 local unindex_record = record_ops.unindex_record
 
-local ensure_entity_variant = variant_ops.ensure_entity_variant
-
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
-local move_entity = movement_ops.move_entity
 local stop_entity = movement_ops.stop_entity
 
-local set_excursion_focus = excursion_ops.set_excursion_focus
 local enter_idle = modes.enter_idle
 local send_home = modes.send_home
 local start_retreat = modes.start_retreat
@@ -142,22 +133,10 @@ local function chunk_area(chunk_position)
   }
 end
 
-local flee_ops = flee_module.install({
-  clone_position = clone_position,
-  player_position_for_index = player_position_for_index,
-  position_with_offset = position_with_offset,
-  ensure_entity_variant = ensure_entity_variant,
-  clear_belt_ride = clear_belt_ride,
-  set_excursion_focus = set_excursion_focus,
-  stop_entity = stop_entity,
-  sync_render = sync_render,
-  move_entity = move_entity
-})
-
-local current_fear_position = flee_ops.current_fear_position
-local set_squirrel_fear = flee_ops.set_squirrel_fear
-local flee_is_stuck = flee_ops.flee_is_stuck
-local start_flee = flee_ops.start_flee
+local current_fear_position = flee.current_fear_position
+local set_squirrel_fear = flee.set_squirrel_fear
+local flee_is_stuck = flee.flee_is_stuck
+local start_flee = flee.start_flee
 
 local deposit = carrying_ops.deposit
 local spill = carrying_ops.spill
