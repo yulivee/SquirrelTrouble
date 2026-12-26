@@ -25,6 +25,7 @@ local function spawn(name, x_offset)
     force = game.forces.player
   })
   assert.is_not_nil(entity)
+  ---@cast entity -?
   spawned[#spawned + 1] = entity
   return entity
 end

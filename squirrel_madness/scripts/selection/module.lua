@@ -17,6 +17,8 @@ function selection.reset()
   squirrel.reset()
 end
 
+---@param player LuaPlayer?
+---@param tick integer
 function selection.update_for_player(player, tick)
   if not (player and player.valid) then
     return
@@ -34,10 +36,12 @@ function selection.update_for_player(player, tick)
   end
 end
 
+---@param tick integer
 function selection.refresh_locked_squirrel_selections(tick)
   squirrel.refresh_locked(tick)
 end
 
+---@param tick integer
 function selection.refresh_overlays(tick)
   if tick % constants.survey_overlay_refresh_interval ~= 0 then
     return

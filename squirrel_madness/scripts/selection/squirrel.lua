@@ -8,17 +8,62 @@ local technologies = require("scripts.util.technologies")
 local LOCK_REFRESH_INTERVAL_TICKS = 10
 local LOCK_CLEAR_GRACE_TICKS = 20
 
+-- While a lock is there, the squirrel stays selected although the cursor has left it.
+---@class SquirrelSelectionLock
+---@field squirrel_id integer?
+---@field squirrel_unit_number integer?
+---@field surface_index integer
+---@field expires_tick integer
+---@field next_refresh_tick integer
+---@field clear_candidate_tick integer?
+---@field skip_extend_until_tick integer?
+
+---@class FoundRelocation
+---@field destination RelocationCandidate?
+---@field candidate_count integer
+
+---@class SquirrelSelectionContent : SelectionContent
+---@field found FoundRelocation?
+
+-- The values that the panel shows.
+---@class SquirrelPanelState
+---@field region_x integer
+---@field region_y integer
+---@field state SquirrelState
+---@field habitat_pressure number
+---@field habitat_pressure_band string
+---@field relocation_available boolean
+---@field relocation_locked boolean
+---@field relocation_region_x integer?
+---@field relocation_region_y integer?
+---@field relocation_forest_health number?
+---@field relocation_squirrel_trust number?
+---@field relocation_habitat_pressure number?
+---@field relocation_tree_mass number?
+---@field relocation_candidate_count integer
+---@field local_radius number?
+---@field belt_interest_radius number?
+
+---@class SquirrelSelectionState : SelectionState, SquirrelPanelState
+
+---@return table<integer, SquirrelSelectionLock>
 local function get_locks()
   storage.squirrel_selection_locks = storage.squirrel_selection_locks or {}
   return storage.squirrel_selection_locks
 end
 
+---@param state SquirrelState?
+---@return LocalisedString
 local function localized_squirrel_state(state)
   return {"gui.squirrel-madness-squirrel-state-" .. (state or "unknown")}
 end
 
+---@param player LuaPlayer
+---@param squirrel LuaEntity
+---@param tick integer?
+---@return FoundRelocation?
 local function find_relocation(player, squirrel, tick)
-  if not technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation) then
+  if not technologies.force_has_technology(player.force --[[@as LuaForce]], constants.technologies.wildlife_relocation) then
     return nil
   end
 
@@ -26,6 +71,12 @@ local function find_relocation(player, squirrel, tick)
   return {destination = destination, candidate_count = #candidates}
 end
 
+---@param squirrel LuaEntity
+---@param view_state SquirrelOverlayState
+---@param found FoundRelocation?
+---@param tick integer?
+---@return SelectionPanel
+---@return SquirrelPanelState
 local function describe_panel(squirrel, view_state, found, tick)
   local report = regions.get_region_report_by_coord(
     squirrel.surface,
@@ -33,6 +84,7 @@ local function describe_panel(squirrel, view_state, found, tick)
     view_state.region_y,
     {fresh = true, tick = tick}
   )
+  ---@type LocalisedString[]
   local labels = {
     {"gui.squirrel-madness-squirrel-panel-state", localized_squirrel_state(view_state.state)},
     {"gui.squirrel-madness-squirrel-panel-home", view_state.region_x, view_state.region_y},
@@ -82,6 +134,9 @@ local function describe_panel(squirrel, view_state, found, tick)
   }
 end
 
+---@param squirrel LuaEntity
+---@param view_state SquirrelOverlayState
+---@return SelectionShape[]
 local function debug_shapes(squirrel, view_state)
   if not constants.debug_squirrel_selection_overlay then
     return {}
@@ -110,10 +165,18 @@ local function debug_shapes(squirrel, view_state)
   }
 end
 
+---@class SquirrelSelection : SelectionView
+---@field state fun(player_index: integer): SquirrelSelectionState?
+---@field show fun(player: LuaPlayer, entity: LuaEntity, tick: integer): SquirrelSelectionState?
 local squirrel_selection = lifecycle.new({
   storage_key = "squirrel_selection_overlays",
   panel_name = "squirrel_madness_selected_squirrel_panel",
   matches = squirrels.is_squirrel_entity,
+  ---@param player LuaPlayer
+  ---@param squirrel LuaEntity
+  ---@param tick integer
+  ---@param previous SquirrelSelectionContent?
+  ---@return SquirrelSelectionContent?
   describe = function(player, squirrel, tick, previous)
     local view_state = squirrels.selection_overlay_state(squirrel, tick)
     if not view_state then
@@ -128,8 +191,9 @@ local squirrel_selection = lifecycle.new({
 
     return {shapes = debug_shapes(squirrel, view_state), panel = panel, state = state, found = found}
   end
-})
+}) --[[@as SquirrelSelection]]
 
+---@param player_index integer
 function squirrel_selection.clear_lock(player_index)
   get_locks()[player_index] = nil
 end
@@ -139,6 +203,7 @@ function squirrel_selection.reset()
   storage.squirrel_selection_locks = {}
 end
 
+---@param player LuaPlayer?
 function squirrel_selection.clear_player(player)
   if not (player and player.valid) then
     return
@@ -156,6 +221,10 @@ function squirrel_selection.clear_player(player)
   end
 end
 
+---@param player LuaPlayer?
+---@param tick integer
+---@param from_lock_refresh boolean?
+---@return LuaEntity?
 function squirrel_selection.refresh(player, tick, from_lock_refresh)
   if not (player and player.valid) then
     return nil
@@ -254,6 +323,7 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
   return refreshed
 end
 
+---@param tick integer
 function squirrel_selection.refresh_locked(tick)
   for player_index, lock in pairs(get_locks()) do
     local player = game.get_player(player_index)
@@ -274,6 +344,8 @@ function squirrel_selection.refresh_locked(tick)
   end
 end
 
+---@param player_index integer
+---@return SquirrelSelectionLock?
 function squirrel_selection.lock_state(player_index)
   return get_locks()[player_index]
 end
