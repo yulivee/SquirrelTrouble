@@ -90,6 +90,7 @@ The full list is in the `Scripting` and `Modding` sections of `data/changelog.tx
 
 ## Type check
 
+- `npm run check:types` uses LuaLS and decides whether a pull request can merge. The editor uses EmmyLua, which reports more, mostly because our code has no type annotations. Shared settings for the editor are in `.emmyrc.json`.
 - Write `game.forces["player"]`, not `game.forces.player`. Both work in the game, but the type check reports the second one as an undefined field. The same applies to `game.surfaces` and `game.players`.
 
 ## Localised strings
