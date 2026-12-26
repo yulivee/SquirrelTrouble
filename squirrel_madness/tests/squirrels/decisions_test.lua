@@ -9,6 +9,7 @@ local field = require("tests.squirrels.field")
 local flee = require("scripts.squirrels.flee")
 local math2d = require("math2d")
 local modes = require("scripts.squirrels.modes")
+local movement_ops = require("scripts.squirrels.movement")
 local scene = require("tests.squirrels.scene")
 local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
@@ -110,6 +111,7 @@ describe("squirrels.decisions of a squirrel that waits or walks", function()
     record.destination = destination
     record.arrival_distance = 0.8
     record.action_due_tick = TICK + 100
+    movement_ops.move_entity(record.entity, destination)
   end
 
   local function approach(target_type, entity, intent)
