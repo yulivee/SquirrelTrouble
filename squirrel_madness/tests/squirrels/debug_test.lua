@@ -456,14 +456,15 @@ describe("squirrels.debug", function()
     it("lists squirrels and stashes by id", function()
       local _, record = spawn_squirrel()
       storage.squirrels = {}
-      for offset, id in ipairs({70, 5, 900, 33}) do
+      -- Factorio visits ids above 1024 in the order they were added.
+      for offset, id in ipairs({5004, 5003, 5002, 5001}) do
         storage.squirrels[id] = record
         add_stash(surface().index, id, offset * 3)
       end
 
       local report = squirrels.debug_report(surface().index)
-      assert.same({5, 33, 70, 900}, squirrel_ids(report))
-      assert.same({5, 33, 70, 900}, stash_ids(report))
+      assert.same({5001, 5002, 5003, 5004}, squirrel_ids(report))
+      assert.same({5001, 5002, 5003, 5004}, stash_ids(report))
     end)
 
     it("leaves out squirrels and stashes that vanished", function()
