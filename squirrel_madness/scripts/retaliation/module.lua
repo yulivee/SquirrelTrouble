@@ -6,7 +6,6 @@ local position_util = require("scripts.util.position")
 local module = {}
 
 ---@class RevengeSource
----@field unit_number integer?
 ---@field name string
 ---@field position MapPosition.struct
 
@@ -24,7 +23,6 @@ local module = {}
 ---@field retaliation_level number
 ---@field target_position MapPosition.struct
 ---@field source_position MapPosition.struct
----@field source_unit_number integer?
 
 ---@class LaunchedWave : RetaliationWave
 ---@field launched_tick integer
@@ -200,14 +198,12 @@ function module.escalate(incident)
     severity = incident.severity --[[@as number]],
     retaliation_level = state.total_severity,
     target_position = position_util.clone(incident.position),
-    source_position = position_util.clone((spawner and spawner.position) or incident.position),
-    source_unit_number = spawner and spawner.unit_number or nil
+    source_position = position_util.clone((spawner and spawner.position) or incident.position)
   }
 
   return {
     retaliation_level = state.total_severity,
     revenge_source = spawner and {
-      unit_number = spawner.unit_number,
       name = spawner.name,
       position = position_util.clone(spawner.position)
     } or nil
@@ -220,13 +216,6 @@ end
 local function resolve_revenge_source_entity(surface, revenge_source)
   if not (surface and surface.valid and revenge_source) then
     return nil
-  end
-
-  if revenge_source.unit_number then
-    local entity = game.get_entity_by_unit_number(revenge_source.unit_number)
-    if entity and entity.valid and entity.surface == surface then
-      return entity
-    end
   end
 
   if revenge_source.position then
@@ -286,13 +275,6 @@ end
 ---@param wave RetaliationWave
 ---@return LuaEntity?
 local function resolve_retaliation_spawner(surface, wave)
-  if wave.source_unit_number then
-    local entity = game.get_entity_by_unit_number(wave.source_unit_number)
-    if entity and entity.valid and entity.surface == surface then
-      return entity
-    end
-  end
-
   local source_position = wave.source_position or wave.target_position
   if not source_position then
     return nil
@@ -333,7 +315,6 @@ local function launch_retaliation_wave(state, tick)
     severity = wave.severity,
     retaliation_level = wave.retaliation_level,
     target_position = position_util.clone(target_position),
-    source_unit_number = spawner and spawner.unit_number or wave.source_unit_number,
     source_position = position_util.clone((spawner and spawner.position) or wave.source_position),
     unit_name = nil,
     unit_count = 0,

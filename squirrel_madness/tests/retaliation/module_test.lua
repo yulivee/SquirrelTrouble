@@ -138,7 +138,7 @@ describe("retaliation", function()
     assert.equal(1, #state.recent_incidents)
     assert.is_table(state.pending_wave)
     assert.equal("death", state.pending_wave.trigger)
-    assert.equal(spawner.unit_number, state.pending_wave.source_unit_number)
+    assert.same(spawner.position, state.pending_wave.source_position)
   end)
 
   it("keeps the other death-site pins when an entry expires whose pin the player removed", function()
