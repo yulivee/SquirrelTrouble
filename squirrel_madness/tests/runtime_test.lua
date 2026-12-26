@@ -552,7 +552,7 @@ describe("runtime entity removal", function()
     assert.equal(0, table_size(storage.squirrels))
   end)
 
-  it("keeps the squirrel and lets no region grieve when the mod itself swaps its entity", function()
+  it("keeps the squirrel and lets no region grieve when the squirrel changes its variant", function()
     local _, squirrel_id = spawn_squirrel(at(5, 0))
     local record = storage.squirrels[squirrel_id]
     local coord = regions.position_to_region_coord(at(5, 0))
