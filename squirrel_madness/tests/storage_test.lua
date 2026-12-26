@@ -2,8 +2,8 @@
 -- on_init and on_configuration_changed run. Each test sets the key under
 -- test, runs the setup and reads storage afterwards. The selection locks are
 -- restored after each test so that other tests keep their state. The squirrel
--- region targets and squirrel step feedback keys are not restored, because the
--- setup always clears them.
+-- region targets, squirrel step feedback and ignored squirrel removals keys are
+-- not restored, because the setup always clears them.
 
 local storage_lib = require("scripts.storage")
 
@@ -56,5 +56,13 @@ describe("storage setup", function()
     storage_lib.ensure()
 
     assert.is_nil(storage.squirrel_step_feedback)
+  end)
+
+  it("clears the ignored squirrel removals that old saves keep", function()
+    storage.squirrel_ignored_removals = {[42] = true}
+
+    storage_lib.ensure()
+
+    assert.is_nil(storage.squirrel_ignored_removals)
   end)
 end)

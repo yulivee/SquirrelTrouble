@@ -22,7 +22,6 @@ local function reset_squirrel_storage()
   storage.squirrel_region_index = {}
   storage.squirrel_entity_index = {}
   storage.squirrel_region_activity = {}
-  storage.squirrel_ignored_removals = {}
 end
 
 local function destroy_test_squirrels()
@@ -151,26 +150,5 @@ describe("squirrels.variant swap", function()
 
     assert.is_true(sitting.valid)
     assert.equal(sitting, record.entity)
-  end)
-end)
-
-describe("squirrels.variant ignored removals", function()
-  before_each(set_up)
-  after_each(clean_up)
-
-  it("ignores the removal of a marked entity once", function()
-    local squirrel = spawn(WALKING)
-    storage.squirrel_ignored_removals[squirrel.unit_number] = true
-
-    assert.is_true(variant.should_ignore_removed_entity(squirrel))
-    assert.is_false(variant.should_ignore_removed_entity(squirrel))
-  end)
-
-  it("does not ignore the removal of an entity without a mark", function()
-    local marked = spawn(WALKING)
-    local unmarked = spawn(WALKING)
-    storage.squirrel_ignored_removals[marked.unit_number] = true
-
-    assert.is_false(variant.should_ignore_removed_entity(unmarked))
   end)
 end)

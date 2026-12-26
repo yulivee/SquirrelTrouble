@@ -28,6 +28,10 @@ _Avoid_: raid, scavenge
 A grown tree that squirrels can live in: any living vanilla tree, a nut tree, or a picked nut tree. Saplings and dead trunks are not living trees.
 _Avoid_: canopy tree, forest tree
 
+**Variant**:
+One of the forms in which the same squirrel or feeder appears, such as a walking and a sitting squirrel, or a filled and an empty feeder. When the variant changes, it is still the same squirrel or feeder. A wooden and a steel feeder are not variants of each other.
+_Avoid_: swap, pose, skin
+
 **Protection radius**:
 The distance around a stocked feeder within which squirrels do not steal from belts.
 _Avoid_: peace radius, feeder range

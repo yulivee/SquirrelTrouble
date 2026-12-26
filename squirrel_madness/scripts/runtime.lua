@@ -100,10 +100,6 @@ local function on_entity_removed(event)
     return
   end
 
-  if squirrels.should_ignore_removed_entity(entity) then
-    return
-  end
-
   if entity.name == constants.names.nut_sapling then
     habitat.unregister_sapling(entity.surface.index, entity.position)
     regions.mark_dirty(entity.surface.index, entity.position)
