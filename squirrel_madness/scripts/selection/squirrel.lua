@@ -193,6 +193,19 @@ local squirrel_selection = lifecycle.new({
   end
 }) --[[@as SquirrelSelection]]
 
+-- What the player has opened, but only if it is an entity. For an open armor item, player.opened is an
+-- equipment grid, and reading its name or unit_number is an error.
+---@param player LuaPlayer
+---@return LuaEntity?
+local function opened_entity(player)
+  local opened = player.opened
+  if opened and opened.object_name == "LuaEntity" then
+    return opened
+  end
+
+  return nil
+end
+
 ---@param player_index integer
 function squirrel_selection.clear_lock(player_index)
   get_locks()[player_index] = nil
@@ -212,7 +225,7 @@ function squirrel_selection.clear_player(player)
   squirrel_selection.clear_lock(player.index)
   squirrel_selection.clear(player.index)
 
-  if squirrels.is_squirrel_entity(player.opened) then
+  if squirrels.is_squirrel_entity(opened_entity(player)) then
     player.opened = nil
   end
 
@@ -265,7 +278,7 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
   end
 
   local lock = get_locks()[player.index]
-  if lock and (not selected or not selected.valid) and not squirrels.is_squirrel_entity(player.opened) then
+  if lock and (not selected or not selected.valid) and not squirrels.is_squirrel_entity(opened_entity(player)) then
     lock.clear_candidate_tick = lock.clear_candidate_tick or tick
     if tick >= (lock.clear_candidate_tick + LOCK_CLEAR_GRACE_TICKS) then
       squirrel_selection.clear_lock(player.index)
@@ -278,13 +291,14 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
   end
 
   if selected and selected.valid then
+    local opened = opened_entity(player)
     if
       lock
-      and player.opened
-      and player.opened.valid
-      and player.opened.unit_number
+      and opened
+      and opened.valid
+      and opened.unit_number
       and selected.unit_number
-      and player.opened.unit_number == selected.unit_number
+      and opened.unit_number == selected.unit_number
     then
       squirrel_selection.clear_lock(player.index)
       return nil
