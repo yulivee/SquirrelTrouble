@@ -6,6 +6,8 @@ local cooldowns = require("scripts.squirrels.cooldowns")
 local excursion = require("scripts.squirrels.excursion")
 local field = require("tests.squirrels.field")
 local regions = require("scripts.regions.module")
+local scene = require("tests.squirrels.scene")
+local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
 local targeting_module = require("scripts.squirrels.targeting")
 
@@ -84,6 +86,30 @@ local function assert_gives_up(record)
   assert.is_nil(record.excursion_target)
   assert.is_nil(record.excursion_intent)
 end
+
+describe("squirrels.excursion focus", function()
+  it("is a copy of the target", function()
+    local target = {
+      target_type = "belt", item_name = "iron-plate", count = 2, position = {x = 1, y = 2}, unit_number = 3, name = "transport-belt"
+    }
+    local record = {}
+
+    excursion.set_excursion_focus(record, target, "steal")
+
+    assert.same(target, record.excursion_target)
+    assert.equal("steal", record.excursion_intent)
+    target.position.x = 9
+    assert.equal(1, record.excursion_target.position.x)
+  end)
+
+  it("goes away without a target", function()
+    local record = {excursion_target = {target_type = "belt"}, excursion_intent = "steal"}
+
+    excursion.set_excursion_focus(record, nil, "inspect")
+
+    assert.same({}, record)
+  end)
+end)
 
 describe("squirrels.excursion arrival on a roam", function()
   before_each(set_up)
@@ -288,5 +314,43 @@ describe("squirrels.excursion gives up on arrival", function()
     set_habitat_pressure(constants.squirrel_chest_pressure_threshold - 1)
 
     assert_gives_up(record)
+  end)
+end)
+
+describe("squirrels.excursion in the game loop", function()
+  local LOOP_TICK = constants.squirrel_update_interval * 10000
+  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local player_position
+  local last_cleanup_tick
+
+  before_each(function()
+    scene.set_up()
+    player_position = game.players[1].position
+    last_cleanup_tick = storage.squirrel_last_cleanup_tick
+    game.players[1].teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+  end)
+
+  after_each(function()
+    scene.tear_down()
+    game.players[1].teleport(player_position, surface())
+    storage.squirrel_last_cleanup_tick = last_cleanup_tick
+  end)
+
+  it("makes a roaming squirrel approach the belt that it set out for", function()
+    local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, LOOP_TICK)
+    local record = storage.squirrels[squirrel_id]
+    local belt = scene.track_entity(place("transport-belt", {x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}))
+    assert.is_true(record.entity.teleport({x = belt.position.x + 1, y = belt.position.y}))
+    assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = "iron-plate", count = 1}))
+    record.mode = "roam"
+    record.action_due_tick = LOOP_TICK + constants.squirrel_move_timeout
+    excursion.set_excursion_focus(record, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "inspect")
+
+    squirrels.on_tick(LOOP_TICK)
+
+    assert.equal("approach", record.mode)
+    assert.equal("inspect", record.intent)
+    assert.equal(belt, record.target.entity)
+    assert.is_nil(record.excursion_target)
   end)
 end)

@@ -1,10 +1,253 @@
--- Behavioral tests for scripts/squirrels/modes.lua.
+-- Behavioral tests for scripts/squirrels/modes.lua. A squirrel that is busy with something else
+-- starts each mode. The tests check its record and the command that the game got for it.
 
+local belt_ops = require("scripts.squirrels.belt")
 local constants = require("scripts.constants")
+local excursion = require("scripts.squirrels.excursion")
+local field = require("tests.squirrels.field")
+local math2d = require("math2d")
+local modes = require("scripts.squirrels.modes")
+local record_ops = require("scripts.squirrels.record")
+local regions = require("scripts.regions.module")
+local roam_ops = require("scripts.squirrels.roam")
 local scene = require("tests.squirrels.scene")
+local stash_ops = require("scripts.squirrels.stash")
+local target_ops = require("scripts.squirrels.target")
+local variant_ops = require("scripts.squirrels.variant")
 
 local BELT_ORIGIN = scene.BELT_ORIGIN
+local STASH_ID = 7
+local TICK = field.TICK
+local at = field.at
+local place = field.place
 local surface = scene.surface
+
+-- Only for calls inside a test: a squirrel from before_each could walk before the test starts.
+local function spawn_squirrel(position, home_position)
+  local coord = regions.position_to_region_coord(field.CENTER)
+  local squirrel = surface().create_entity({name = constants.names.squirrel, position = position, force = "neutral"})
+  assert.is_not_nil(squirrel)
+  return record_ops.create_record(squirrel, home_position, coord.x, coord.y, TICK - 1000)
+end
+
+-- A squirrel that sits on a belt and rides along, with cargo, a stash, and all fields of the other modes.
+local function spawn_busy_squirrel()
+  local record = spawn_squirrel(at(0, 0), at(-6, 0))
+  local belt = place("transport-belt", at(3, 0))
+  local feeder = place(constants.names.feeder, at(0, 7))
+
+  record.mode = "blocking"
+  record.intent = "steal"
+  record.carrying = {name = "iron-plate", count = 3, quality = "normal"}
+  record.destination = at(3, 0)
+  record.arrival_distance = 0.1
+  record.blocking_until_tick = TICK + 500
+  record.feeder_nibbles_remaining = 2
+  excursion.set_excursion_focus(record, target_ops.serialize_target(feeder, "feeder", constants.names.nut, 1), "feed")
+  stash_ops.set_record_stash(record, STASH_ID)
+  belt_ops.begin_belt_ride(record, record.entity, belt, TICK - 100)
+  variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt.direction)
+  assert.equal(1, table_size(storage.squirrel_belt_block_counts))
+
+  return record, belt
+end
+
+local function assert_position(expected, actual)
+  assert.is_true(math2d.position.distance(expected, actual) < 0.01)
+end
+
+local function assert_walks_to(record, destination, arrival_distance)
+  local command = record.entity.commandable.command
+  assert.equal(defines.command.go_to_location, command.type)
+  assert_position(destination, command.destination)
+  assert_position(destination, record.destination)
+  assert.equal(arrival_distance, record.arrival_distance)
+  assert.equal(TICK + constants.squirrel_move_timeout, record.action_due_tick)
+  assert.equal(TICK + constants.squirrel_decision_interval, record.next_decision_tick)
+end
+
+local function assert_left_the_belt(record)
+  assert.is_nil(record.belt_ride)
+  assert.same({}, storage.squirrel_belt_block_counts)
+  assert.is_nil(record.feeder_nibbles_remaining)
+end
+
+local function assert_no_focus(record)
+  assert.is_nil(record.excursion_target)
+  assert.is_nil(record.excursion_intent)
+end
+
+local function start_roam(record, report, focus, focus_intent)
+  modes.start_roam(record, record.entity, TICK, record.state, report, focus, focus_intent)
+end
+
+describe("squirrels.modes", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  it("lets a squirrel stop where it is to idle", function()
+    local record = spawn_busy_squirrel()
+
+    modes.enter_idle(record, record.entity, TICK)
+
+    assert.equal("idle", record.mode)
+    assert.is_nil(record.intent)
+    assert.is_nil(record.target)
+    assert.is_nil(record.destination)
+    assert.is_nil(record.arrival_distance)
+    assert.equal(TICK + roam_ops.idle_pause_duration(record), record.action_due_tick)
+    assert.equal(record.action_due_tick, record.next_decision_tick)
+    assert.equal(defines.command.stop, record.entity.commandable.command.type)
+    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(STASH_ID, record.stash_id)
+    assert_left_the_belt(record)
+    assert_no_focus(record)
+  end)
+
+  it("sends a squirrel home and gives up its stash", function()
+    local record = spawn_busy_squirrel()
+
+    modes.send_home(record, record.entity, TICK)
+
+    assert.equal("roam", record.mode)
+    assert.is_nil(record.intent)
+    assert.is_nil(record.target)
+    assert_walks_to(record, at(-6, 0), 0.8)
+    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.is_nil(record.stash_id)
+    assert.is_nil(storage.squirrel_stash_target_counts[STASH_ID])
+    assert_left_the_belt(record)
+    assert_no_focus(record)
+  end)
+
+  it("lets a squirrel retreat to a new stash with its cargo", function()
+    local record = spawn_busy_squirrel()
+
+    modes.start_retreat(record, record.entity, TICK)
+
+    assert.equal("retreat", record.mode)
+    assert.equal("deposit", record.intent)
+    assert.equal("stash", record.target.target_type)
+    local stash = record.target.entity
+    assert.equal(constants.names.stash, stash.name)
+    assert_walks_to(record, stash.position, 0.8)
+    assert.equal(stash, storage.squirrel_stashes[surface().index][record.stash_id].entity)
+    assert.equal(1, storage.squirrel_stash_target_counts[record.stash_id])
+    assert.same({name = "iron-plate", count = 3, quality = "normal"}, record.carrying)
+    assert.is_nil(record.blocking_until_tick)
+    assert_left_the_belt(record)
+    assert_no_focus(record)
+  end)
+
+  it("lets a squirrel retreat to its home when it can have no stash", function()
+    local record = spawn_squirrel(at(0, 0), at(-6, 0))
+    record.surface_index = 9999
+
+    modes.start_retreat(record, record.entity, TICK)
+
+    assert.equal("retreat", record.mode)
+    assert.is_nil(record.target)
+    assert_walks_to(record, at(-6, 0), 0.8)
+  end)
+
+  it("lets a squirrel roam", function()
+    local record = spawn_busy_squirrel()
+    record.roam_step = 4
+
+    start_roam(record)
+
+    assert.equal("roam", record.mode)
+    assert.is_nil(record.intent)
+    assert.is_nil(record.target)
+    assert.equal(5, record.roam_step)
+    assert_walks_to(record, record.destination, 0.8)
+    assert.is_nil(record.blocking_until_tick)
+    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(STASH_ID, record.stash_id)
+    assert_left_the_belt(record)
+    assert_no_focus(record)
+  end)
+
+  it("lets a squirrel approach a target", function()
+    local record, belt = spawn_busy_squirrel()
+    local target = target_ops.serialize_target(belt, "belt", "iron-plate", 1)
+
+    modes.start_target_run(record, record.entity, target, "inspect", TICK)
+
+    assert.equal("approach", record.mode)
+    assert.equal("inspect", record.intent)
+    assert.equal(target, record.target)
+    assert_walks_to(record, belt.position, 0.18)
+    assert.is_nil(record.blocking_until_tick)
+    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(STASH_ID, record.stash_id)
+    assert_left_the_belt(record)
+    assert_no_focus(record)
+  end)
+
+  it("does not let a squirrel come as close to a chest as to a belt", function()
+    local record = spawn_squirrel(at(0, 0), at(-6, 0))
+    local chest = place("wooden-chest", at(5, 0))
+
+    modes.start_target_run(record, record.entity, target_ops.serialize_target(chest, "chest", "iron-plate", 1), "steal", TICK)
+
+    assert_walks_to(record, chest.position, 0.45)
+  end)
+end)
+
+describe("squirrels.modes roam destination", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  -- The search for a free place moves a destination to the center of a tile.
+  local TILE_SHIFT = 0.75
+
+  -- The squirrel stands 8 tiles west of its home, and its focus is even farther west.
+  local function roam_away_from_home(state, report)
+    local record = spawn_squirrel(at(0, 0), at(8, 0))
+    record.state = state
+    local belt = place("transport-belt", at(-9, 0))
+    start_roam(record, report, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "inspect")
+    return record, belt
+  end
+
+  local function assert_distance_from_home(expected, record)
+    local distance = math2d.position.distance(record.home_position, record.destination)
+    assert.is_true(math.abs(distance - expected) <= TILE_SHIFT)
+  end
+
+  it("is towards the focus of an excursion, which the squirrel remembers", function()
+    local record, belt = roam_away_from_home("agitated")
+
+    assert.equal("roam", record.mode)
+    assert.equal(belt, record.excursion_target.entity)
+    assert.equal("inspect", record.excursion_intent)
+    assert.is_true(record.destination.x < at(-3, 0).x)
+    assert_walks_to(record, record.destination, 0.8)
+  end)
+
+  it("stays close to home for a calm squirrel", function()
+    assert_distance_from_home(6.5, (roam_away_from_home("calm")))
+  end)
+
+  it("is farther from home when the habitat pressure is high", function()
+    assert_distance_from_home(9.5, (roam_away_from_home("calm", {habitat_pressure = 90})))
+  end)
+
+  it("is a free place", function()
+    local record = spawn_squirrel(at(0, 0), at(0, 0))
+    start_roam(record)
+    local blocked = record.destination
+    place("stone-wall", blocked)
+
+    -- The same step again.
+    record.roam_step = record.roam_step - 1
+    start_roam(record)
+
+    assert.is_true(math2d.position.distance(blocked, record.destination) >= 0.5)
+    assert_walks_to(record, record.destination, 0.8)
+  end)
+end)
 
 describe("squirrels.modes in the game loop", function()
   local player_position
