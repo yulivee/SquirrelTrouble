@@ -210,6 +210,20 @@ describe("incidents", function()
     assert.equal(1, fresh_region_report(position).recent_rough_handling)
   end)
 
+  it("forgets the rough handling of a squirrel when the cooldown window is over", function()
+    local _, squirrel_entity = spawn_squirrel()
+    local tick = game.tick
+    assert.is_table(incidents.report("rough-handling", surface(), squirrel_entity.position, player(), tick, {
+      entity = squirrel_entity
+    }))
+
+    incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown - 1)
+    assert.equal(1, table_size(storage.squirrel_damage_attribution))
+
+    incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown)
+    assert.equal(0, table_size(storage.squirrel_damage_attribution))
+  end)
+
   it("records one kill incident when a character kills a squirrel", function()
     local _, squirrel_entity = spawn_squirrel()
     local position = squirrel_entity.position

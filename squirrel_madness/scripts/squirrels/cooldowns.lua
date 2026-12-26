@@ -19,6 +19,16 @@ local function note_target_cooldown(entity, tick)
   storage_ops.get_target_cooldowns()[target_ops.target_key(entity)] = tick + constants.squirrel_target_cooldown
 end
 
+---@param tick integer
+local function forget_expired_targets(tick)
+  local target_cooldowns = storage_ops.get_target_cooldowns()
+  for key, until_tick in pairs(target_cooldowns) do
+    if until_tick <= tick then
+      target_cooldowns[key] = nil
+    end
+  end
+end
+
 ---@param record SquirrelRecord
 ---@return RegionActivity
 local function region_from_record(record)
@@ -48,6 +58,7 @@ end
 return {
   target_is_on_cooldown = target_is_on_cooldown,
   note_target_cooldown = note_target_cooldown,
+  forget_expired_targets = forget_expired_targets,
   theft_is_available = theft_is_available,
   note_theft = note_theft
 }

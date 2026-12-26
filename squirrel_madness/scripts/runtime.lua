@@ -73,6 +73,8 @@ local function on_periodic_refresh()
   habitat.resolve_pending_replacements(game.tick)
   habitat.recover_ready_harvested_nut_trees(game.tick)
   habitat.mature_ready_saplings(game.tick)
+  squirrels.forget_expired_targets(game.tick)
+  incidents.forget_expired_rough_handling(game.tick)
   regions.refresh_active_regions(true)
 end
 

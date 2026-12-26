@@ -125,6 +125,17 @@ local function rough_handling_on_cooldown(entity, player_index, tick)
   return false
 end
 
+-- Removes the cooldown windows that are over.
+---@param tick integer
+function module.forget_expired_rough_handling(tick)
+  local squirrel_damage_attribution = storage.squirrel_damage_attribution
+  for cooldown_key, last_tick in pairs(squirrel_damage_attribution) do
+    if tick >= last_tick + constants.squirrel_damage_attribution_cooldown then
+      squirrel_damage_attribution[cooldown_key] = nil
+    end
+  end
+end
+
 -- Moves the squirrel squirrel_id from position to the best destination region,
 -- notes the relocation for the origin and destination regions, records the
 -- incident, marks the destination and tells player. Returns the incident, or
