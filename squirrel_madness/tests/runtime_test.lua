@@ -19,6 +19,7 @@ local saved_storage ---@type table<string, any>
 local saved_position ---@type MapPosition
 local saved_spawn_position ---@type MapPosition
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"]
 end
@@ -27,10 +28,16 @@ local function player()
   return game.players[1]
 end
 
+---@param dx number
+---@param dy number
+---@return MapPosition.struct
 local function at(dx, dy)
   return {x = ORIGIN.x + dx, y = ORIGIN.y + dy}
 end
 
+---@param position MapPosition
+---@param radius number
+---@return Area
 local function area_around(position, radius)
   return {
     left_top = {x = position.x - radius, y = position.y - radius},
@@ -38,6 +45,7 @@ local function area_around(position, radius)
   }
 end
 
+---@param radius number
 local function clear_entities(radius)
   for _, entity in ipairs(surface().find_entities_filtered({area = area_around(ORIGIN, radius)})) do
     if entity.valid and entity.type ~= "character" then
@@ -60,6 +68,9 @@ local function prepare_ground()
   clear_entities(128)
 end
 
+---@param name string
+---@param position MapPosition
+---@param options {force: ForceID?, raise_built: boolean?}?
 ---@return LuaEntity
 local function spawn(name, position, options)
   local entity = surface().create_entity({
@@ -74,29 +85,41 @@ local function spawn(name, position, options)
 end
 
 -- The tests pass only the event fields that the handler reads.
+---@param event defines.events|string
 ---@return fun(event: table)
 local function handler_of(event)
   local handler = script.get_event_handler(event) ---@type any
   return handler
 end
 
+---@param position MapPosition
+---@return LuaEntity
+---@return integer
 local function spawn_squirrel(position)
   local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, position)
   local entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.same(position, entity.position)
+  ---@cast squirrel_id -?
+  ---@cast entity -?
   return entity, squirrel_id
 end
 
+---@param position MapPosition
+---@return RegionReport
 local function report_at(position)
   return regions.get_region_report_at_position(surface(), position, {fresh = true})
 end
 
+---@param position MapPosition
+---@return Region
 local function raw_region(position)
   local coord = regions.position_to_region_coord(position)
   return storage.regions[surface().index][coord.x .. "," .. coord.y]
 end
 
 -- Runs action, and returns true when it left the region of ORIGIN dirty.
+---@param action fun()
+---@return boolean?
 local function dirties_region(action)
   report_at(ORIGIN)
   assert.is_false(raw_region(ORIGIN).dirty)
@@ -104,9 +127,12 @@ local function dirties_region(action)
   return raw_region(ORIGIN).dirty
 end
 
+---@param entries table
+---@return table
 local function only_entry(entries)
   assert.equal(1, table_size(entries))
   local _, entry = next(entries)
+  ---@cast entry table
   return entry
 end
 
@@ -118,16 +144,21 @@ local function incidents_by_kind()
   return counts
 end
 
+---@param name string
+---@param value table
+---@param action fun()
 local function with_global(name, value, action)
   local original = _G[name]
   rawset(_G, name, value)
   local ok, message = pcall(action)
   rawset(_G, name, original)
-  assert(ok, message)
+  assert(ok, message --[[@as string?]])
 end
 
 -- A script cannot read what LuaPlayer.print shows. This runs action while
 -- game.get_player returns a stand-in for the player that notes each message key.
+---@param action fun()
+---@return string[]
 local function messages_during(action)
   local real_game = game
   local printed = {}
@@ -139,8 +170,10 @@ local function messages_during(action)
     __index = function(_, key)
       return player()[key]
     end
-  })
+  }) --[[@as LuaPlayer]]
   local stand_in = setmetatable({
+    ---@param index integer
+    ---@return LuaPlayer?
     get_player = function(index)
       return index == player().index and reader or nil
     end
@@ -152,6 +185,7 @@ end
 
 -- Registers all handlers with a recorder instead of the game. Only this way a
 -- test can reach on_init and on_configuration_changed.
+---@return {on_init: fun(), on_configuration_changed: fun(), nth_tick: table<integer, fun(event: table)>, events: table<defines.events|string, fun(event: table)>}
 local function recorded_handlers()
   local handlers = {events = {}, nth_tick = {}}
   local recorder = {
@@ -164,6 +198,8 @@ local function recorded_handlers()
     on_nth_tick = function(interval, handler)
       handlers.nth_tick[interval] = handler
     end,
+    ---@param event defines.events|string
+    ---@param handler function
     on_event = function(event, handler)
       handlers.events[event] = handler
     end
@@ -172,16 +208,20 @@ local function recorded_handlers()
   return handlers
 end
 
+---@param tick integer
 local function run_tick(tick)
   recorded_handlers().events[defines.events.on_tick]({tick = tick})
 end
 
 -- Returns the next tick that is a multiple of 60. The feeders (15), the
 -- squirrels (20) and the overlays (60) all have work in such a tick.
+---@return integer
 local function next_busy_tick()
   return math.ceil(game.tick / 60) * 60
 end
 
+---@param item_name string
+---@param position MapPosition
 local function build_as_player(item_name, position)
   local cursor = player().cursor_stack
   assert.is_true(cursor.set_stack({name = item_name, count = 1}))
@@ -196,6 +236,8 @@ local function add_robots()
 end
 
 -- Waits until condition() is true, then ends the test with check().
+---@param condition fun(): boolean?
+---@param check fun()
 local function finish_when(condition, check)
   async(3600)
   on_tick(function()
@@ -472,6 +514,7 @@ describe("runtime entity removal", function()
   end)
 
   it("shows the deforestation hint after a player mines three trees", function()
+    ---@param dx number
     local function mine_tree(dx)
       assert.is_true(player().mine_entity(spawn("tree-01", at(dx, 0), {force = "neutral"}), true))
     end
@@ -592,6 +635,9 @@ describe("runtime squirrel damage", function()
 
   -- The source does the damage, for example a bullet or a car. The cause is
   -- the one behind it.
+  ---@param cause LuaEntity?
+  ---@param source LuaEntity?
+  ---@param amount number?
   local function hurt_by(cause, source, amount)
     local squirrel = spawn_squirrel(at(5, 0))
     squirrel.damage(amount or 1, player().force, "physical", source, cause)
@@ -642,6 +688,7 @@ describe("runtime player events", function()
   before_each(prepare)
   after_each(restore)
 
+  ---@param position MapPosition
   local function step_to(position)
     player().teleport(position, surface())
     handler_of(defines.events.on_player_changed_position)({

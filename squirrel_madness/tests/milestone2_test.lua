@@ -10,8 +10,9 @@ local SPARSE_CHUNK_ORIGIN = {x = 768, y = 96}
 local CHUNK_FOREST_ORIGIN = {x = 832, y = 96}
 local HINT_FOREST_ORIGIN = {x = 928, y = 224}
 local TREE_NAME = "tree-01"
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
+---@return LuaSurface
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
 end
@@ -47,6 +48,8 @@ local function reset_runtime_storage()
   storage.squirrel_last_cleanup_tick = 0
 end
 
+---@param entries table?
+---@return integer
 local function count_storage_entries(entries)
   local count = 0
 
@@ -57,6 +60,8 @@ local function count_storage_entries(entries)
   return count
 end
 
+---@param entity LuaEntity?
+---@return LuaEntity?
 local function track_entity(entity)
   if entity then
     spawned_entities[#spawned_entities + 1] = entity
@@ -65,6 +70,9 @@ local function track_entity(entity)
   return entity
 end
 
+---@param count integer
+---@param origin MapPosition
+---@return LuaEntity[]
 local function spawn_forest(count, origin)
   local trees = {}
 
@@ -80,6 +88,8 @@ local function spawn_forest(count, origin)
   return trees
 end
 
+---@param chunk_position ChunkPosition
+---@return Area
 local function chunk_area(chunk_position)
   local left = chunk_position.x * constants.chunk_size
   local top = chunk_position.y * constants.chunk_size
@@ -93,6 +103,9 @@ local function chunk_area(chunk_position)
   }
 end
 
+---@param center MapPosition
+---@param radius number
+---@return Area
 local function spawn_area(center, radius)
   return {
     left_top = {
@@ -110,6 +123,8 @@ local function starting_grove_area()
   return spawn_area(game.forces.player.get_spawn_position(surface()), constants.starting_grove_radius)
 end
 
+---@param area BoundingBox
+---@param names string[]
 local function destroy_named_entities(area, names)
   for _, entity in ipairs(surface().find_entities_filtered({
     area = area,
@@ -368,6 +383,7 @@ describe("milestone 2 habitat recovery", function()
     player().teleport({x = position.x + 1, y = position.y}, surface())
 
     assert.is_not_nil(nut_tree)
+    ---@cast nut_tree -?
     assert.is_true(player().mine_entity(nut_tree, true))
     assert.equal(1, habitat.resolve_pending_replacements(game.tick + 1, surface().index))
 
@@ -409,6 +425,8 @@ describe("milestone 2 habitat recovery", function()
   end)
 
   it("yields vanilla tree wood when a picked nut tree is felled", function()
+    ---@param prototype_name string
+    ---@return integer
     local function wood_yield(prototype_name)
       local products = prototypes.entity[prototype_name].mineable_properties.products
 
@@ -435,6 +453,7 @@ describe("milestone 2 habitat recovery", function()
     }))
 
     assert.is_not_nil(picked)
+    ---@cast picked -?
 
     player().teleport({x = position.x + 1, y = position.y}, surface())
     player().get_main_inventory().clear()
@@ -458,6 +477,9 @@ describe("milestone 2 habitat recovery", function()
   it("treats clearing dead wood as free while felling a living tree still costs standing", function()
     local dead_origin = {x = HINT_FOREST_ORIGIN.x + 40, y = HINT_FOREST_ORIGIN.y}
 
+    ---@param entity_name string
+    ---@param position MapPosition
+    ---@return RegionReport
     local function mine_at(entity_name, position)
       local entity = track_entity(surface().create_entity({
         name = entity_name,
@@ -466,8 +488,9 @@ describe("milestone 2 habitat recovery", function()
       }))
 
       assert.is_not_nil(entity)
+      ---@cast entity -?
 
-      player().teleport({x = position.x + 1, y = position.y}, surface())
+      player().teleport({x = position.x + 1, y = position.y --[[@as number]]}, surface())
       assert.is_true(player().mine_entity(entity, true))
 
       return remote.call(
@@ -476,7 +499,7 @@ describe("milestone 2 habitat recovery", function()
         surface().index,
         position.x,
         position.y
-      )
+      ) --[[@as RegionReport]]
     end
 
     for _, dead_name in ipairs(constants.dead_tree_entity_names) do
@@ -537,6 +560,7 @@ describe("milestone 2 habitat recovery", function()
     player().teleport({x = position.x + 1, y = position.y}, surface())
 
     assert.is_not_nil(nut_tree)
+    ---@cast nut_tree -?
     assert.is_true(player().mine_entity(nut_tree, true))
     assert.equal(1, habitat.resolve_pending_replacements(game.tick + 1, surface().index))
     assert.equal(1, count_storage_entries(storage.harvested_nut_trees))

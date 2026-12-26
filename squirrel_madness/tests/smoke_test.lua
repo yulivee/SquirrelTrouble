@@ -28,6 +28,9 @@ local function reset_region_storage()
   storage.feeders = {}
 end
 
+---@param count integer
+---@param origin MapPosition
+---@return LuaEntity[]
 local function spawn_forest(count, origin)
   local trees = {}
 
