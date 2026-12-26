@@ -9,7 +9,7 @@ local function surface()
 end
 
 describe("squirrels.target submodule", function()
-  local entity
+  local entity ---@type LuaEntity?
 
   before_each(function()
     entity = surface().create_entity({

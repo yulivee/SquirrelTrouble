@@ -8,7 +8,7 @@ local regions = require("scripts.regions.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 2600, y = 2400}
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -130,8 +130,10 @@ local function track_relocated_squirrel(squirrel_id)
   track_entity(squirrels.entity_for_squirrel_id(squirrel_id))
 end
 
+---@return table[]
 local function recorded_incidents()
-  return remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index)
+  local recorded = remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index) ---@type any
+  return recorded
 end
 
 local function fresh_region_report(position)

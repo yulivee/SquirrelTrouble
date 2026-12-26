@@ -11,7 +11,7 @@ local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3200, y = 3000}
 local PANEL_NAME = "squirrel_madness_selected_squirrel_panel"
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -116,7 +116,7 @@ describe("selection squirrel panel and overlays", function()
     assert.equal(overlay.habitat_pressure, panel.habitat_pressure)
     assert.is_true(panel.relocation_locked)
 
-    local frame = player().gui.left[PANEL_NAME]
+    local frame = player().gui.left[PANEL_NAME] ---@type LuaGuiElement
     assert.is_not_nil(frame)
     local labels = frame.children[1].children
     local state_caption = labels[1].caption
@@ -150,7 +150,7 @@ describe("selection squirrel panel and overlays", function()
       assert.is_table(panel)
       assert.is_true(panel.habitat_pressure > before)
 
-      local labels = player().gui.left[PANEL_NAME].children[1].children
+      local labels = player().gui.left[PANEL_NAME].children[1].children ---@type LuaGuiElement[]
       assert.equal(tostring(panel.habitat_pressure), tostring(labels[3].caption[2]))
       done()
     end)

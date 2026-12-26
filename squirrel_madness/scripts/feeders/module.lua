@@ -144,6 +144,7 @@ function feeders.sync_entity(entity)
     return nil, false, false
   end
 
+  ---@type {surface_index: integer, position: MapPosition, nut_count: integer, stocked: boolean}?
   local record = entity.unit_number and storage.feeders[entity.unit_number] or nil
   local nut_count = get_nut_count(entity)
   local stocked_before = is_stocked(nut_count)

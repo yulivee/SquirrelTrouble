@@ -7,7 +7,7 @@ local regions = require("scripts.regions.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 2800, y = 2600}
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local VALID_STATES = {
   calm = true,

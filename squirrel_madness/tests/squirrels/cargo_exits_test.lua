@@ -40,9 +40,9 @@ local function count_on_ground(position)
 end
 
 describe("stolen cargo", function()
-  local player_position
+  local player_position ---@type MapPosition
   local squirrel_id
-  local squirrel_entity
+  local squirrel_entity ---@type LuaEntity
   local last_cleanup_tick
 
   before_each(function()

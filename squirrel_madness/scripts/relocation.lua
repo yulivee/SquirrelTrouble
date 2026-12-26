@@ -4,6 +4,7 @@ local regions = require("scripts.regions.module")
 
 local relocation = {}
 
+---@param report RegionReport
 local function candidate_score(report, origin_region_x, origin_region_y)
   local distance = math.abs(report.region_x - origin_region_x) + math.abs(report.region_y - origin_region_y)
 

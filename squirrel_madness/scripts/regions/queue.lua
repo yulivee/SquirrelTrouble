@@ -6,6 +6,7 @@ local player_places = require("scripts.util.player_places")
 local position_to_region_coord = store.position_to_region_coord
 
 local M = {}
+---@type {dx: integer, dy: integer, distance_squared: integer, manhattan: integer}[]
 local ACTIVE_REGION_OFFSETS
 
 local function refresh_region_key(surface_index, region_x, region_y)

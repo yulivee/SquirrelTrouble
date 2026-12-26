@@ -11,7 +11,7 @@ local target_ops = require("scripts.squirrels.target")
 local START = {x = 5200.5, y = 5200.5}
 local FIELD_RADIUS = 8
 
-local squirrel
+local squirrel ---@type LuaEntity?
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]

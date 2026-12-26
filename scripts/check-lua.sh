@@ -10,8 +10,8 @@ CACHE_DIR="$ROOT_DIR/node_modules/.cache/lua-checks"
 FACTORIO_VERSION=2.1.28
 LUACHECK_VERSION=1.2.0
 LUACHECK_SHA256=d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc
-LUALS_VERSION=3.19.4
-LUALS_SHA256=a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558
+EMMYLUA_VERSION=0.25.1
+EMMYLUA_SHA256=e4a700af4921e2d908e2f7299eaa86e3e1b3b265e27225ab33c7eb03ebc2187d
 
 if [[ "$(uname -sm)" != "Linux x86_64" ]]; then
   echo "Error: this script downloads tools for Linux x86_64 (WSL works)" >&2
@@ -64,15 +64,13 @@ lint() {
 }
 
 types() {
-  local luals="$CACHE_DIR/luals-$LUALS_VERSION" api="$CACHE_DIR/api-$FACTORIO_VERSION" work name
-  if [[ ! -d "$luals" ]]; then
-    name="lua-language-server-$LUALS_VERSION-linux-x64.tar.gz"
-    download "https://github.com/LuaLS/lua-language-server/releases/download/$LUALS_VERSION/$name" \
-      "$CACHE_DIR/$name" "$LUALS_SHA256"
-    rm -rf "$luals.part"
-    mkdir "$luals.part"
-    tar -xzf "$CACHE_DIR/$name" -C "$luals.part"
-    mv "$luals.part" "$luals"
+  local emmylua="$CACHE_DIR/emmylua_check-$EMMYLUA_VERSION" api="$CACHE_DIR/api-$FACTORIO_VERSION" work name status=0
+  if [[ ! -f "$emmylua" ]]; then
+    download "https://github.com/EmmyLuaLs/emmylua-analyzer-rust/releases/download/$EMMYLUA_VERSION/emmylua_check-linux-x64-glibc.2.17.tar.gz" \
+      "$emmylua.tar.gz" "$EMMYLUA_SHA256"
+    tar -xzOf "$emmylua.tar.gz" ./emmylua_check > "$emmylua.part"
+    chmod +x "$emmylua.part"
+    mv "$emmylua.part" "$emmylua"
   fi
 
   mkdir -p "$api"
@@ -85,38 +83,30 @@ types() {
   node node_modules/factoriomod-debug/dist/fmtk-cli.js luals-addon -d "$api/runtime-api.json" -p "$api/prototype-api.json" \
     "$work/addon" > "$work/fmtk.log" || { cat "$work/fmtk.log" >&2; exit 1; }
 
-  # missing-fields and need-check-nil mostly report code that is correct in this mod.
+  # Stands in for the .luarc.json that the Factorio extension generates for the editor.
   cat > "$work/luarc.json" <<JSON
 {
-  "runtime.version": "Lua 5.2",
-  "runtime.path": ["?.lua"],
-  "runtime.builtin": {"io": "disable", "os": "disable", "coroutine": "disable"},
-  "runtime.plugin": "$work/addon/factorio/plugin.lua",
-  "workspace.library": ["$work/addon/factorio/library"],
-  "workspace.checkThirdParty": false,
-  "workspace.ignoreDir": ["tests"],
-  "diagnostics.disable": ["lowercase-global", "missing-fields", "need-check-nil"]
+  "runtime": {"version": "Lua5.2", "requirePattern": ["?", "?.lua"]},
+  "workspace": {"library": ["$work/addon/factorio/library"]},
+  "diagnostics": {"disable": ["unnecessary-if"]}
 }
 JSON
 
-  # The exit code does not tell findings from a crash, so rely on the closing line and the report.
-  "$luals/bin/lua-language-server" --check="$ROOT_DIR/squirrel_madness" --checklevel=Warning \
-    --configpath="$work/luarc.json" --logpath="$work/log" --metapath="$work/meta" \
-    --check_format=json --check_out_path="$work/check.json" > "$work/luals.log" 2>&1 || true
-  if ! grep -q 'Diagnosis complete' "$work/luals.log"; then
-    cat "$work/luals.log" >&2
+  # Exit code 1 can mean findings or a failed run, so a failed run is one that wrote no report.
+  "$emmylua" "$ROOT_DIR" --config "$work/luarc.json,$ROOT_DIR/.emmyrc.json" \
+    --output-format json --output "$work/check.json" > "$work/emmylua.log" 2>&1 || status=$?
+  if [[ $status -gt 1 || ! -s "$work/check.json" ]]; then
+    cat "$work/emmylua.log" >&2
     exit 1
   fi
 
   node -e '
-    const fs = require("fs"), path = require("path"), {fileURLToPath} = require("url");
+    const fs = require("fs"), path = require("path");
     const [report, root] = process.argv.slice(1);
-    const files = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, "utf8")) : {};
-    for (const [uri, findings] of Object.entries(files)) {
-      const file = path.relative(root, fileURLToPath(uri));
-      for (const {range, code, message} of findings) {
+    for (const {file, diagnostics} of JSON.parse(fs.readFileSync(report, "utf8"))) {
+      for (const {range, code, message} of diagnostics) {
         const {line, character} = range.start;
-        console.log(`${file}:${line + 1}:${character + 1}: (${code}) ${message.split("\n")[0]}`);
+        console.log(`${path.relative(root, file)}:${line + 1}:${character + 1}: (${code}) ${message.split("\n")[0]}`);
       }
     }
   ' "$work/check.json" "$ROOT_DIR" | report "type check"

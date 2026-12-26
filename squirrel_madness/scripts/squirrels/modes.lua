@@ -80,6 +80,7 @@ local function start_retreat(record, entity, tick)
 end
 
 -- Reads record.state, so set it first. With a focus, the squirrel roams towards it.
+---@param report RegionReport?
 local function start_roam(record, entity, tick, report, focus, focus_intent)
   entity = ensure_entity_variant(record, constants.names.squirrel) or entity
   stop_activity(record)

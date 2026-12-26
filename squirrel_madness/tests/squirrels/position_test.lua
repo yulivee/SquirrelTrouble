@@ -58,7 +58,7 @@ describe("squirrels.position submodule", function()
   end)
 
   describe("near players", function()
-    local player, start_position, start_surface, other_surface
+    local player, start_position, start_surface, other_surface ---@type LuaPlayer, MapPosition, LuaSurface, LuaSurface
 
     local function view_from(view_surface, position)
       player.set_controller({type = defines.controllers.remote, surface = view_surface, position = position})
