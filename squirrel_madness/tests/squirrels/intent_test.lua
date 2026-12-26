@@ -2,6 +2,7 @@
 -- state, and what it may do with a target.
 
 local constants = require("scripts.constants")
+local intent = require("scripts.squirrels.intent")
 local regions = require("scripts.regions.module")
 local scene = require("tests.squirrels.scene")
 
@@ -67,7 +68,7 @@ describe("squirrels.intent", function()
     assert.equal("belt", target.chosen_target.target_type)
   end)
 
-  it("lets belts become steal targets before chest scavenging unlocks", function()
+  it("lets belts become steal targets before chest theft unlocks", function()
     local coord = regions.position_to_region_coord(CHEST_ORIGIN)
     local trees = fill_region_with_forest(coord.x, coord.y, 8)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
@@ -114,4 +115,51 @@ describe("squirrels.intent", function()
     assert.equal("steal", target.local_intent)
     assert.equal("belt", target.chosen_target.target_type)
   end)
+end)
+
+describe("squirrels.intent rules", function()
+  local MANY = constants.squirrel_chest_pressure_threshold
+  local FEW = MANY - 1
+
+  it("lets a squirrel go farther from home and look farther the more upset it is", function()
+    for state, expected in pairs({
+      calm = {wander = 6.5, look = 12},
+      curious = {wander = 12, look = 14},
+      mischievous = {wander = 24, look = 18},
+      agitated = {wander = 36, look = 22},
+      grieving = {wander = 42, look = 26}
+    }) do
+      assert.equal(expected.wander, intent.state_wander_distance(state, nil), state)
+      assert.equal(expected.look, intent.state_local_target_radius(state), state)
+    end
+  end)
+
+  it("adds up to 6 tiles to the wander distance under habitat pressure", function()
+    assert.equal(6.5 + 2, intent.state_wander_distance("calm", {habitat_pressure = 60}))
+    assert.equal(6.5 + 6, intent.state_wander_distance("calm", {habitat_pressure = 210}))
+  end)
+
+  -- Each row: state, target type, habitat pressure, theft available, expected intent.
+  for _, row in ipairs({
+    {"calm", "feeder", 0, true, "feed"},
+    {"grieving", "feeder", MANY, true, "feed"},
+    {"calm", "belt", MANY, true, "inspect"},
+    {"curious", "belt", MANY, true, "inspect"},
+    {"calm", "chest", MANY, true, nil},
+    {"curious", "chest", MANY, true, nil},
+    {"agitated", "belt", 0, true, "steal"},
+    {"grieving", "belt", 0, true, "steal"},
+    {"mischievous", "chest", MANY, true, "steal"},
+    {"grieving", "chest", MANY + 10, true, "steal"},
+    {"grieving", "chest", FEW, true, nil},
+    {"grieving", "belt", MANY, false, "inspect"},
+    {"grieving", "chest", MANY, false, nil}
+  }) do
+    local state, target_type, pressure, theft_available, expected = row[1], row[2], row[3], row[4], row[5]
+    it(("answers %s for a %s squirrel at a %s with pressure %d%s"):format(
+      expected or "nothing", state, target_type, pressure, theft_available and "" or " while theft must wait"
+    ), function()
+      assert.equal(expected, intent.local_target_intent(state, {habitat_pressure = pressure}, target_type, theft_available))
+    end)
+  end
 end)

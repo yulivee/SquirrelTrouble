@@ -1,5 +1,6 @@
--- How a theft from a belt or a chest ends early: another squirrel was faster, the target is gone,
--- or the squirrel already carries a lot. tests/milestone4_test.lua covers complete thefts.
+-- How a theft from a belt or a chest ends: the target or its item is gone, a feeder now protects
+-- it, the squirrel carries a full stack, or the chest theft is complete.
+-- tests/milestone4_test.lua covers thefts from the first decision to the stash.
 
 local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
@@ -158,5 +159,18 @@ describe("theft", function()
     assert_went_home_without_theft()
     assert.equal(5, chest.get_item_count("wood"))
     assert.is_falsy(cooldowns.target_is_on_cooldown(chest, TICK))
+  end)
+
+  it("from a chest puts the chest on cooldown and makes the squirrel wait", function()
+    local chest = place("wooden-chest", BELT_POSITION)
+    assert.equal(5, chest.insert({name = "iron-plate", count = 5}))
+    start_theft("approach", target_ops.serialize_target(chest, "chest", "iron-plate", 3))
+
+    squirrels.on_tick(TICK)
+
+    assert.equal(3, record.carrying.count)
+    assert.equal("retreat", record.mode)
+    assert.is_true(cooldowns.target_is_on_cooldown(chest, TICK))
+    assert.is_false(cooldowns.theft_is_available(record, TICK))
   end)
 end)
