@@ -47,11 +47,12 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 ## Dashboard
 
-<https://yulivee.github.io/SquirrelTrouble/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested, and which files with high CRAP scores change most often. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge.
+<https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested, and which files with high CRAP scores change most often. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge.
 
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `npm run check:crap` and `npm run test:branches`. It also runs on pull requests, where the `metrics` artifact of the run holds the result.
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. This branch holds the only copy of the history, so do not delete it.
 - [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put both files next to it and serve the folder, for example with `npx http-server tools/dashboard`. Do not commit the two files.
+- The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` job in [checks.yml](../.github/workflows/checks.yml) must publish that page together with the dashboard.
 
 Both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
 

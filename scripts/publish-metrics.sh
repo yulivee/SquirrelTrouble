@@ -42,5 +42,6 @@ if ! git -C "$branch" diff --cached --quiet; then
   git -C "$branch" push origin HEAD:refs/heads/metrics
 fi
 
-mkdir -p "$site"
-cp "$root/tools/dashboard/index.html" "$branch/history.jsonl" "$branch/latest.json" "$site/"
+# The root of the site stays free for a page that presents the mod.
+mkdir -p "$site/metrics"
+cp "$root/tools/dashboard/index.html" "$branch/history.jsonl" "$branch/latest.json" "$site/metrics/"

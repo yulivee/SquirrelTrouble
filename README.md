@@ -86,7 +86,7 @@ If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The
 
 ### Quality Gates
 
-The [dashboard](https://yulivee.github.io/SquirrelTrouble/) shows their state on `main`. Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-gates.md).
+The [dashboard](https://yulivee.github.io/SquirrelTrouble/metrics/) shows their state on `main`. Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-gates.md).
 
 ### Get The Factorio Debugger Running
 
