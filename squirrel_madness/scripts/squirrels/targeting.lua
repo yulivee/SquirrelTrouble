@@ -184,6 +184,10 @@ end
 
 -- The same entity as a target again, with the item that is there now, or nil when nothing is there for
 -- the squirrel. The caller checks validity, cooldown, and distance.
+---@param target_entity LuaEntity
+---@param target_type string
+---@param preferred_item_name string?
+---@return SquirrelTarget?
 local function refresh_target_from_entity(target_entity, target_type, preferred_item_name)
   if target_type == "belt" and belt_is_protected(target_entity.surface.index, target_entity.position) then
     return nil

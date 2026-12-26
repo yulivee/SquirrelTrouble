@@ -217,7 +217,7 @@ describe("squirrels.targeting search among several targets", function()
     local belt = belt_at(3, 0)
     assert.is_true(belt.get_transport_line(2).insert_at(0.5, {name = "iron-plate", count = 1}))
 
-    local target = targeting.find_nearby_belt_target(resident(), "agitated", {habitat_pressure = HIGH}, TICK, at(0, 0), "iron-plate", "normal")
+    local target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
 
     assert.equal(belt, target.entity)
     assert.equal(2, target.line_index)

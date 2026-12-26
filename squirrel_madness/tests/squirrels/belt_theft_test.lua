@@ -217,6 +217,37 @@ describe("squirrels.belt_theft", function()
     assert.is_true(distance_beside_line(next_belt, 2, record.entity) < 0.15)
   end)
 
+  it("rides onto the half of a splitter that continues the belt", function()
+    for _, direction in ipairs({"north", "east", "south", "west"}) do
+      for half, half_offset in pairs({left = -0.5, right = 0.5}) do
+        local label = direction .. " " .. half
+        local belt = surface().create_entity({
+          name = "transport-belt", position = at(0, 0), direction = defines.direction[direction], force = "player"
+        })
+        -- The splitter lies ahead of the belt, and its other half lies beside the path of the belt.
+        local ahead = ({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}})[direction]
+        local splitter = surface().create_entity({
+          name = "splitter",
+          position = at(ahead[1] + ahead[2] * half_offset, ahead[2] - ahead[1] * half_offset),
+          direction = defines.direction[direction],
+          force = "player"
+        })
+        local record = spawn_beside(belt, "iron-plate")
+        record.target.line_index = 2
+        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
+
+        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
+
+        assert.equal(splitter, record.belt_ride.belt.entity, label)
+        assert.is_true(distance_beside_line(belt, 2, record.entity) < 0.15, label)
+        belt_ops.clear_belt_ride(record)
+        record.entity.destroy()
+        splitter.destroy()
+        belt.destroy()
+      end
+    end
+  end)
+
   it("lets a squirrel go home after an inspection and leave the belt alone for a while", function()
     local belt = place_plates({{}})
     local record = spawn_thief(belt)

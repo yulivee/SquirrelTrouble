@@ -44,6 +44,9 @@ local function belt_lane_offset(line_index, squirrel_id)
 end
 
 -- A splitter is two belts wide. The lines 1, 2, 5, and 6 are on its left half, the others on its right half.
+---@param belt_entity LuaEntity
+---@param line_index integer
+---@return number offset to the right of the middle of the entity
 local function splitter_half_offset(belt_entity, line_index)
   if belt_entity.type ~= "splitter" then
     return 0
@@ -52,6 +55,30 @@ local function splitter_half_offset(belt_entity, line_index)
   return math.floor((line_index - 1) / 2) % 2 == 0 and -0.5 or 0.5
 end
 
+-- The half of the next entity that continues the path of a squirrel. Belts feed a splitter only from
+-- behind, so both entities have the same direction.
+---@param next_belt LuaEntity
+---@param belt_entity LuaEntity
+---@param half_offset number? the half of belt_entity where the squirrel sits
+---@return number offset to the right of the middle of next_belt
+local function continued_half_offset(next_belt, belt_entity, half_offset)
+  if next_belt.type ~= "splitter" then
+    return 0
+  end
+
+  local perpendicular = belt_perpendicular_vector(next_belt.direction)
+  local path_offset = (belt_entity.position.x - next_belt.position.x) * perpendicular.x
+    + (belt_entity.position.y - next_belt.position.y) * perpendicular.y
+    + (half_offset or 0)
+  return path_offset < 0 and -0.5 or 0.5
+end
+
+---@param belt_entity LuaEntity
+---@param progress number
+---@param line_index integer?
+---@param squirrel_id integer?
+---@param half_offset number? nil in a ride from a save of an older version
+---@return {x: number, y: number}
 local function belt_world_position(belt_entity, progress, line_index, squirrel_id, half_offset)
   local forward = belt_direction_vector(belt_entity.direction)
   local perpendicular = belt_perpendicular_vector(belt_entity.direction)
@@ -149,6 +176,13 @@ local function refresh_belt_target_from_ride(record, belt_entity)
   record.target.line_index = current_target.line_index or 1
 end
 
+---@class BeltRide
+---@field belt SquirrelTarget the belt under the squirrel
+---@field line_index integer the line of the item on the belt where the ride began
+---@field half_offset number? the half of a splitter where the squirrel sits, 0 on other belts
+---@field progress number
+---@field last_tick integer
+
 local function begin_belt_ride(record, entity, belt_entity, tick)
   if not (record and entity and entity.valid and belt_entity and belt_entity.valid) then
     return
@@ -181,7 +215,7 @@ local function advance_belt_ride(record, entity, tick)
     return false
   end
 
-  local ride = record.belt_ride
+  local ride = record.belt_ride ---@type BeltRide
   local belt_entity = resolve_target_reference(record.surface_index, ride.belt)
   if not (belt_entity and belt_entity.valid and BELT_TYPES[belt_entity.type]) then
     clear_belt_ride(record)
@@ -202,11 +236,11 @@ local function advance_belt_ride(record, entity, tick)
     end
 
     set_belt_block_state(belt_entity, false)
+    -- The line belongs to the belt where the ride began. On the next belts, only its side counts.
+    ride.half_offset = continued_half_offset(next_belt, belt_entity, ride.half_offset)
     belt_entity = next_belt
     set_belt_block_state(belt_entity, true)
     ride.belt = serialize_target(belt_entity, "belt", nil, 1)
-    -- The line belongs to the belt where the ride began. On the next belts, only its side counts.
-    ride.half_offset = nil
     progress = constants.squirrel_belt_ride_start_progress + overflow
     refresh_belt_target_from_ride(record, belt_entity)
   end
