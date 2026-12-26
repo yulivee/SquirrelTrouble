@@ -60,7 +60,7 @@
 
 ### Issue tracker
 
-GitHub Issues. See `docs/agents/issue-tracker.md`.
+GitHub Issues. Before you create or change an issue, read and follow `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
