@@ -173,6 +173,17 @@ describe("surface data", function()
     assert.is_true(noted_deaths(kept.index) > 0)
   end)
 
+  it("handles a surface that is cleared before the storage of the mod exists", function()
+    local handler = script.get_event_handler(defines.events.on_surface_cleared) ---@type any
+    local regions_before, retaliation_before = storage.regions, storage.squirrel_retaliation
+    storage.regions, storage.squirrel_retaliation = nil, nil
+
+    local ok, message = pcall(handler, {surface_index = MISSING_SURFACE_INDEX})
+
+    storage.regions, storage.squirrel_retaliation = regions_before, retaliation_before
+    assert.is_true(ok, message)
+  end)
+
   it("lets the engineer stand on the surface while it is deleted", function()
     async(1000)
     local player = game.players[1]

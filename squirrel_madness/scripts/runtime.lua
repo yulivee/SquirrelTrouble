@@ -208,6 +208,7 @@ end
 
 ---@param event EventData.on_surface_deleted|EventData.on_surface_cleared
 local function on_surface_emptied(event)
+  storage_lib.ensure()
   surface_data.remove(event.surface_index)
 end
 
