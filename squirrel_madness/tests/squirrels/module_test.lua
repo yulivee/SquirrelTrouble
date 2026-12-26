@@ -84,7 +84,7 @@ describe("squirrels.module game loop", function()
     assert.equal(0, table_size(before_ids))
   end)
 
-  it("culls squirrels outside the active player region set", function()
+  it("removes squirrels outside the active player region set", function()
     spawn_forest(24, BELT_ORIGIN)
     player().teleport(BELT_ORIGIN, surface())
     remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)

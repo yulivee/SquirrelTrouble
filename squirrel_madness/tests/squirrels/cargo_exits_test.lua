@@ -8,6 +8,8 @@ local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3400, y = 3400}
 local ITEM = "automation-science-pack"
+-- The game loop looks for vanished squirrels once in each cleanup interval.
+local GAME_LOOP_TICKS = constants.squirrel_cleanup_interval + constants.squirrel_update_interval
 local AREA = {
   left_top = {x = ORIGIN.x - 40, y = ORIGIN.y - 40},
   right_bottom = {x = ORIGIN.x + 40, y = ORIGIN.y + 40}
@@ -117,5 +119,40 @@ describe("stolen cargo", function()
 
     assert.is_nil(storage.squirrels[squirrel_id])
     assert.equal(4, count_on_ground(home))
+  end)
+
+  it("spills when the squirrel vanishes and the player then leaves", function()
+    local home = storage.squirrels[squirrel_id].home_position
+    -- The next search for vanished squirrels comes after the player has left.
+    storage.squirrel_last_cleanup_tick = game.tick
+    squirrel_entity.destroy()
+    player().teleport({x = 0, y = 0}, surface())
+
+    async(GAME_LOOP_TICKS + 60)
+    after_ticks(GAME_LOOP_TICKS, function()
+      assert.is_nil(storage.squirrels[squirrel_id])
+      assert.equal(4, count_on_ground(home))
+      done()
+    end)
+  end)
+
+  it("is given up with its squirrel when the surface is deleted", function()
+    local doomed_surface = game.create_surface("squirrel-cargo-test-" .. game.tick)
+    doomed_surface.request_to_generate_chunks({x = 0, y = 0}, 1)
+    doomed_surface.force_generate_chunk_requests()
+    local doomed_id = squirrels.debug_spawn_squirrel(doomed_surface.index, {x = 0, y = 0}, game.tick)
+    assert.is_not_nil(doomed_id)
+    storage.squirrels[doomed_id].carrying = {name = ITEM, count = 4}
+    storage.squirrel_last_cleanup_tick = game.tick
+    -- The surface lives until the end of this tick. Without its entity, the squirrel cannot stash the cargo before that.
+    squirrels.entity_for_squirrel_id(doomed_id).destroy()
+    game.delete_surface(doomed_surface)
+
+    async(GAME_LOOP_TICKS + 60)
+    after_ticks(GAME_LOOP_TICKS, function()
+      assert.is_false(doomed_surface.valid)
+      assert.is_nil(storage.squirrels[doomed_id])
+      done()
+    end)
   end)
 end)

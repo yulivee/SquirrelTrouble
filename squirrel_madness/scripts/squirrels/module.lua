@@ -125,12 +125,12 @@ local spawn_position_near_anchor = population_ops.spawn_position_near_anchor
 local eligible_spawn_position = population_ops.eligible_spawn_position
 local count_region_squirrels = population_ops.count_region_squirrels
 local active_region_coords = population_ops.active_region_coords
-local cull_inactive_squirrels = population_ops.cull_inactive_squirrels
+local remove_distant_squirrels = population_ops.remove_distant_squirrels
 
 squirrels.ensure_population_in_region = population_ops.ensure_population_in_region
 squirrels.seed_chunk_population = population_ops.seed_chunk_population
 
-local function cleanup_invalid_squirrels(tick)
+local function remove_vanished_squirrels(tick)
   storage.squirrel_last_cleanup_tick = storage.squirrel_last_cleanup_tick or 0
   if tick < (storage.squirrel_last_cleanup_tick + constants.squirrel_cleanup_interval) then
     return
@@ -171,7 +171,7 @@ local function update_regions(tick)
     active_lookup[active_region_key(coord.surface_index, coord.region_x, coord.region_y)] = true
   end
 
-  cull_inactive_squirrels(active_lookup)
+  remove_distant_squirrels(active_lookup)
 
   for _, coord in ipairs(active_coords) do
     local surface = game.surfaces[coord.surface_index]
@@ -187,7 +187,7 @@ end
 -- for the update interval, and a squirrel whose fear has just ended can be updated again in the same tick.
 function squirrels.on_tick(tick)
   advance_active_belt_riders(tick)
-  cleanup_invalid_squirrels(tick)
+  remove_vanished_squirrels(tick)
   update_each_squirrel(update_fleeing_squirrel, tick)
 
   if tick % constants.squirrel_update_interval == 0 then
