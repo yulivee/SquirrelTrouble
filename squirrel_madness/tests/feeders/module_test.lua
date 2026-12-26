@@ -512,10 +512,9 @@ describe("feeders.module change between empty and filled", function()
     return inserter, chest
   end
 
-  it("still gets the requested nuts from a robot after its first nut", function()
-    async(3000)
-    local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
-    feeders.register(feeder)
+  -- Returns a chest with 20 nuts next to a roboport. A robot carries one nut.
+  ---@return LuaEntity
+  local function add_robots()
     local power = create("electric-energy-interface", {x = ORIGIN.x - 8, y = ORIGIN.y})
     power.power_production = 1e7
     power.electric_buffer_size = 1e9
@@ -523,24 +522,55 @@ describe("feeders.module change between empty and filled", function()
     create("substation", {x = ORIGIN.x - 6, y = ORIGIN.y + 3})
     local roboport = create("roboport", {x = ORIGIN.x - 4, y = ORIGIN.y - 1})
     roboport.energy = roboport.electric_buffer_size
-    roboport.get_inventory(defines.inventory.roboport_robot).insert({name = "construction-robot", count = 2})
+    roboport.get_inventory(defines.inventory.roboport_robot).insert({name = "construction-robot", count = 3})
     local chest = create("storage-chest", {x = ORIGIN.x - 8, y = ORIGIN.y + 5})
     slots(chest).insert({name = NUT, count = 20})
+    return chest
+  end
+
+  for _, requested in ipairs({1, 7}) do
+    it("gets exactly " .. requested .. " requested nuts when a robot brings the first one", function()
+      async(4000)
+      local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+      local position = feeder.position
+      feeders.register(feeder)
+      local chest = add_robots()
+      request_items(feeder, requested)
+
+      -- Longer than all deliveries take, so that a nut too many would arrive too.
+      after_ticks(2500, function()
+        local filled = feeder_at(position)
+        assert.equal(constants.names.steel_feeder, filled.name)
+        assert.equal(requested, slots(filled).get_item_count(NUT))
+        assert.equal(20 - requested, slots(chest).get_item_count(NUT))
+        assert.is_nil(filled.item_request_proxy)
+        done()
+      end)
+    end)
+  end
+
+  it("still gets the requested nuts when it changes while robots carry them", function()
+    async(4000)
+    local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+    feeders.register(feeder)
+    local chest = add_robots()
     request_items(feeder, 5)
 
     local changed ---@type LuaEntity?
     on_tick(function()
-      -- The robot already carries the nuts when the feeder changes.
       if not changed and slots(chest).get_item_count(NUT) < 20 then
         slots(feeder)[2].set_stack({name = NUT, count = 1})
         changed = feeders.sync_entity(feeder)
         assert.is_false(feeder.valid)
       end
-      if changed and slots(changed).get_item_count(NUT) >= 6 then
-        assert.equal(6, slots(changed).get_item_count(NUT))
-        assert.is_nil(changed.item_request_proxy)
-        done()
-      end
+    end)
+    after_ticks(3000, function()
+      assert.is_not_nil(changed)
+      ---@cast changed -?
+      assert.equal(6, slots(changed).get_item_count(NUT))
+      assert.equal(15, slots(chest).get_item_count(NUT))
+      assert.is_nil(changed.item_request_proxy)
+      done()
     end)
   end)
 
