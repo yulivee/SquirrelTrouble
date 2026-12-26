@@ -84,7 +84,7 @@ describe("squirrels.carrying submodule", function()
       for dy = -radius, radius do
         local position = at(dx, dy)
         water[#water + 1] = {name = "water", position = position}
-        before[#before + 1] = {name = surface().get_tile(position.x, position.y).name, position = position}
+        before[#before + 1] = {name = surface().get_tile(math.floor(position.x), math.floor(position.y)).name, position = position}
       end
     end
     surface().set_tiles(water, true)

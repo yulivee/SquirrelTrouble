@@ -7,7 +7,7 @@ local regions = require("scripts.regions.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3000, y = 2800}
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]

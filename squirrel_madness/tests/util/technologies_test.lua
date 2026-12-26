@@ -7,7 +7,7 @@ local technologies = require("scripts.util.technologies")
 local RELOCATION = constants.technologies.wildlife_relocation
 
 describe("util.technologies submodule", function()
-  local force
+  local force ---@type LuaForce
   local was_researched
 
   before_each(function()

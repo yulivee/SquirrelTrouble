@@ -22,6 +22,7 @@ local function join_localized_labels(labels)
   return joined
 end
 
+---@param region RegionReport
 local function print_broad_region_report(player, region)
   local driver_labels = {}
 
@@ -42,6 +43,7 @@ local function print_broad_region_report(player, region)
   })
 end
 
+---@param cluster ClusterReport
 local function print_cluster_report(player, cluster)
   player.print({
     "message.squirrel-madness-cluster-report",
@@ -80,6 +82,7 @@ local function print_cluster_report(player, cluster)
 end
 
 
+---@param cluster ClusterReport
 local function survey_panel_driver_labels(cluster)
   local labels = {}
 

@@ -116,6 +116,7 @@ local function scan_targets(search)
   return best, best_intent
 end
 
+---@param report RegionReport?
 local function find_local_target(record, state, report, tick, origin_position)
   local radius = state_local_target_radius(state)
   if not radius then
@@ -136,6 +137,7 @@ local function find_local_target(record, state, report, tick, origin_position)
   })
 end
 
+---@param report RegionReport?
 local function find_excursion_target(record, state, report, tick, origin_position)
   local home_limit = state_wander_distance(state, report) + state_local_target_radius(state)
 
@@ -152,6 +154,7 @@ local function find_excursion_target(record, state, report, tick, origin_positio
   })
 end
 
+---@param report RegionReport?
 local function find_nearby_belt_target(record, state, report, tick, origin_position, item_name, quality)
   local surface = game.surfaces[record.surface_index]
   if not surface then

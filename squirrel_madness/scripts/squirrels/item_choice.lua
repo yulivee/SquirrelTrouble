@@ -36,7 +36,7 @@ local function item_desirability(item_name)
   end
 
   local lower_name = item_name:lower()
-  local score = 5
+  local score = 5 ---@type number
 
   if item_name == constants.names.nut or item_name == "raw-fish" then
     score = score + 75

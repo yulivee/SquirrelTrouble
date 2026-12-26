@@ -33,10 +33,10 @@ local function clear_trees(area)
 end
 
 describe("squirrels.population submodule", function()
-  local population
+  local population ---@type table<string, function>
   local removed_ids
-  local spawned_trees
-  local cull_entities
+  local spawned_trees ---@type LuaEntity[]
+  local cull_entities ---@type LuaEntity[]
 
   local function install_population(overrides)
     local deps = {

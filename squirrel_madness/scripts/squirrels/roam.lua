@@ -74,7 +74,7 @@ function M.idle_pause_duration(record)
   local pause_seed = (((record.squirrel_id or 1) * 19) + ((record.roam_step or 0) * 23)) % (pause_span + 1)
   local base_pause = constants.squirrel_idle_pause_min + pause_seed
   local state = record.state or "calm"
-  local multiplier = 1
+  local multiplier = 1 ---@type number
 
   if state == "calm" then
     multiplier = 1.8

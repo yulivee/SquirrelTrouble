@@ -7,6 +7,60 @@ local math_ops = require("scripts.regions.math")
 
 local factors = {}
 
+-- What the region report and the cluster report have in common. The type checks
+-- cannot read the lists below, so a new entry there needs a field here too.
+---@class RegionReportBase
+---@field tree_count number
+---@field sapling_count number
+---@field nut_tree_count number
+---@field harvested_nut_tree_count number
+---@field feeder_count number
+---@field stocked_feeders number
+---@field empty_feeders number
+---@field recent_tree_loss number
+---@field recent_squirrel_deaths number
+---@field recent_rough_handling number
+---@field recent_relocations number
+---@field rolling_pollution number
+---@field instant_pollution number
+---@field canopy_score number
+---@field nut_tree_bonus number
+---@field stocked_feeder_bonus number
+---@field reforestation_bonus number
+---@field relocation_bonus number
+---@field empty_feeder_penalty number
+---@field recent_tree_loss_penalty number
+---@field squirrel_death_penalty number
+---@field rough_handling_penalty number
+---@field rolling_pollution_penalty number
+---@field forest_health number
+---@field forest_health_band string
+---@field squirrel_unrest number
+---@field squirrel_unrest_band string
+---@field squirrel_trust number
+---@field squirrel_trust_band string
+---@field habitat_pressure number
+---@field habitat_pressure_band string
+---@field drivers string[]
+
+---@class RegionReport : RegionReportBase
+---@field surface_index integer
+---@field region_x integer
+---@field region_y integer
+---@field recent_tree_loss_window_ticks integer
+---@field recent_conflict_window_ticks integer
+---@field last_updated_tick integer
+
+---@class ClusterReport : RegionReportBase
+---@field scope "cluster"
+---@field anchor_region_x integer
+---@field anchor_region_y integer
+---@field seed_region_x integer
+---@field seed_region_y integer
+---@field region_count integer
+---@field member_regions {region_x: integer, region_y: integer}[]
+---@field bounds {min_region_x: integer, max_region_x: integer, min_region_y: integer, max_region_y: integer}
+
 -- name         field of the region
 -- report_name  field of the reports, if it differs from name
 -- cluster      "sum" adds the regions of a cluster; "average" weights each
@@ -100,7 +154,7 @@ function factors.combine(members, weight_of, report)
   end
 
   local function average(name, round)
-    local total = 0
+    local total = 0 ---@type number
     for _, region in ipairs(members) do
       total = total + (region[name] * weight_of(region))
     end

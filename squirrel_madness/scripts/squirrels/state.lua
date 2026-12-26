@@ -18,6 +18,7 @@ function M.get_region_activity(surface_index, region_x, region_y)
   return activities[key]
 end
 
+---@return RegionReport?
 function M.region_report(surface_index, region_x, region_y, tick, fresh)
   local surface = game.surfaces[surface_index]
   if not surface then
@@ -31,6 +32,8 @@ function M.region_report(surface_index, region_x, region_y, tick, fresh)
   return regions.get_region_report_by_coord(surface, region_x, region_y)
 end
 
+---@return string state
+---@return RegionReport? report
 function M.squirrel_state_for_region(surface_index, region_x, region_y, tick, fresh)
   local report = M.region_report(surface_index, region_x, region_y, tick, fresh)
   if not report then

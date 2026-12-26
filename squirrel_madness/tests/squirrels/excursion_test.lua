@@ -15,7 +15,7 @@ local place_filled = field.place_filled
 local set_habitat_pressure = field.set_habitat_pressure
 local surface = field.surface
 
-local squirrel
+local squirrel ---@type LuaEntity?
 
 local function set_up()
   field.set_up()
@@ -27,7 +27,7 @@ end
 
 local function place_belt(item_name)
   local belt = place("transport-belt")
-  assert.is_true(belt.get_transport_line(1).insert_at(0.5, {name = item_name, count = 1}))
+  assert.is_true(belt.get_transport_line(defines.transport_line.left_line).insert_at(0.5, {name = item_name, count = 1}))
   return belt
 end
 
@@ -126,7 +126,7 @@ describe("squirrels.excursion arrival on a roam", function()
   it("prefers the item on the belt that it set out for", function()
     set_habitat_pressure(constants.squirrel_mischief_pressure)
     local belt = place_belt("iron-plate")
-    assert.is_true(belt.get_transport_line(2).insert_at(0.5, {name = "copper-plate", count = 1}))
+    assert.is_true(belt.get_transport_line(defines.transport_line.right_line).insert_at(0.5, {name = "copper-plate", count = 1}))
 
     for _, item_name in ipairs({"iron-plate", "copper-plate"}) do
       assert_commits(roaming_to(belt, "belt", item_name, "steal"), {
@@ -177,6 +177,8 @@ describe("squirrels.excursion arrival on a roam", function()
 
     assert.is_nil(excursion.target_on_arrival(record, squirrel, TICK))
 
+    -- The hint suggests comparing focus with itself.
+    ---@diagnostic disable-next-line: preferred-local-alias
     assert.equal(focus, record.excursion_target)
     assert.equal("steal", record.excursion_intent)
   end)
@@ -244,7 +246,7 @@ describe("squirrels.excursion gives up on arrival", function()
     local belt, record, expected = arrive_at_belt()
     assert_commits(record, expected)
 
-    belt.get_transport_line(1).clear()
+    belt.get_transport_line(defines.transport_line.left_line).clear()
 
     assert_gives_up(record)
   end)

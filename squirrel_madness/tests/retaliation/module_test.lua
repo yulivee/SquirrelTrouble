@@ -7,7 +7,7 @@ local retaliation = require("scripts.retaliation.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 2400, y = 2400}
-local spawned_entities
+local spawned_entities ---@type LuaEntity[]
 
 local function surface()
   return game.surfaces["nauvis"] or game.surfaces[1]
@@ -144,7 +144,7 @@ describe("retaliation", function()
       assert.is_true(squirrel_entity.die(player().force, player().character))
     end
 
-    local entries = storage.squirrel_retaliation_feedback
+    local entries = storage.squirrel_retaliation_feedback ---@type table[]
     assert.equal(2, #entries)
     local removed_pin, kept_pin = entries[1].tag, entries[2].tag
     entries[2].expires_tick = entries[1].expires_tick + 1

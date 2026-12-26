@@ -119,7 +119,7 @@ describe("squirrels.modes", function()
     assert.equal("retreat", record.mode)
     assert.equal("deposit", record.intent)
     assert.equal("stash", record.target.target_type)
-    local stash = record.target.entity
+    local stash = record.target.entity ---@type LuaEntity
     assert.equal(constants.names.stash, stash.name)
     assert_walks_to(record, stash.position, 0.8)
     assert.equal(stash, storage.squirrel_stashes[surface().index][record.stash_id].entity)
@@ -228,7 +228,7 @@ describe("squirrels.modes roam destination", function()
   it("is a free place", function()
     local record = spawn_squirrel(at(0, 0), at(0, 0))
     start_roam(record)
-    local blocked = record.destination
+    local blocked = record.destination ---@type MapPosition
     place("stone-wall", blocked)
 
     -- The same step again.
@@ -241,7 +241,7 @@ describe("squirrels.modes roam destination", function()
 end)
 
 describe("squirrels.modes in the game loop", function()
-  local player_position
+  local player_position ---@type MapPosition
   local last_cleanup_tick
 
   before_each(function()

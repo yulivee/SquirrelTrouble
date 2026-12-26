@@ -29,6 +29,8 @@ local function register(func)
   return lines
 end
 
+-- EmmyLua does not know that the thread can be left out.
+---@diagnostic disable-next-line: param-type-mismatch
 debug.sethook(function(_, line)
   local func = getinfo(2, "f").func
   local lines = lines_by_function[func]

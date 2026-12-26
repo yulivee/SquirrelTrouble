@@ -19,6 +19,7 @@ local resolve_target_reference = target_ops.resolve_target_reference
 local serialize_target = target_ops.serialize_target
 local ensure_entity_variant = variant_ops.ensure_entity_variant
 
+---@param report RegionReport?
 local function feeder_nibble_target(report)
   local habitat_pressure = report and report.habitat_pressure or 0
   return math.max(1, 1 + math.floor(habitat_pressure / 35))

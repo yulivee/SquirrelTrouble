@@ -18,7 +18,7 @@ local spawn_forest = scene.spawn_forest
 local surface = scene.surface
 local track_entity = scene.track_entity
 
-local player_position
+local player_position ---@type MapPosition
 local last_cleanup_tick
 
 local function player()
@@ -90,8 +90,9 @@ function M.assert_went_home_without_theft(record)
   assert.is_true(cooldowns.theft_is_available(record, TICK))
 end
 
+---@return LuaEntity[]
 function M.create_belt_line(origin, length, item_name, item_count)
-  local belts = {}
+  local belts = {} ---@type LuaEntity[]
 
   for index = 0, length - 1 do
     local belt = track_entity(surface().create_entity({
@@ -106,8 +107,9 @@ function M.create_belt_line(origin, length, item_name, item_count)
 
   for index = 1, item_count do
     local belt = belts[((index - 1) % #belts) + 1]
-    local line_index = (math.floor((index - 1) / #belts) % 2) + 1
-    belt.get_transport_line(line_index).insert_at_back({name = item_name, count = 1})
+    local is_left = math.floor((index - 1) / #belts) % 2 == 0
+    local line = is_left and defines.transport_line.left_line or defines.transport_line.right_line
+    belt.get_transport_line(line).insert_at_back({name = item_name, count = 1})
   end
 
   return belts

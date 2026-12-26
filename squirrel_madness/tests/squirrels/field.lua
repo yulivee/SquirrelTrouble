@@ -52,6 +52,12 @@ function M.set_habitat_pressure(pressure)
   }
 end
 
+-- A region report with only the field that the squirrels read.
+---@return RegionReport
+function M.report(pressure)
+  return {habitat_pressure = pressure} --[[@as RegionReport]]
+end
+
 function M.place(name, position)
   local entity = surface().create_entity({name = name, position = position or M.CENTER, force = "player"})
   assert.is_not_nil(entity)
@@ -66,6 +72,7 @@ function M.place_filled(name, item_name, count, position)
 end
 
 -- Only for calls inside a test: a squirrel from before_each could walk before the test starts.
+---@return table? record
 function M.spawn_squirrel(position, home_position)
   local coord = regions.position_to_region_coord(M.CENTER)
   local squirrel = surface().create_entity({name = constants.names.squirrel, position = position, force = "neutral"})
