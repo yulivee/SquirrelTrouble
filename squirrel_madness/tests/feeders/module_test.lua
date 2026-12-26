@@ -376,17 +376,31 @@ describe("feeders.module change between empty and filled", function()
     it("keeps the deconstruction order of a player when it " .. case.title, function()
       local feeder = start()
       assert.is_true(feeder.order_deconstruction("player", player()))
-      local undo = player().undo_redo_stack
-      local items = undo.get_undo_item_count()
-      local actions = #undo.get_undo_item(1)
 
       local changed = change(feeder)
 
       assert.is_true(changed.to_be_deconstructed())
       assert.equal(player(), changed.last_user)
-      -- The change is no action of the player, so it must not appear in the undo list.
-      assert.equal(items, undo.get_undo_item_count())
-      assert.equal(actions, #undo.get_undo_item(1))
+    end)
+
+    it("lets a player undo the deconstruction order after it " .. case.title, function()
+      async(60)
+      local feeder = start()
+      assert.is_true(feeder.order_deconstruction("player", player()))
+
+      after_ticks(20, function()
+        local changed = change(feeder)
+        assert.is_true(changed.to_be_deconstructed())
+
+        assert.is_true(player().undo_redo_stack.undo())
+
+        after_ticks(5, function()
+          assert.is_true(changed.valid)
+          assert.is_false(changed.to_be_deconstructed())
+          assert.equal(0, surface().count_entities_filtered({position = ORIGIN, radius = 3, type = "entity-ghost"}))
+          done()
+        end)
+      end)
     end)
 
     it("keeps its window open when it " .. case.title, function()
