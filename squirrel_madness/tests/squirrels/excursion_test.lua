@@ -260,6 +260,13 @@ describe("squirrels.excursion gives up on arrival", function()
     assert_gives_up(record)
   end)
 
+  it("when an old save sent it to steal from a forest stash", function()
+    set_habitat_pressure(constants.squirrel_chest_pressure_threshold)
+    local stash = place_filled(constants.names.stash, "iron-gear-wheel", 5)
+
+    assert_gives_up(roaming_to(stash, "chest", "iron-gear-wheel", "steal"))
+  end)
+
   it("when the feeder is empty", function()
     set_habitat_pressure(0)
     local feeder, inventory = place_filled(constants.names.feeder, constants.names.nut, 1)
