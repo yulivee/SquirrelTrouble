@@ -1,11 +1,13 @@
--- Behavioral tests for scripts/squirrels/targeting.lua. Installs the submodule
--- with controllable stubs and lets a real squirrel arrive at real belts, chests,
--- and feeders on a roam: what it commits to, and when it gives up.
+-- Behavioral tests for scripts/squirrels/targeting.lua. In the first group, a squirrel in a
+-- forest searches for a target. The other groups install the submodule with controllable
+-- stubs and let a real squirrel arrive at real belts, chests, and feeders on a roam: what
+-- it commits to, and when it gives up.
 
 local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local position_ops = require("scripts.squirrels.position")
 local regions = require("scripts.regions.module")
+local scene = require("tests.squirrels.scene")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 local targeting_module = require("scripts.squirrels.targeting")
@@ -143,6 +145,80 @@ local function assert_gives_up(record)
   assert.is_nil(record.excursion_target)
   assert.is_nil(record.excursion_intent)
 end
+
+describe("squirrels.targeting search", function()
+  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local spawn_forest = scene.spawn_forest
+  local track_entity = scene.track_entity
+
+  before_each(scene.set_up)
+  after_each(scene.tear_down)
+
+  it("makes stocked feeders outrank nearby calm belt sitting", function()
+    spawn_forest(18, BELT_ORIGIN)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + 6, BELT_ORIGIN.y)
+    local belt = track_entity(surface().create_entity({
+      name = "transport-belt",
+      position = {x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y},
+      direction = defines.direction.east,
+      force = game.forces.player
+    }))
+    local feeder = track_entity(surface().create_entity({
+      name = constants.names.feeder,
+      position = {x = BELT_ORIGIN.x + 9, y = BELT_ORIGIN.y + 2},
+      force = game.forces.player
+    }))
+
+    assert.is_number(squirrel_id)
+    assert.is_not_nil(belt)
+    assert.is_not_nil(feeder)
+    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+
+    local inventory = feeder.get_inventory(defines.inventory.chest)
+    assert.is_not_nil(inventory)
+    assert.equal(constants.stocked_feeder_threshold, inventory.insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold
+    }))
+
+    local target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)
+
+    assert.equal("calm", target.state)
+    assert.is_table(target.local_target)
+    assert.equal("feeder", target.local_target.target_type)
+    assert.equal("feed", target.local_intent)
+    assert.is_table(target.chosen_target)
+    assert.equal("feeder", target.chosen_target.target_type)
+  end)
+
+  it("uses excursion targets when interesting belts are outside the squirrel's immediate local radius", function()
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    local belt = track_entity(surface().create_entity({
+      name = "transport-belt",
+      position = {x = BELT_ORIGIN.x + 18, y = BELT_ORIGIN.y},
+      direction = defines.direction.east,
+      force = game.forces.player
+    }))
+
+    assert.is_number(squirrel_id)
+    assert.is_not_nil(belt)
+    assert.is_true(belt.get_transport_line(1).insert_at(0.25, {name = "iron-plate", count = 1}))
+
+    regions.note_tree_loss(surface().index, trees[1].position, 1, game.tick)
+    trees[1].destroy()
+
+    local target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)
+
+    assert.equal("curious", target.state)
+    assert.is_nil(target.local_target)
+    assert.is_table(target.excursion_target)
+    assert.equal("belt", target.excursion_target.target_type)
+    assert.equal("inspect", target.excursion_intent)
+    assert.is_table(target.chosen_target)
+    assert.equal("belt", target.chosen_target.target_type)
+  end)
+end)
 
 describe("squirrels.targeting arrival on a roam", function()
   before_each(set_up)
