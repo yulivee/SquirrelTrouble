@@ -33,7 +33,6 @@ local function is_squirrel_entity(entity)
 end
 
 local clone_position = position_ops.clone
-local reached_position = position_ops.reached_position
 
 local active_region_key = storage_ops.active_region_key
 
@@ -85,13 +84,12 @@ squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
 local stop_entity = movement_ops.stop_entity
 
-local enter_idle = modes.enter_idle
 local send_home = modes.send_home
 local start_retreat = modes.start_retreat
 
-local approach_excursion_target = decisions.approach_excursion_target
-local process_arrival = decisions.process_arrival
 local process_idle_decision = decisions.process_idle_decision
+local update_fleeing_squirrel = decisions.update_fleeing_squirrel
+local update_squirrel = decisions.update_squirrel
 local start_belt_block = belt_theft.start_belt_block
 local perform_belt_theft = belt_theft.perform_belt_theft
 
@@ -110,7 +108,6 @@ end
 
 local current_fear_position = flee.current_fear_position
 local set_squirrel_fear = flee.set_squirrel_fear
-local flee_is_stuck = flee.flee_is_stuck
 local start_flee = flee.start_flee
 
 local spill = carrying_ops.spill
@@ -157,73 +154,45 @@ local function cleanup_invalid_squirrels(tick)
   end
 end
 
-function squirrels.on_tick(tick)
-  advance_active_belt_riders(tick)
-  cleanup_invalid_squirrels(tick)
-
+local function update_each_squirrel(update, tick)
   for _, record in pairs(get_squirrel_store()) do
     local entity = resolve_entity_reference(record.entity)
-    if entity and entity.valid and record.mode == "flee" then
-      local fear_position = current_fear_position(record, tick)
+    if entity then
+      update(record, entity, tick)
+    end
+  end
+end
 
-      if not fear_position then
-        process_idle_decision(record, entity, tick)
-      elseif
-        flee_is_stuck(record, entity, tick)
-        or
-        (record.destination and reached_position(entity, record.destination, record.arrival_distance))
-        or tick >= record.action_due_tick
-      then
-        start_flee(record, entity, tick, fear_position)
-      end
+local function update_regions(tick)
+  local active_coords = active_region_coords()
+  local active_lookup = {}
+
+  for _, coord in ipairs(active_coords) do
+    active_lookup[active_region_key(coord.surface_index, coord.region_x, coord.region_y)] = true
+  end
+
+  cull_inactive_squirrels(active_lookup)
+
+  for _, coord in ipairs(active_coords) do
+    local surface = game.surfaces[coord.surface_index]
+    if surface then
+      squirrels.ensure_population_in_region(surface, coord.region_x, coord.region_y, tick)
     end
   end
 
+  squirrels.cleanup_empty_stashes()
+end
+
+-- A fleeing squirrel moves on in every tick, and before the regions change. The other squirrels wait
+-- for the update interval, and a squirrel whose fear has just ended can be updated again in the same tick.
+function squirrels.on_tick(tick)
+  advance_active_belt_riders(tick)
+  cleanup_invalid_squirrels(tick)
+  update_each_squirrel(update_fleeing_squirrel, tick)
+
   if tick % constants.squirrel_update_interval == 0 then
-    local active_coords = active_region_coords()
-    local active_lookup = {}
-
-    for _, coord in ipairs(active_coords) do
-      active_lookup[active_region_key(coord.surface_index, coord.region_x, coord.region_y)] = true
-    end
-
-    cull_inactive_squirrels(active_lookup)
-
-    for _, coord in ipairs(active_coords) do
-      local surface = game.surfaces[coord.surface_index]
-      if surface then
-        squirrels.ensure_population_in_region(surface, coord.region_x, coord.region_y, tick)
-      end
-    end
-
-    squirrels.cleanup_empty_stashes()
-
-    for _, record in pairs(get_squirrel_store()) do
-      local entity = resolve_entity_reference(record.entity)
-      if entity and entity.valid then
-        if record.mode == "idle" and tick >= record.next_decision_tick then
-          process_idle_decision(record, entity, tick)
-        elseif record.mode == "roam" and approach_excursion_target(record, entity, tick) then -- luacheck: ignore 542
-          -- Roaming excursions commit to real targets once the squirrel reaches them.
-        elseif
-          record.mode == "roam"
-          and record.destination
-          and reached_position(entity, record.destination, record.arrival_distance)
-        then
-          process_arrival(record, entity, tick)
-        elseif record.mode == "roam" and tick >= record.action_due_tick then
-          enter_idle(record, entity, tick)
-        elseif tick >= record.action_due_tick then
-          process_arrival(record, entity, tick)
-        elseif
-          record.mode ~= "roam"
-          and record.destination
-          and reached_position(entity, record.destination, record.arrival_distance)
-        then
-          process_arrival(record, entity, tick)
-        end
-      end
-    end
+    update_regions(tick)
+    update_each_squirrel(update_squirrel, tick)
   end
 end
 

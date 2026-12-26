@@ -10,6 +10,7 @@ local feeder_visit = require("scripts.squirrels.feeder_visit")
 local flee = require("scripts.squirrels.flee")
 local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
+local position_ops = require("scripts.squirrels.position")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
@@ -22,6 +23,7 @@ local perform_chest_theft = chest_theft.perform_chest_theft
 local perform_feeder_visit = feeder_visit.perform_feeder_visit
 local start_feeder_visit = feeder_visit.start_feeder_visit
 local current_fear_position = flee.current_fear_position
+local flee_is_stuck = flee.flee_is_stuck
 local start_flee = flee.start_flee
 local enter_idle = modes.enter_idle
 local send_home = modes.send_home
@@ -29,6 +31,7 @@ local start_retreat = modes.start_retreat
 local start_roam = modes.start_roam
 local start_target_run = modes.start_target_run
 local stop_entity = movement_ops.stop_entity
+local reached_position = position_ops.reached_position
 local squirrel_state_for_region = state_ops.squirrel_state_for_region
 local resolve_target_reference = target_ops.resolve_target_reference
 local find_excursion_target = targeting.find_excursion_target
@@ -149,8 +152,53 @@ local function process_arrival(record, entity, tick)
   end
 end
 
+-- Call it in every tick. It does nothing unless the squirrel flees.
+local function update_fleeing_squirrel(record, entity, tick)
+  if record.mode ~= "flee" then
+    return
+  end
+
+  local fear_position = current_fear_position(record, tick)
+
+  if not fear_position then
+    process_idle_decision(record, entity, tick)
+  elseif
+    flee_is_stuck(record, entity, tick)
+    or
+    (record.destination and reached_position(entity, record.destination, record.arrival_distance))
+    or tick >= record.action_due_tick
+  then
+    start_flee(record, entity, tick, fear_position)
+  end
+end
+
+-- Call it every squirrel_update_interval ticks, after update_fleeing_squirrel.
+local function update_squirrel(record, entity, tick)
+  if record.mode == "idle" and tick >= record.next_decision_tick then
+    process_idle_decision(record, entity, tick)
+  elseif record.mode == "roam" and approach_excursion_target(record, entity, tick) then -- luacheck: ignore 542
+    -- Roaming excursions commit to real targets once the squirrel reaches them.
+  elseif
+    record.mode == "roam"
+    and record.destination
+    and reached_position(entity, record.destination, record.arrival_distance)
+  then
+    process_arrival(record, entity, tick)
+  elseif record.mode == "roam" and tick >= record.action_due_tick then
+    enter_idle(record, entity, tick)
+  elseif tick >= record.action_due_tick then
+    process_arrival(record, entity, tick)
+  elseif
+    record.mode ~= "roam"
+    and record.destination
+    and reached_position(entity, record.destination, record.arrival_distance)
+  then
+    process_arrival(record, entity, tick)
+  end
+end
+
 return {
   process_idle_decision = process_idle_decision,
-  approach_excursion_target = approach_excursion_target,
-  process_arrival = process_arrival
+  update_fleeing_squirrel = update_fleeing_squirrel,
+  update_squirrel = update_squirrel
 }
