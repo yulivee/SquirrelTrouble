@@ -34,7 +34,7 @@ Create the new entity before you destroy the old one, so that everything can mov
 - the open window? Set `player.opened` to the new entity.
 - the inserters that fill or empty it?
 
-The old entity goes away without an event. Does anything still point to it: record, indexes, targets, selections, drawings, or an entry from the last question below?
+The old entity goes away without an event. Does anything still point to it: record, indexes, targets, selections, drawings, or an entry of the kinds under [It is removed or disappears, or you store data about it](#it-is-removed-or-disappears-or-you-store-data-about-it)?
 
 ## Code moves it, also to another surface
 
@@ -43,7 +43,7 @@ The old entity goes away without an event. Does anything still point to it: reco
 - What if another mod moves it? Event: `script_raised_teleported` ✗.
 - Squirrels only: does it stay when no player is near? `remove_distant_squirrels` skips only records with `relocated`.
 
-## It is removed or disappears
+## It is removed or disappears, or you store data about it
 
 - Does each way clean up? Events: `on_player_mined_entity`, `on_robot_mined_entity`, `on_entity_died`, `script_raised_destroy`, `on_space_platform_mined_entity` ✗.
 - What cleans up when it vanishes without an event, through another mod, a command, or a deleted chunk?
