@@ -341,4 +341,7 @@ function feeders.debug_state(surface_index, position)
   }
 end
 
+-- PROTOTYPE for issue #164: lets the performance test call it directly.
+feeders.prototype_replace_variant = replace_variant
+
 return feeders

@@ -70,3 +70,4 @@ require("tests.debug.module_test")
 require("tests.util.player_places_test")
 require("tests.util.position_test")
 require("tests.util.technologies_test")
+require("tests.prototype_164_test") -- PROTOTYPE for issue #164

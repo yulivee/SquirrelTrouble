@@ -67,6 +67,8 @@ local function on_configuration_changed()
   squirrels.normalize_entity_variants()
   feeders.sync_registered()
   regions.refresh_active_regions(true)
+  -- PROTOTYPE for issue #164: a benchmark without the tracking, which costs much more than a drawing.
+  if storage.prototype_164_raw then storage.feeders = {} end
 end
 
 local function on_periodic_refresh()
