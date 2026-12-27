@@ -5,7 +5,11 @@ const path = require("node:path");
 const dir = process.argv[2];
 const files = fs.readdirSync(dir);
 const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
-const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+const median = (list) => {
+  const sorted = [...list].sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return (sorted[Math.floor(middle)] + sorted[Math.ceil(middle) - 1]) / 2;
+};
 const add = (groups, key, value) => (groups[key] ??= []).push(value);
 function print(title, groups) {
   console.log(`\n${title}: median (min to max), n`);

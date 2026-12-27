@@ -7,7 +7,7 @@ for pass in $(seq "$2"); do
     if [ "$1" = update ]; then
       bash scripts/prototype-164-bench.sh "update-$case-$pass" --benchmark "$case" --benchmark-ticks 2000 --benchmark-runs 3
     elif [[ $case != tracked* ]]; then
-      bash scripts/prototype-164-bench.sh "frame-$case-$pass" --benchmark-frame "$case" --benchmark-ticks 300 \
+      bash scripts/prototype-164-bench.sh "frame-$case-$pass" --benchmark-graphics "$case" --benchmark-ticks 600 \
         --window-size 1600x900 --output-perf-stats "$P164_OUT/frame-$case-$pass.csv"
     fi
   done

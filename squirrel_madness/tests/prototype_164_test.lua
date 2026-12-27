@@ -40,7 +40,7 @@ local function draw(entity)
     surface = entity.surface,
     x_scale = 0.5,
     y_scale = 0.5,
-    render_layer = "object"
+    render_layer = "higher-object-under"
   })
 end
 
@@ -80,6 +80,10 @@ describe("prototype 164", function()
       player.teleport({case.away and 1000 or 0, 0}, game.surfaces[1])
       player.zoom = 0.5
       after_ticks(2, function()
+        game.take_screenshot({
+          player = player, surface = player.surface, position = player.position, zoom = player.zoom,
+          resolution = {1600, 900}, path = "p164-" .. case.name .. ".png"
+        })
         game.autosave_enabled = true
         game.auto_save("p164-" .. case.name)
         after_ticks(30, done)

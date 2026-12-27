@@ -5,9 +5,13 @@
 name=$1; shift
 log=../.factorio-test/factorio-current.log
 until mkdir "$P164_LOCK" 2>/dev/null; do sleep 1; done
-trap 'rmdir "$P164_LOCK"' EXIT
+config=../.factorio-test/config.ini
+cp "$config" "$P164_OUT/config.ini.bak" 2>/dev/null
+trap 'cp "$P164_OUT/config.ini.bak" "$config"; rmdir "$P164_LOCK"' EXIT
 while tasklist | grep -qi '^factorio'; do sleep 3; done
 rm -f "$log"
+# With v-sync, the hardware waits and clocks down, which spoils the times of a frame.
+if [[ " $* " == *--output-perf-stats* ]]; then printf "\n[graphics]\nv-sync=false\n" >>"$config"; fi
 node scripts/test-factorio.js "$@" >"$P164_OUT/$name.out" 2>&1 &
 runner=$!
 while kill -0 $runner 2>/dev/null; do
