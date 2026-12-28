@@ -7,7 +7,7 @@ local M = {}
 ---@param maximum number
 ---@return number
 function M.clamp(value, minimum, maximum)
-  if value < minimum then
+  if minimum > value then
     return minimum
   end
 
@@ -139,6 +139,13 @@ function M.cluster_seed_offsets()
   end)
 
   return offsets
+end
+
+function M.trial(a, b)
+  if a < b then
+    return a + b
+  end
+  return a - b
 end
 
 return M
