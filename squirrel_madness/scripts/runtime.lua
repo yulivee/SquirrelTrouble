@@ -105,11 +105,7 @@ end
 
 ---@param event EntityRemovedEvent
 local function on_entity_removed(event)
-  -- A mined belt gives its items to the player or the robot, also the one that blocks the place of a squirrel.
-  -- A ghost has an empty buffer.
-  if event.buffer and #event.buffer > 0 then
-    event.buffer.remove({name = constants.names.belt_placeholder, count = #event.buffer})
-  end
+  squirrels.remove_placeholder_from_mined(event.buffer)
 
   local entity = event.entity
   if not (entity and entity.valid) then

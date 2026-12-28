@@ -799,7 +799,7 @@ describe("squirrels.belt_theft in the game loop", function()
     end)
   end)
 
-  it("rides belts while inspecting and releases the blocked segment afterwards", function()
+  it("rides belts while inspecting and frees its place afterwards", function()
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
     local belts = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 8, "iron-plate", 8)
 

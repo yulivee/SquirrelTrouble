@@ -55,7 +55,22 @@ local function leads_on(line)
   return nearest_type ~= nil and nearest_type ~= "underground-belt"
 end
 
--- One slot for an item on a belt, where a squirrel can sit.
+-- Whether a squirrel at this distance to the end of the line must hop off now: at the end of the belts, or because
+-- robots come to mine the belt. They first carry its items away, and would take the placeholder again and again.
+---@param line LuaTransportLine
+---@param remaining number
+---@return boolean
+local function must_hop_off(line, remaining)
+  if line.owner.to_be_deconstructed() then
+    return true
+  end
+
+  -- On a very fast belt, the squirrel would be behind the end in the next tick.
+  local speed = line.owner.prototype.belt_speed --[[@as number]]
+  return remaining < math.max(constants.squirrel_belt_ride_edge_distance, speed) and not leads_on(line)
+end
+
+-- The space of one item on a belt, where a squirrel can sit.
 ---@class BeltPlace
 ---@field line LuaTransportLine
 ---@field remaining number the distance to the end of the line
@@ -82,7 +97,8 @@ end
 local function free_place(belt_entity, first_index)
   for _, line in ipairs(lines_to_sit_on(belt_entity, first_index)) do
     local remaining = line.line_length - constants.squirrel_belt_ride_edge_distance
-    while remaining >= 0 do
+    -- At the end of a line, the game could put the placeholder onto the next belt.
+    while remaining >= constants.squirrel_belt_ride_edge_distance do
       if line.can_insert_at(remaining) then
         return {line = line, remaining = remaining}
       end
@@ -151,9 +167,9 @@ local function clear_belt_ride(record)
   record.belt_ride = nil
   set_record_belt_rider(record, false)
 
-  local entity = target_ops.resolve_entity_reference(record.entity)
-  if ride.drops_item and entity then
-    carrying_ops.spill(record, entity.surface, entity.position)
+  local surface = game.surfaces[record.surface_index]
+  if ride.drops_item and surface then
+    carrying_ops.spill(record, surface, ride.position)
   end
 end
 
@@ -192,28 +208,31 @@ local function end_old_rides()
   storage.squirrel_active_belt_riders = {}
 end
 
--- The squirrel sits down at the place, which must be free now. Without a place, it blocks nothing.
+-- The squirrel sits down at the place, which must be free now. It blocks nothing without a place, and where it must
+-- hop off at once.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
 ---@param place BeltPlace?
-local function begin_belt_ride(record, entity, belt_entity, place)
+---@param drops_item boolean? the squirrel only holds the item that lay there
+local function begin_belt_ride(record, entity, belt_entity, place, drops_item)
   clear_belt_ride(record)
 
   local line_index = record.target and record.target.line_index or 1
   local line = place and place.line or lines_to_sit_on(belt_entity, line_index)[1] --[[@as LuaTransportLine]]
-  local remaining = line.line_length - constants.squirrel_belt_ride_edge_distance
+  local remaining = place and place.remaining or line.line_length - constants.squirrel_belt_ride_edge_distance
   local item ---@type DetailedItemOnLine?
-  if place then
+  if place and not must_hop_off(line, remaining) then
     local line_of_item
-    line_of_item, item = placeholder_ops.put(line, place.remaining)
+    line_of_item, item = placeholder_ops.put(line, remaining)
     line = line_of_item or line
-    remaining = item and item.position or place.remaining
+    remaining = item and item.position or remaining
   end
 
   local ride = ({
     belt = target_ops.serialize_target(line.owner, "belt", nil, 1),
-    placeholder_id = item and item.unique_id
+    placeholder_id = item and item.unique_id,
+    drops_item = drops_item or nil
   }) --[[@as BeltRide]]
   set_ride_place(ride, line, remaining)
   record.belt_ride = ride
@@ -240,7 +259,7 @@ end
 ---@param record SquirrelRecord
 ---@param ride BeltRide
 ---@param surface LuaSurface
----@return LuaTransportLine? line nil when the belt is gone
+---@return LuaTransportLine? line nil when the belt is gone, or takes no placeholder
 ---@return number remaining
 local function block_place_again(record, ride, surface)
   placeholder_ops.take_back(surface, ride.position)
@@ -263,7 +282,7 @@ end
 ---@param record SquirrelRecord
 ---@param ride BeltRide
 ---@param surface LuaSurface
----@return LuaTransportLine? line nil when the belt is gone
+---@return LuaTransportLine? line nil when the belt is gone, or takes no placeholder
 ---@return number remaining
 local function find_place(record, ride, surface)
   local belt_entity = target_ops.resolve_entity_reference(ride.belt.entity)
@@ -301,7 +320,6 @@ local function advance_belt_ride(record, entity, tick)
   end
 
   local belt_entity = line.owner
-  local speed = belt_entity.prototype.belt_speed --[[@as number]]
   set_ride_place(ride, line, remaining)
   if belt_entity ~= ride.belt.entity then
     ride.belt = target_ops.serialize_target(belt_entity, "belt", nil, 1) --[[@as SquirrelTarget]]
@@ -310,9 +328,10 @@ local function advance_belt_ride(record, entity, tick)
 
   entity.direction = belt_entity.direction
   entity.orientation = render_ops.direction_to_orientation(belt_entity.direction)
+  local speed = belt_entity.prototype.belt_speed --[[@as number]]
   glide_to(entity, ride.position, speed * constants.squirrel_belt_ride_catch_up)
 
-  if remaining < math.max(constants.squirrel_belt_ride_edge_distance, speed) and not leads_on(line) then
+  if must_hop_off(line, remaining) then
     -- The visit ends at the next update. A thief grabs once more.
     unblock_place(record, ride)
     record.action_due_tick = tick

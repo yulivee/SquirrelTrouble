@@ -14,6 +14,7 @@ local surface = field.surface
 
 describe("squirrels.placeholder", function()
   local player_position ---@type MapPosition
+  local take_back = placeholder.take_back
 
   before_each(function()
     field.set_up()
@@ -22,6 +23,7 @@ describe("squirrels.placeholder", function()
   end)
 
   after_each(function()
+    placeholder.take_back = take_back
     field.tear_down()
     game.players[1].teleport(player_position, surface())
   end)
@@ -151,7 +153,6 @@ describe("squirrels.placeholder", function()
       local record = sit_down(belts[stopped and 3 or 1] --[[@as LuaEntity]])
 
       local grabs = 0
-      local take_back = placeholder.take_back
       ---@param search_surface LuaSurface
       ---@param position MapPosition
       placeholder.take_back = function(search_surface, position)
@@ -165,7 +166,6 @@ describe("squirrels.placeholder", function()
         if record.belt_ride then
           return
         end
-        placeholder.take_back = take_back
         assert.is_true(stopped or grabs > 0, "the inserter never grabbed it")
         assert.equal(stopped, chest.get_item_count("iron-plate") > 0)
         assert.equal(0, chest.get_item_count(constants.names.belt_placeholder))
@@ -191,5 +191,41 @@ describe("squirrels.placeholder", function()
     assert.equal(0, player.get_item_count(constants.names.belt_placeholder))
     assert.equal(1, player.remove_item({name = "iron-plate", count = 1}))
     player.remove_item({name = "transport-belt", count = 1})
+  end)
+
+  it("does not go to the robots that mine the belts", function()
+    -- The belts form a ring, so only the robots end the ride.
+    local belts = {} ---@type LuaEntity[]
+    for index, part in ipairs({{0, 0, "east"}, {1, 0, "south"}, {1, 1, "west"}, {0, 1, "north"}}) do
+      belts[index] = surface().create_entity({
+        name = "transport-belt", position = at(part[1], part[2]), direction = defines.direction[part[3]], force = "player"
+      }) --[[@as LuaEntity]]
+    end
+    local record = sit_down(belts[1] --[[@as LuaEntity]])
+    record.blocking_until_tick = game.tick + 10000
+    record.action_due_tick = game.tick + 10000
+    field.place("electric-energy-interface", at(8, 8))
+    field.place("substation", at(5, 8))
+    local roboport = field.place("roboport", at(0, 7))
+    roboport.insert({name = "construction-robot", count = 2})
+    local chest = field.place("storage-chest", at(4, 4))
+
+    async(60 * 30)
+    -- The roboport needs some power first.
+    after_ticks(60, function()
+      assert.is_number(record.belt_ride.placeholder_id)
+      for _, belt in ipairs(belts) do
+        assert.is_true(belt.order_deconstruction("player"))
+      end
+    end)
+    on_tick(function()
+      if chest.get_item_count("transport-belt") < #belts then
+        return
+      end
+      assert.is_nil(record.belt_ride)
+      assert.equal(0, chest.get_item_count(constants.names.belt_placeholder))
+      assert.equal(0, roboport.get_item_count(constants.names.belt_placeholder))
+      done()
+    end)
   end)
 end)

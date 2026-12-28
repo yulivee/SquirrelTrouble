@@ -46,6 +46,14 @@ local function take_loot(record, entity, item_name, count, quality, tick)
   end
 end
 
+-- The squirrel can give back the ammo or durability of an item, but no other extra data, such as the equipment in an
+-- armor.
+---@param stack LuaItemStack
+---@return boolean
+local function can_be_given_back(stack)
+  return stack.item == nil or (stack.is_ammo or stack.is_tool) and not stack.grid
+end
+
 -- A thief sits down on the item that it wants, unless it may not steal now. Every other squirrel prefers a free
 -- place, and sits down on an item only when the belt has none.
 ---@param record SquirrelRecord
@@ -58,7 +66,7 @@ local function choose_place(record, belt_entity, tick)
 
   if record.intent ~= "steal" then
     return belt_ops.free_place(belt_entity, line_index)
-      or not record.carrying and belt_ops.item_place(belt_entity, line_index, function() return true end)
+      or not record.carrying and belt_ops.item_place(belt_entity, line_index, can_be_given_back)
       or nil
   end
 
@@ -78,13 +86,12 @@ end
 ---@param stack LuaItemStack
 ---@param tick integer
 local function clear_place(record, entity, stack, tick)
-  local item = {name = stack.name, count = stack.count, quality = stack.quality.name}
-  stack.clear()
   if record.intent == "steal" then
-    take_loot(record, entity, item.name, item.count, item.quality, tick)
+    take_loot(record, entity, stack.name, stack.count, stack.quality.name, tick)
   else
-    carrying_ops.hold(record, entity, item)
+    carrying_ops.hold(record, entity, stack)
   end
+  stack.clear()
 end
 
 ---@param record SquirrelRecord
@@ -97,8 +104,7 @@ local function sit_down(record, entity, belt_entity, tick)
   if stack then
     clear_place(record, entity, stack, tick)
   end
-  belt_ops.begin_belt_ride(record, entity, belt_entity, place)
-  record.belt_ride.drops_item = stack and record.intent ~= "steal" or nil
+  belt_ops.begin_belt_ride(record, entity, belt_entity, place, stack ~= nil and record.intent ~= "steal")
 end
 
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set

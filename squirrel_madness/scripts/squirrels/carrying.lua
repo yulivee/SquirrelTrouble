@@ -71,8 +71,8 @@ local function deposit(record, entity)
   return false
 end
 
--- Drops the loot on the ground. Call it when a squirrel leaves the place
--- where it carries the loot, so that stolen items are not lost. They are lost
+-- Drops the carried items on the ground. Call it when a squirrel leaves the place
+-- where it carries them, so that the items are not lost. They are lost
 -- only when the ground there was deleted and no other ground is near.
 ---@param record SquirrelRecord
 ---@param surface LuaSurface
@@ -108,12 +108,21 @@ local function deposit_or_spill(record, entity)
   end
 end
 
--- The squirrel only holds the item, so it is no loot that the squirrel looks for again.
+-- The squirrel only holds the items for a while, so they are no loot that it looks for again, and they come back
+-- as they were.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
----@param item SquirrelLoot
-local function hold(record, entity, item)
-  record.carrying = item
+---@param stack LuaItemStack
+local function hold(record, entity, stack)
+  record.carrying = {
+    name = stack.name,
+    count = stack.count,
+    quality = stack.quality.name,
+    health = stack.health < 1 and stack.health or nil,
+    ammo = stack.is_ammo and stack.ammo or nil,
+    durability = stack.is_tool and stack.durability or nil,
+    spoil_percent = stack.spoil_percent > 0 and stack.spoil_percent or nil
+  }
   render_ops.sync_render(record, entity)
 end
 

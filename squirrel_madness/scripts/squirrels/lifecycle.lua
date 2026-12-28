@@ -49,6 +49,8 @@ end
 -- was deleted and no other ground is near.
 ---@param record SquirrelRecord
 local function remove_vanished(record)
+  -- An item from its place on a belt is no loot, so it drops there.
+  belt_ops.clear_belt_ride(record)
   local surface = game.surfaces[record.surface_index]
   if surface and surface.valid then
     carrying_ops.spill(record, surface, record.home_position)
@@ -64,6 +66,7 @@ local function discard(record)
   if entity then
     entity.destroy()
   end
+  record.carrying = nil
   record_ops.remove_record(record.squirrel_id)
   return entity ~= nil
 end

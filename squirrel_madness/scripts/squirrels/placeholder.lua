@@ -103,6 +103,14 @@ local function take_back(surface, position)
   end
 end
 
+-- A mined belt gives its items to the player or the robot, but the placeholder must not go with them.
+---@param buffer LuaInventory? the items from a mined entity; empty for a ghost
+local function remove_from_mined(buffer)
+  if buffer and #buffer > 0 then
+    buffer.remove({name = constants.names.belt_placeholder, count = #buffer})
+  end
+end
+
 ---@param surface LuaSurface
 ---@param position MapPosition where it was one tick ago
 ---@param id integer
@@ -120,5 +128,6 @@ return {
   find_near = find_near,
   put = put,
   take_back = take_back,
-  remove = remove
+  remove = remove,
+  remove_from_mined = remove_from_mined
 }

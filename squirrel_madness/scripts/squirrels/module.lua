@@ -8,6 +8,7 @@ local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
 local debug_ops = require("scripts.squirrels.debug")
 local view_ops = require("scripts.squirrels.view")
+local placeholder_ops = require("scripts.squirrels.placeholder")
 local population_ops = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
@@ -30,6 +31,8 @@ function squirrels.register_cloned_stash(entity)
 end
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
+
+squirrels.remove_placeholder_from_mined = placeholder_ops.remove_from_mined
 
 squirrels.forget_expired_targets = cooldowns.forget_expired_targets
 

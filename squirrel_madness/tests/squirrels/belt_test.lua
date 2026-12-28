@@ -87,13 +87,13 @@ describe("squirrels.belt submodule", function()
   it("blocks nothing when it gets no place, and waits where it sits", function()
     local record = sit(1, rider, belt_entity)
     belt.begin_belt_ride(record, rider, belt_entity, nil)
-    local seat = record.belt_ride.position
+    local place = record.belt_ride.position
     rider.teleport({x = BELT_POS.x + 3, y = BELT_POS.y})
 
     belt.advance_belt_ride(record, rider, 100)
 
     assert.equal(0, placeholder_count(belt_entity))
-    assert.same(seat, rider.position)
+    assert.same(place, rider.position)
     assert.is_table(record.belt_ride)
   end)
 
@@ -204,7 +204,7 @@ describe("squirrels.belt submodule", function()
 
   it("keeps its only place on a belt that is upgraded", function()
     local record = sit(1, rider, belt_entity, 2)
-    local seat_before = position_util.clone(record.belt_ride.position)
+    local place_before = position_util.clone(record.belt_ride.position)
     local fast_belt = surface().create_entity({
       name = "fast-transport-belt", position = BELT_POS, direction = defines.direction.east, force = "player",
       fast_replace = true, spill = false
@@ -215,7 +215,7 @@ describe("squirrels.belt submodule", function()
 
     assert.equal(1, placeholder_count(fast_belt))
     assert.equal(fast_belt, record.belt_ride.belt.entity)
-    assert.same(seat_before, record.belt_ride.position)
+    assert.same(place_before, record.belt_ride.position)
     belt.clear_belt_ride(record)
     assert.equal(0, placeholder_count(fast_belt))
   end)
@@ -229,9 +229,9 @@ describe("squirrels.belt submodule", function()
     belt.clear_belt_ride(first)
 
     assert.equal(1, placeholder_count(belt_entity))
-    local seat_before = position_util.clone(second.belt_ride.position)
+    local place_before = position_util.clone(second.belt_ride.position)
     belt.advance_belt_ride(second, second.entity, 110)
-    assert.same(seat_before, second.belt_ride.position)
+    assert.same(place_before, second.belt_ride.position)
     assert.equal(1, placeholder_count(belt_entity))
   end)
 

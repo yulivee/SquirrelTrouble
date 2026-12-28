@@ -12,4 +12,8 @@ describe("item prototypes", function()
     assert.is_true(nut.weight > 0)
     assert.is_true(nut.weight < wood.weight)
   end)
+
+  it("hides the placeholder that lies under a squirrel on a belt", function()
+    assert.is_true(prototypes.item[constants.names.belt_placeholder].hidden)
+  end)
 end)
