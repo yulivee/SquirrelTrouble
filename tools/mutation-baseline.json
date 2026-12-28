@@ -241,7 +241,7 @@
     "noticed": 205,
     "timedOut": 0,
     "survivors": [
-      {"line":10,"column":12,"code":"if minimum > value then","operator":"relational_operator","original":">","replacement":">=","harmless":"Trial with a changed reason: for equal values, the result is the same number."},
+      {"line":10,"column":14,"code":"if minimum > value then","operator":"relational_operator","original":">","replacement":">=","harmless":"Trial with a changed reason: for equal values, the result is the same number."},
       {"line":14,"column":12,"code":"if value > maximum then","operator":"relational_operator","original":">","replacement":">="},
       {"line":43,"column":14,"code":"if #values == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":131,"column":36,"code":"return left.distance_squared < right.distance_squared","operator":"relational_operator","original":"<","replacement":"<="},
