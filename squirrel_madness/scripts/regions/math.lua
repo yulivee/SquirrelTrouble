@@ -141,11 +141,4 @@ function M.cluster_seed_offsets()
   return offsets
 end
 
-function M.trial(a, b)
-  if a < b then
-    return a + b
-  end
-  return a - b
-end
-
 return M
