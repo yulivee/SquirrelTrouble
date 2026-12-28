@@ -245,6 +245,57 @@ describe("squirrels.belt submodule", function()
     end
   end)
 
+  -- A squirrel blocks its place at the end of a line only when the line leads to a belt where it can ride on.
+  ---@param belt_under_squirrel LuaEntity
+  ---@param line_index integer
+  ---@return boolean
+  local function rides_on_from_end(belt_under_squirrel, line_index)
+    local record = ({squirrel_id = 1, surface_index = surface().index, entity = rider, mode = "blocking"}) --[[@as SquirrelRecord]]
+    local line = belt_under_squirrel.get_transport_line(line_index --[[@as defines.transport_line]])
+    belt.begin_belt_ride(record, rider, belt_under_squirrel, {line = line, remaining = 0.05})
+    local rides_on = record.belt_ride.placeholder_id ~= nil
+    belt.clear_belt_ride(record)
+    return rides_on
+  end
+
+  it("rides on from the back of a splitter to its front, and hops off there when nothing follows", function()
+    belt_entity.destroy()
+    local splitter = place_eastward("splitter", {x = BELT_POS.x, y = BELT_POS.y + 0.5})
+
+    for line_index = 1, 8 do
+      assert.equal(line_index <= 4, rides_on_from_end(splitter, line_index), "line " .. line_index)
+    end
+  end)
+
+  -- The upper half of the splitter leads into the side of one belt, and the lower half into the side of another one.
+  -- Only one of them is a tunnel, so the squirrel must know which of the two belts its line leads to.
+  local NORTH, SOUTH = defines.direction.north, defines.direction.south
+  for _, tunnel_half in ipairs({"upper", "lower"}) do
+    for direction_name, direction in pairs({north = NORTH, south = SOUTH}) do
+      for tunnel_direction_name, tunnel_direction in pairs({north = NORTH, south = SOUTH}) do
+        local layout = tunnel_half .. " half, tunnel to the " .. tunnel_direction_name .. ", belt to the " .. direction_name
+        it("hops off a splitter only at the half that leads into a tunnel: " .. layout, function()
+          belt_entity.destroy()
+          local splitter = place_eastward("splitter", {x = BELT_POS.x, y = BELT_POS.y + 0.5})
+          local tunnel_y = tunnel_half == "upper" and 0 or 1
+          surface().create_entity({
+            name = "underground-belt", type = "input", direction = tunnel_direction, force = "player",
+            position = {x = BELT_POS.x + 1, y = BELT_POS.y + tunnel_y}
+          })
+          surface().create_entity({
+            name = "transport-belt", direction = direction, force = "player",
+            position = {x = BELT_POS.x + 1, y = BELT_POS.y + 1 - tunnel_y}
+          })
+
+          for line_index = 5, 8 do
+            local is_upper = line_index <= 6
+            assert.equal(is_upper ~= (tunnel_half == "upper"), rides_on_from_end(splitter, line_index), "line " .. line_index)
+          end
+        end)
+      end
+    end
+  end
+
   it("releases belts that an old save tried to stop, and ends their rides", function()
     belt_entity.disabled_by_script = true
     local record = sit(1, rider, belt_entity)
