@@ -2,7 +2,7 @@ local constants = require("scripts.constants")
 local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 
--- The stolen items that a squirrel carries.
+-- The items that a squirrel carries: its loot, or the item that lay in its place on a belt.
 ---@class SquirrelLoot : ItemStackDefinition
 ---@field name string
 ---@field count integer
@@ -108,6 +108,15 @@ local function deposit_or_spill(record, entity)
   end
 end
 
+-- The squirrel only holds the item, so it is no loot that the squirrel looks for again.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param item SquirrelLoot
+local function hold(record, entity, item)
+  record.carrying = item
+  render_ops.sync_render(record, entity)
+end
+
 -- A squirrel carries one quality at a time, so more of the same item must
 -- have the quality of the loot.
 ---@param record SquirrelRecord
@@ -134,5 +143,6 @@ return {
   deposit = deposit,
   spill = spill,
   deposit_or_spill = deposit_or_spill,
+  hold = hold,
   set_carrying = set_carrying
 }

@@ -1,6 +1,7 @@
 -- How a squirrel enters the world and how it leaves. Each way out has its own rule for the stolen loot.
 
 local constants = require("scripts.constants")
+local belt_ops = require("scripts.squirrels.belt")
 local carrying_ops = require("scripts.squirrels.carrying")
 local record_ops = require("scripts.squirrels.record")
 local target_ops = require("scripts.squirrels.target")
@@ -27,6 +28,8 @@ end
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 local function put_away(record, entity)
+  -- An item from its place on a belt is no loot, so it drops there.
+  belt_ops.clear_belt_ride(record)
   carrying_ops.deposit_or_spill(record, entity)
   entity.destroy()
   record_ops.remove_record(record.squirrel_id)

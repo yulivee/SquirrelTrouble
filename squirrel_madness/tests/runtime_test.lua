@@ -1286,14 +1286,6 @@ describe("runtime periodic refresh", function()
     assert.is_true(region.dirty)
   end)
 
-  it("forgets the count of a belt without a squirrel", function()
-    storage.squirrel_belt_block_counts = {["1"] = 1}
-
-    run_refresh()
-
-    assert.same({}, storage.squirrel_belt_block_counts)
-  end)
-
   it("queues the regions again although the player did not move", function()
     run_refresh()
     storage.region_refresh_queue = {}

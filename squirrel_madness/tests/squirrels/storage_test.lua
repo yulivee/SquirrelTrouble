@@ -11,8 +11,7 @@ local STORES = {
   get_entity_squirrel_index = "squirrel_entity_index",
   get_stash_target_counts = "squirrel_stash_target_counts",
   get_target_cooldowns = "squirrel_target_cooldowns",
-  get_active_belt_riders = "squirrel_active_belt_riders",
-  get_belt_block_counts = "squirrel_belt_block_counts"
+  get_active_belt_riders = "squirrel_active_belt_riders"
 }
 
 local SURFACE_STORES = {

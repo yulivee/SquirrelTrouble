@@ -386,7 +386,7 @@ describe("squirrels.flee flight", function()
     record.intent = "steal"
     record.target = target
     excursion.set_excursion_focus(record, target, "steal")
-    belt_ops.begin_belt_ride(record, squirrel, belt, 900)
+    belt_ops.begin_belt_ride(record, squirrel, belt --[[@as LuaEntity]], nil)
     record.feeder_nibbles_remaining = 2
     record.blocking_until_tick = 5000
     flee.start_flee(record, squirrel, 1000, at(-3, 0))

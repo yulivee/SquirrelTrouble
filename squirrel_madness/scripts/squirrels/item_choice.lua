@@ -95,7 +95,8 @@ local function choose_belt_item(entity, preferred_item_name, allow_empty, qualit
 
     if line and line.valid then
       for _, detail in ipairs(line.get_detailed_contents()) do
-        if detail.stack and detail.stack.valid_for_read and (not quality or detail.stack.quality.name == quality) then
+        local is_item = detail.stack and detail.stack.valid_for_read and detail.stack.name ~= constants.names.belt_placeholder
+        if is_item and (not quality or detail.stack.quality.name == quality) then
           local item_name = detail.stack.name
           local score = item_score(item_name, preferred_item_name)
 

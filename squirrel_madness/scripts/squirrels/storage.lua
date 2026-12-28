@@ -144,10 +144,4 @@ function M.get_active_belt_riders()
   return storage.squirrel_active_belt_riders
 end
 
----@return table<string, integer>
-function M.get_belt_block_counts()
-  storage.squirrel_belt_block_counts = storage.squirrel_belt_block_counts or {}
-  return storage.squirrel_belt_block_counts
-end
-
 return M

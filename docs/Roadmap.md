@@ -407,7 +407,7 @@ Squirrels:
 
 - widen their wander radius toward the factory edge
 - inspect belts and chests
-- sit on belts and block throughput briefly
+- sit on belts and briefly block the place where they sit, while the belt keeps moving
 - steal from belts and later retreat with loot
 - may stash stolen goods in visible forest stashes
 - may bury nuts in factory fringe areas
@@ -458,12 +458,15 @@ Squirrels:
 
 ## Nuisance And Sabotage Actions
 
-### Belt Blocking
+### Belt Sitting
 
 - squirrels can move onto belt tiles and visibly ride them
+- a squirrel blocks its place on the belt, which is the space of one item on one lane; the place moves with the belt, and the belt keeps moving
+- calm squirrels prefer a free place; on a full belt, they pick up the one item in their place and drop it beside the belt when they leave
+- at the end of the belt, a squirrel hops off
 - a dark tunnel scares squirrels: they never sit on an underground belt, and hop off before they reach one
 - a thief on the belt in front can still take items from an underground belt
-- passive belt sitting should remain readable for several seconds
+- belt sitting without theft should remain readable for several seconds
 - stocked feeders should suppress belt sitting locally
 - squirrels should reach belts by wandering outward from habitat, not by snapping to distant targets
 
@@ -817,7 +820,7 @@ First playable version should include:
 
 - visible squirrels in forests
 - squirrel neutrality toward turrets
-- belt blocking
+- belt sitting
 - belt theft
 - chest theft at higher pressure
 - visible forest stashes

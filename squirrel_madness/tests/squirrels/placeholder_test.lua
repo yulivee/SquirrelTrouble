@@ -1,0 +1,195 @@
+-- Behavioral tests for scripts/squirrels/placeholder.lua: the placeholder stays under its squirrel, whatever takes it
+-- from the belt, and nobody keeps it.
+
+local belt_ops = require("scripts.squirrels.belt")
+local belt_theft = require("scripts.squirrels.belt_theft")
+local constants = require("scripts.constants")
+local field = require("tests.squirrels.field")
+local placeholder = require("scripts.squirrels.placeholder")
+local squirrels = require("scripts.squirrels.module")
+local target_ops = require("scripts.squirrels.target")
+
+local at = field.at
+local surface = field.surface
+
+describe("squirrels.placeholder", function()
+  local player_position ---@type MapPosition
+
+  before_each(function()
+    field.set_up()
+    player_position = game.players[1].position
+    game.players[1].teleport(at(-14, 0), surface())
+  end)
+
+  after_each(function()
+    field.tear_down()
+    game.players[1].teleport(player_position, surface())
+  end)
+
+  ---@return LuaTransportLine
+  local function place_line()
+    local belt = surface().create_entity({
+      name = "transport-belt", position = at(0, 0), direction = defines.direction.east, force = "player"
+    }) --[[@as LuaEntity]]
+    return belt.get_transport_line(1 --[[@as defines.transport_line]])
+  end
+
+  ---@param line LuaTransportLine
+  ---@return integer
+  local function count_on(line)
+    return line.get_item_count(constants.names.belt_placeholder)
+  end
+
+  ---@param belt LuaEntity
+  ---@return integer
+  local function placeholder_count(belt)
+    return squirrels.debug_belt_block_count(surface().index, belt.position)
+  end
+
+  ---@param belt LuaEntity
+  ---@return SquirrelRecord
+  local function sit_down(belt)
+    local record = field.spawn_squirrel(at(0, 3), at(-6, 0))
+    record.target = target_ops.serialize_target(belt, "belt", nil, 1)
+    record.intent = "inspect"
+    belt_theft.start_belt_block(record, record.entity, belt, game.tick)
+    return record
+  end
+
+  it("returns the new placeholder, not of one that lies there already", function()
+    local line = place_line()
+    local _, far = placeholder.put(line, 0.8)
+    local _, near = placeholder.put(line, 0.3)
+    local far_id, near_id = far.unique_id, near.unique_id
+
+    assert.are_not.equal(far_id, near_id)
+    assert.is_true(math.abs(far.position - 0.8) < 0.05 and math.abs(near.position - 0.3) < 0.05)
+    assert.equal(near_id, placeholder.find_on_line(line, near_id).unique_id)
+    assert.is_nil(placeholder.find_on_line(line, near_id + far_id))
+  end)
+
+  it("is found on the next belt when the game moves it there", function()
+    local line = place_line()
+    local next_belts = {} ---@type LuaEntity[]
+    for index = 1, 4 do
+      next_belts[index] = surface().create_entity({
+        name = "transport-belt", position = at(index, 0), direction = defines.direction.east, force = "player"
+      }) --[[@as LuaEntity]]
+    end
+
+    -- The game joins the lines of the belts after about 90 ticks.
+    async(130)
+    after_ticks(120, function()
+      local found_line, item = placeholder.put(line, 0)
+
+      assert.equal(next_belts[1], found_line.owner)
+      assert.equal(constants.names.belt_placeholder, item.stack.name)
+      done()
+    end)
+  end)
+
+  it("fits between items that moved up in the meantime", function()
+    local line = place_line()
+    for slot = 0, 3 do
+      assert.is_true(line.insert_at(slot * 0.25, {name = "iron-plate", count = 1}))
+    end
+
+    placeholder.put(line, 0.25)
+
+    assert.equal(1, count_on(line))
+    assert.equal(4, line.get_item_count("iron-plate"))
+  end)
+
+  it("is found and removed on a line beside the last place, but only the one with the id", function()
+    local line = place_line()
+    local _, put_item = placeholder.put(line, 0.8)
+    local _, other_item = placeholder.put(line, 0.3)
+    local id, other_id = put_item.unique_id, other_item.unique_id
+    local found_line, item = placeholder.find_near(surface(), at(1, 0), id)
+    assert.equal(line.owner, found_line.owner)
+    assert.equal(id, item.unique_id)
+
+    placeholder.remove(surface(), at(1, 0), id)
+
+    assert.equal(1, count_on(line))
+    assert.is_table(placeholder.find_on_line(line, other_id))
+  end)
+
+  it("goes back from the inventory of a player to the belt under the squirrel", function()
+    local line = place_line()
+    local record = sit_down(line.owner)
+    line.clear()
+    local player = game.players[1]
+    player.insert({name = constants.names.belt_placeholder, count = 1})
+    player.insert({name = "iron-plate", count = 1})
+
+    belt_ops.advance_belt_ride(record, record.entity, game.tick)
+
+    assert.equal(0, player.get_item_count(constants.names.belt_placeholder))
+    assert.equal(1, player.remove_item({name = "iron-plate", count = 1}))
+    assert.equal(1, count_on(line))
+  end)
+
+  for name, stopped in pairs({["a moving belt"] = false, ["a backed-up belt"] = true}) do
+    it("does not leave " .. name .. " when an inserter grabs it", function()
+      local belts = {} ---@type LuaEntity[]
+      for index = 1, 6 do
+        belts[index] = surface().create_entity({
+          name = "transport-belt", position = at(index - 1, 0), direction = defines.direction.east, force = "player"
+        }) --[[@as LuaEntity]]
+        for line_index = 1, stopped and 2 or 0 do
+          for slot = 0, 3 do
+            belts[index].get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(slot * 0.25, {name = "iron-plate", count = 1})
+          end
+        end
+      end
+      local inserter = surface().create_entity({
+        name = "burner-inserter", position = at(2, 1), direction = defines.direction.north, force = "player"
+      }) --[[@as LuaEntity]]
+      inserter.get_fuel_inventory().insert({name = "coal", count = 5})
+      local chest = field.place("wooden-chest", at(2, 2))
+      local record = sit_down(belts[stopped and 3 or 1] --[[@as LuaEntity]])
+
+      local grabs = 0
+      local take_back = placeholder.take_back
+      ---@param search_surface LuaSurface
+      ---@param position MapPosition
+      placeholder.take_back = function(search_surface, position)
+        local hand = inserter.held_stack
+        grabs = grabs + (hand.valid_for_read and hand.name == constants.names.belt_placeholder and 1 or 0)
+        take_back(search_surface, position)
+      end
+
+      async(constants.squirrel_belt_inspect_duration + 120)
+      on_tick(function()
+        if record.belt_ride then
+          return
+        end
+        placeholder.take_back = take_back
+        assert.is_true(stopped or grabs > 0, "the inserter never grabbed it")
+        assert.equal(stopped, chest.get_item_count("iron-plate") > 0)
+        assert.equal(0, chest.get_item_count(constants.names.belt_placeholder))
+        assert.is_false(inserter.held_stack.valid_for_read and inserter.held_stack.name == constants.names.belt_placeholder)
+        for _, belt in ipairs(belts) do
+          assert.equal(0, placeholder_count(belt))
+        end
+        done()
+      end)
+    end)
+  end
+
+  it("does not go to a player who mines the belt", function()
+    local line = place_line()
+    line.insert_at(0.3, {name = "iron-plate", count = 1})
+    local belt = line.owner
+    sit_down(belt)
+    local player = game.players[1]
+    player.teleport(at(-3, 0), surface())
+
+    assert.is_true(player.mine_entity(belt, true))
+
+    assert.equal(0, player.get_item_count(constants.names.belt_placeholder))
+    assert.equal(1, player.remove_item({name = "iron-plate", count = 1}))
+    player.remove_item({name = "transport-belt", count = 1})
+  end)
+end)

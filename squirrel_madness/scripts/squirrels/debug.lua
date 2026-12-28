@@ -1,3 +1,4 @@
+local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local belt_ops = require("scripts.squirrels.belt")
 local belt_theft = require("scripts.squirrels.belt_theft")
@@ -269,6 +270,7 @@ function M.debug_item_desirability(item_name)
   return item_choice.item_desirability(item_name)
 end
 
+-- How many squirrels block a place on the belt.
 ---@param surface_index integer
 ---@param position MapPosition
 ---@return integer
@@ -278,7 +280,12 @@ function M.debug_belt_block_count(surface_index, position)
     return 0
   end
 
-  return storage_ops.get_belt_block_counts()[target_ops.target_key(belt)] or 0
+  local count = 0
+  for line_index = 1, belt.get_max_transport_line_index() --[[@as integer]] do
+    local line = belt.get_transport_line(line_index --[[@as defines.transport_line]])
+    count = count + line.get_item_count(constants.names.belt_placeholder)
+  end
+  return count
 end
 
 ---@param surface_index integer

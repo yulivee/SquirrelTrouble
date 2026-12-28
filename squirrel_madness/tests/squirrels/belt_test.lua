@@ -1,12 +1,12 @@
 -- Behavioral tests for scripts/squirrels/belt.lua. Exercises the
 -- belt mechanics against a live transport
--- belt and rider entity plus real storage, so the ongoing decomposition of the
--- squirrel runtime cannot silently change belt riding, blocking or theft.
+-- belt and rider entity plus real storage. The tests of the placeholder are in placeholder_test.lua.
 
 local constants = require("scripts.constants")
 local belt = require("scripts.squirrels.belt")
 local belt_theft = require("scripts.squirrels.belt_theft")
 local math2d = require("math2d")
+local position_util = require("scripts.util.position")
 local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
@@ -18,88 +18,116 @@ describe("squirrels.belt submodule", function()
   local belt_entity ---@type LuaEntity
   local rider ---@type LuaEntity
 
+  ---@param name string
+  ---@param position MapPosition
+  ---@param type "input"|"output"?
+  ---@return LuaEntity
+  local function place_eastward(name, position, type)
+    return surface().create_entity({
+      name = name, position = position, direction = defines.direction.east, type = type, force = "player"
+    }) --[[@as LuaEntity]]
+  end
+
+  ---@return LuaEntity
+  local function create_rider()
+    return surface().create_entity({name = constants.names.squirrel, position = BELT_POS, force = "neutral"}) --[[@as LuaEntity]]
+  end
+
   before_each(function()
     scene.set_up(BELT_POS)
-
-    belt_entity = surface().create_entity({
-      name = "transport-belt",
-      position = BELT_POS,
-      force = game.forces.player,
-      direction = defines.direction.east
-    }) --[[@as LuaEntity]]
-    assert.is_not_nil(belt_entity)
-
-    local squirrel_force = game.forces[constants.squirrel_force_name] or game.forces.player
-    rider = surface().create_entity({
-      name = constants.names.squirrel,
-      position = {x = BELT_POS.x, y = BELT_POS.y},
-      force = squirrel_force
-    }) --[[@as LuaEntity]]
-    assert.is_not_nil(rider)
+    belt_entity = place_eastward("transport-belt", BELT_POS)
+    rider = create_rider()
   end)
 
   after_each(scene.tear_down)
 
+  -- A squirrel that sits in a free place of the belt.
   ---@param squirrel_id integer
+  ---@param entity LuaEntity
+  ---@param belt_under_squirrel LuaEntity
+  ---@param line_index integer?
   ---@return SquirrelRecord
-  local function new_record(squirrel_id)
-    return ({squirrel_id = squirrel_id, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
+  local function sit(squirrel_id, entity, belt_under_squirrel, line_index)
+    local record = ({
+      squirrel_id = squirrel_id, surface_index = surface().index, entity = entity, mode = "blocking",
+      target = {target_type = "belt", line_index = line_index or 1}
+    }) --[[@as SquirrelRecord]]
+    storage.squirrels[squirrel_id] = record
+    belt.begin_belt_ride(record, entity, belt_under_squirrel, belt.free_place(belt_under_squirrel, line_index or 1))
+    return record
   end
 
-  -- The time that a squirrel needs to ride along this number of belts.
-  ---@param belts number
+  ---@param belt_with_items LuaEntity
   ---@return integer
-  local function ride_ticks(belts)
-    return math.floor(belts / prototypes.entity["transport-belt"].belt_speed)
+  local function placeholder_count(belt_with_items)
+    return squirrels.debug_belt_block_count(surface().index, belt_with_items.position)
   end
 
-  ---@return MapPosition.struct
-  local function rider_position()
-    return rider.position --[[@as MapPosition.struct]]
-  end
+  it("begins a belt ride: blocks a place, registers the rider, records the ride", function()
+    local record = sit(1, rider, belt_entity, 2)
 
-  ---@param name string
-  ---@param position MapPosition
-  ---@return LuaEntity
-  local function place_eastward(name, position)
-    return surface().create_entity({
-      name = name, position = position, direction = defines.direction.east, force = "player"
-    }) --[[@as LuaEntity]]
-  end
-
-  it("begins a belt ride: blocks the belt, registers the rider, records the ride", function()
-    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-
-    belt.begin_belt_ride(record, rider, belt_entity, 100)
-
-    assert.is_not_nil(record.belt_ride)
-    assert.is_true(storage.squirrel_active_belt_riders[1])
-    assert.is_false(belt_entity.active)
+    assert.equal(belt_entity, record.belt_ride.belt.entity)
+    assert.equal(2, record.belt_ride.line_index)
+    assert.equal(1, belt_entity.get_transport_line(2 --[[@as defines.transport_line]]).get_item_count(constants.names.belt_placeholder))
+    assert.same({[1] = true}, storage.squirrel_active_belt_riders)
     assert.equal("belt", record.target.target_type)
+    assert.same(record.belt_ride.position, rider.position)
   end)
 
-  it("clears a belt ride: releases the block and deregisters the rider", function()
-    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-    belt.begin_belt_ride(record, rider, belt_entity, 100)
-
-    local function total_blocks()
-      local total = 0
-      for _, count in pairs(storage.squirrel_belt_block_counts) do
-        total = total + count
-      end
-      return total
-    end
-
-    assert.equal(1, total_blocks())
+  it("clears a belt ride: frees the place and deregisters the rider", function()
+    local record = sit(1, rider, belt_entity)
 
     belt.clear_belt_ride(record)
 
     assert.is_nil(record.belt_ride)
-    assert.is_nil(storage.squirrel_active_belt_riders[1])
-    -- The block count is the deterministic contract. (belt_entity.active toggles
-    -- back to true here too, but Factorio only reflects that on the next tick,
-    -- and begin/clear run on the same tick in this test.)
-    assert.equal(0, total_blocks())
+    assert.same({}, storage.squirrel_active_belt_riders)
+    assert.equal(0, placeholder_count(belt_entity))
+  end)
+
+  it("blocks nothing when it gets no place, and waits where it sits", function()
+    local record = sit(1, rider, belt_entity)
+    belt.begin_belt_ride(record, rider, belt_entity, nil)
+    local seat = record.belt_ride.position
+    rider.teleport({x = BELT_POS.x + 3, y = BELT_POS.y})
+
+    belt.advance_belt_ride(record, rider, 100)
+
+    assert.equal(0, placeholder_count(belt_entity))
+    assert.same(seat, rider.position)
+    assert.is_table(record.belt_ride)
+  end)
+
+  it("finds the free place that is the farthest from the end, and none on a full belt", function()
+    local far = belt.free_place(belt_entity, 1) --[[@as BeltPlace]]
+    assert.equal(1, far.line.index)
+    assert.is_true(math.abs(far.remaining - 0.85) < 0.001)
+
+    local filled = place_eastward("transport-belt", {x = BELT_POS.x, y = BELT_POS.y + 2})
+    place_eastward("transport-belt", {x = BELT_POS.x - 1, y = BELT_POS.y + 2})
+    for line_index = 1, 2 do
+      for slot = 0, 4 do
+        filled.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(slot * 0.25, {name = "iron-plate", count = 1})
+      end
+    end
+    assert.is_nil(belt.free_place(filled, 1))
+  end)
+
+  it("finds the wanted item that is the farthest from the end, but not the place of another squirrel", function()
+    sit(1, rider, belt_entity)
+    local line = belt_entity.get_transport_line(1 --[[@as defines.transport_line]])
+    line.insert_at(0, {name = "coal", count = 1})
+    line.insert_at(0.3, {name = "coal", count = 1})
+
+    ---@param name string
+    ---@return BeltPlace?
+    local function find(name)
+      return belt.item_place(belt_entity, 2, function(stack) return stack.name == name end)
+    end
+
+    assert.is_true(math.abs(find("coal").remaining - 0.3) < 0.05)
+    assert.equal("coal", find("coal").stack.name)
+    assert.is_nil(find("iron-plate"))
+    assert.is_nil(find(constants.names.belt_placeholder))
   end)
 
   it("removes items from a belt transport line", function()
@@ -123,104 +151,15 @@ describe("squirrels.belt submodule", function()
     assert.equal(0, right.get_item_count("iron-plate"))
   end)
 
-  it("starts no ride on a belt that is gone", function()
-    local record = new_record(1)
-    belt_entity.destroy()
-
-    belt.begin_belt_ride(record, rider, belt_entity, 100)
-
-    assert.is_nil(record.belt_ride)
-    assert.same({}, storage.squirrel_active_belt_riders)
-  end)
-
   it("does not move a squirrel without a ride", function()
-    local before = rider_position()
+    local record = sit(1, rider, belt_entity)
+    belt.clear_belt_ride(record)
+    assert.is_true(rider.teleport(BELT_POS))
 
-    assert.is_false(belt.advance_belt_ride(new_record(1), rider, 110))
+    belt.advance_belt_ride(record, rider, 110)
 
-    assert.same(before, rider_position())
+    assert.same(BELT_POS, rider.position)
   end)
-
-  for direction, ahead in pairs({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}}) do
-    it("moves steadily along a belt to the " .. direction, function()
-      belt_entity.direction = defines.direction[direction]
-      local record = new_record(1)
-      belt.begin_belt_ride(record, rider, belt_entity, 100)
-
-      local step = ride_ticks(0.25)
-      for tick = 100 + step, 100 + 3 * step, step do
-        local before = rider_position()
-        assert.is_true(belt.advance_belt_ride(record, rider, tick))
-        local after = rider_position()
-        local x, y = after.x - before.x, after.y - before.y
-        assert.is_true(x * ahead[1] + y * ahead[2] > 0, "forward at tick " .. tick)
-        assert.equal(0, x * ahead[2] + y * ahead[1], "sideways at tick " .. tick)
-      end
-      assert.equal(belt_entity, record.belt_ride.belt.entity)
-    end)
-  end
-
-  it("gets equally far over several belts in one long step and in many short steps", function()
-    local last_belt = belt_entity
-    for index = 1, 5 do
-      last_belt = place_eastward("transport-belt", {x = BELT_POS.x + index, y = BELT_POS.y})
-    end
-
-    local duration = ride_ticks(2.7)
-
-    ---@param ticks_per_step integer
-    ---@return LuaEntity
-    ---@return MapPosition.struct
-    local function ride(ticks_per_step)
-      local record = new_record(1)
-      belt.begin_belt_ride(record, rider, belt_entity, 100)
-      for tick = 100 + ticks_per_step, 100 + duration, ticks_per_step do
-        belt.advance_belt_ride(record, rider, tick)
-      end
-      return record.belt_ride.belt.entity, rider_position()
-    end
-
-    local belt_after_short_steps, short_steps = ride(1)
-    local belt_after_long_step, long_step = ride(duration)
-
-    assert.is_true(short_steps.x > belt_entity.position.x + 1)
-    assert.are_not.equal(last_belt, belt_after_short_steps)
-    assert.equal(belt_after_short_steps, belt_after_long_step)
-    assert.is_true(math.abs(short_steps.x - long_step.x) < 0.01)
-    assert.equal(short_steps.y, long_step.y)
-  end)
-
-  it("keeps the item, the count, and the line of the target on the next belt", function()
-    local next_belt = place_eastward("transport-belt", {x = BELT_POS.x + 1, y = BELT_POS.y})
-    local record = new_record(1)
-    record.target = target_ops.serialize_target(belt_entity, "belt", "iron-plate", 3)
-    record.target.line_index = 2
-    belt.begin_belt_ride(record, rider, belt_entity, 100)
-
-    belt.advance_belt_ride(record, rider, 100 + ride_ticks(1.4))
-
-    assert.equal(next_belt, record.target.entity)
-    assert.equal("iron-plate", record.target.item_name)
-    assert.equal(3, record.target.count)
-    assert.equal(2, record.target.line_index)
-  end)
-
-  for half, line_index in pairs({left = 2, right = 4}) do
-    it("stays on the " .. half .. " half from one splitter to the next", function()
-      belt_entity.destroy()
-      local splitter = place_eastward("splitter", BELT_POS)
-      local next_splitter = place_eastward("splitter", {x = BELT_POS.x + 1, y = BELT_POS.y})
-      local record = new_record(1)
-      record.target.line_index = line_index
-      belt.begin_belt_ride(record, rider, splitter, 100)
-      local y_before = rider_position().y
-
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(1.4))
-
-      assert.equal(next_splitter, record.belt_ride.belt.entity)
-      assert.equal(y_before, rider_position().y)
-    end)
-  end
 
   for name, change in pairs({
     ["roams"] = function(record) record.mode = "roam" end,
@@ -229,11 +168,7 @@ describe("squirrels.belt submodule", function()
     ["is gone"] = function(record) record.entity.destroy() end
   } --[[@as table<string, fun(record: SquirrelRecord)>]]) do
     it("ends the ride when the squirrel " .. name, function()
-      local record = new_record(1)
-      record.entity = rider
-      record.mode = "blocking"
-      storage.squirrels[1] = record
-      belt.begin_belt_ride(record, rider, belt_entity, 100)
+      local record = sit(1, rider, belt_entity)
       belt.advance_active_belt_riders(105)
       assert.is_not_nil(record.belt_ride)
 
@@ -242,246 +177,96 @@ describe("squirrels.belt submodule", function()
 
       assert.is_nil(record.belt_ride)
       assert.same({}, storage.squirrel_active_belt_riders)
-      assert.same({}, storage.squirrel_belt_block_counts)
+      assert.equal(0, placeholder_count(belt_entity))
     end)
   end
 
-  it("ends the ride when the belt is no longer valid", function()
-    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-    belt.begin_belt_ride(record, rider, belt_entity, 100)
+  it("ends the ride when the belt is gone", function()
+    local record = sit(1, rider, belt_entity)
     belt_entity.destroy()
 
-    local advanced = belt.advance_belt_ride(record, rider, 110)
+    belt.advance_belt_ride(record, rider, 110)
 
-    assert.is_false(advanced)
     assert.is_nil(record.belt_ride)
+    assert.same({}, storage.squirrel_active_belt_riders)
   end)
 
-  describe("with two squirrels on one belt", function()
-    local second_rider ---@type LuaEntity
-    local records ---@type SquirrelRecord[]
-
-    before_each(function()
-      second_rider = surface().create_entity({
-        name = constants.names.squirrel,
-        position = BELT_POS,
-        force = game.forces[constants.squirrel_force_name] or game.forces.player
-      }) --[[@as LuaEntity]]
-      records = {}
-      for id, entity in ipairs({rider, second_rider}) do
-        records[id] = ({squirrel_id = id, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-        storage.squirrels[id] = records[id]
-        belt.begin_belt_ride(records[id], entity, belt_entity, 100)
-      end
-      assert.same({[tostring(belt_entity.unit_number)] = 2}, storage.squirrel_belt_block_counts)
-    end)
-
-    it("keeps the count through the cleanup until the last squirrel leaves", function()
-      local key = tostring(belt_entity.unit_number)
-
-      belt.forget_unused_belt_blocks()
-      assert.same({[key] = 2}, storage.squirrel_belt_block_counts)
-
-      belt.clear_belt_ride(records[1])
-      belt.forget_unused_belt_blocks()
-      assert.same({[key] = 1}, storage.squirrel_belt_block_counts)
-
-      belt.clear_belt_ride(records[2])
-      assert.same({}, storage.squirrel_belt_block_counts)
-    end)
-
-    it("forgets the count when the belt is gone", function()
-      belt_entity.destroy()
-
-      belt.clear_belt_ride(records[1])
-      assert.same({}, storage.squirrel_belt_block_counts)
-
-      belt.clear_belt_ride(records[2])
-      assert.same({}, storage.squirrel_belt_block_counts)
-    end)
-
-    it("keeps the count of a new belt on the same tile", function()
-      belt_entity.destroy()
-      belt_entity = surface().create_entity({
-        name = "transport-belt",
-        position = BELT_POS,
-        force = game.forces.player,
-        direction = defines.direction.east
-      }) --[[@as LuaEntity]]
-      belt.clear_belt_ride(records[2])
-      belt.begin_belt_ride(records[2], second_rider, belt_entity, 110)
-
-      belt.clear_belt_ride(records[1])
-
-      assert.same({[tostring(belt_entity.unit_number)] = 1}, storage.squirrel_belt_block_counts)
-    end)
-  end)
-
-  it("forgets the count of a replaced belt when the squirrel rides on to the next belt", function()
+  it("blocks its place again on a new belt on the same tile", function()
+    local record = sit(1, rider, belt_entity)
     belt_entity.destroy()
-    local belts = {} ---@type LuaEntity[]
-    for index = 1, 2 do
-      belts[index] = surface().create_entity({
-        name = "transport-belt",
-        position = {x = BELT_POS.x + index - 1, y = BELT_POS.y},
-        force = game.forces.player,
-        direction = defines.direction.east
-      }) --[[@as LuaEntity]]
-    end
-    local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-    belt.begin_belt_ride(record, rider, belts[1], 100)
-    belts[1].destroy()
-    belt_entity = surface().create_entity({
-      name = "transport-belt",
-      position = BELT_POS,
-      force = game.forces.player,
-      direction = defines.direction.east
+    local new_belt = place_eastward("transport-belt", BELT_POS)
+
+    belt.advance_belt_ride(record, rider, 110)
+
+    assert.equal(new_belt, record.belt_ride.belt.entity)
+    assert.equal(1, placeholder_count(new_belt))
+  end)
+
+  it("keeps its only place on a belt that is upgraded", function()
+    local record = sit(1, rider, belt_entity, 2)
+    local seat_before = position_util.clone(record.belt_ride.position)
+    local fast_belt = surface().create_entity({
+      name = "fast-transport-belt", position = BELT_POS, direction = defines.direction.east, force = "player",
+      fast_replace = true, spill = false
     }) --[[@as LuaEntity]]
+    assert.is_false(belt_entity.valid)
 
-    belt.advance_belt_ride(record, rider, 130)
+    belt.advance_belt_ride(record, rider, 110)
 
-    assert.equal(belts[2], record.belt_ride.belt.entity)
-    assert.same({[tostring(belts[2].unit_number)] = 1}, storage.squirrel_belt_block_counts)
-  end)
-
-  it("keeps the rider at the exit of an underground belt that leads nowhere", function()
-    belt_entity.destroy()
-    local exit = surface().create_entity({
-      name = "underground-belt", position = BELT_POS, direction = defines.direction.east, type = "output", force = "player"
-    })
-    local record = new_record(1)
-    belt.begin_belt_ride(record, rider, exit, 100)
-
-    belt.advance_belt_ride(record, rider, 130)
-
-    assert.equal(exit, record.belt_ride.belt.entity)
-  end)
-
-  ---@param ridden LuaEntity
-  local function expect_squirrel_stays_at_the_end(ridden)
-    local record = new_record(1)
-    belt.begin_belt_ride(record, rider, ridden, 100)
-
-    for tick = 101, 100 + ride_ticks(3) do
-      belt.advance_belt_ride(record, rider, tick)
-    end
-
-    assert.equal(ridden, record.belt_ride.belt.entity)
-    local line_end = ridden.get_line_item_position(1 --[[@as defines.transport_line]], constants.squirrel_belt_ride_edge_distance)
-    assert.is_true(math2d.position.distance(line_end, rider_position()) < 0.01)
-  end
-
-  it("passes a splitter at the speed of the belt", function()
-    place_eastward("splitter", {x = BELT_POS.x + 1, y = BELT_POS.y + 0.5})
-    place_eastward("transport-belt", {x = BELT_POS.x + 2, y = BELT_POS.y})
-    local record = new_record(1)
-    belt.begin_belt_ride(record, rider, belt_entity, 100)
-    local start = rider_position().x
-
-    belt.advance_belt_ride(record, rider, 100 + ride_ticks(2))
-
-    assert.is_true(math.abs(rider_position().x - start - 2) < 0.02, "moved " .. rider_position().x - start .. " tiles")
-  end)
-
-  it("leaves a squirrel on the right half of a splitter where it is when the ride ends", function()
-    belt_entity.destroy()
-    local record = new_record(1)
-    record.entity = rider
-    record.target.line_index = 3
-    belt.begin_belt_ride(record, rider, place_eastward("splitter", BELT_POS), 100)
-    local before = rider_position()
-
+    assert.equal(1, placeholder_count(fast_belt))
+    assert.equal(fast_belt, record.belt_ride.belt.entity)
+    assert.same(seat_before, record.belt_ride.position)
     belt.clear_belt_ride(record)
-
-    assert.same(before, rider_position())
+    assert.equal(0, placeholder_count(fast_belt))
   end)
 
-  for name, course in pairs({
-    ["to the east"] = {from = defines.direction.south, to = defines.direction.east, before = {x = 0, y = -1}, behind = {x = -1, y = 0}},
-    ["to the south"] = {from = defines.direction.east, to = defines.direction.south, before = {x = -1, y = 0}, behind = {x = 0, y = -1}}
-  }) do
-    it("enters a belt " .. name .. " from the side near its middle", function()
-      belt_entity.destroy()
-      ---@param offset MapPosition.struct
-      ---@param direction defines.direction
-      ---@return LuaEntity
-      local function place(offset, direction)
-        return surface().create_entity({
-          name = "transport-belt", position = {x = BELT_POS.x + offset.x, y = BELT_POS.y + offset.y}, direction = direction, force = "player"
-        }) --[[@as LuaEntity]]
-      end
-      place(course.behind, course.to)
-      local crossed = place({x = 0, y = 0}, course.to)
-      local record = new_record(1)
-      belt.begin_belt_ride(record, rider, place(course.before, course.from), 100)
+  it("gives each of two squirrels its own place, and frees only the place of the one that leaves", function()
+    local first = sit(1, rider, belt_entity)
+    local second = sit(2, create_rider(), belt_entity)
+    assert.equal(2, placeholder_count(belt_entity))
+    assert.are_not.same(first.belt_ride.position, second.belt_ride.position)
 
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(0.9))
+    belt.clear_belt_ride(first)
 
-      assert.equal(crossed, record.belt_ride.belt.entity)
-      local remaining = record.belt_ride.remaining
-      assert.is_true(remaining > 0.2 and remaining < 0.8, remaining .. " tiles before the end")
-    end)
-  end
-
-  it("holds the squirrel near the end of a belt that leads nowhere", function()
-    expect_squirrel_stays_at_the_end(belt_entity)
+    assert.equal(1, placeholder_count(belt_entity))
+    local seat_before = position_util.clone(second.belt_ride.position)
+    belt.advance_belt_ride(second, second.entity, 110)
+    assert.same(seat_before, second.belt_ride.position)
+    assert.equal(1, placeholder_count(belt_entity))
   end)
 
-  it("holds the squirrel near the end of a belt that leads into a loader", function()
-    local loader = surface().create_entity({
-      name = "loader", position = {x = BELT_POS.x + 1.5, y = BELT_POS.y}, direction = defines.direction.east, type = "input", force = "player"
-    })
-    assert.equal(loader, belt_entity.belt_neighbours.outputs[1])
-
-    expect_squirrel_stays_at_the_end(belt_entity)
-  end)
-
-  it("holds a squirrel that sits on an entrance in front of the tunnel", function()
+  it("sits down on each line of a splitter", function()
     belt_entity.destroy()
-    local entrance = surface().create_entity({
-      name = "underground-belt", position = BELT_POS, direction = defines.direction.east, type = "input", force = "player"
-    })
-    local exit = surface().create_entity({
-      name = "underground-belt", position = {x = BELT_POS.x + 4, y = BELT_POS.y}, direction = defines.direction.east,
-      type = "output", force = "player"
-    })
-    assert.equal(exit, entrance.underground_belt_neighbour)
-
-    expect_squirrel_stays_at_the_end(entrance --[[@as LuaEntity]])
+    local splitter = place_eastward("splitter", BELT_POS)
+    for line_index = 1, 8 do
+      local record = sit(1, rider, splitter, line_index)
+      assert.equal(line_index, record.belt_ride.line_index)
+      belt.clear_belt_ride(record)
+    end
   end)
 
-  -- Each case is a ride as an older version stored it, and the line that continues it.
-  for name, case in pairs({
-    ["a belt"] = {belt = "transport-belt", line_index = 2, half_offset = 0, line_after = 2},
-    ["the belt after a splitter"] = {belt = "transport-belt", line_index = 3, half_offset = 0, line_after = 1},
-    ["the left half of a splitter"] = {belt = "splitter", line_index = 6, half_offset = -0.5, line_after = 2},
-    ["the right half of a splitter"] = {belt = "splitter", line_index = 1, half_offset = 0.5, line_after = 3},
-    ["a splitter, without its half"] = {belt = "splitter", line_index = 2, line_after = 2}
-  }) do
-    it("continues a ride from an old save on " .. name, function()
-      belt_entity.destroy()
-      belt_entity = place_eastward(case.belt, BELT_POS)
-      local record = new_record(1)
-      record.belt_ride = ({
-        belt = target_ops.serialize_target(belt_entity, "belt", nil, 1),
-        line_index = case.line_index,
-        half_offset = case.half_offset,
-        progress = 0.2,
-        last_tick = 100
-      } --[[@as any]]) --[[@as BeltRide]]
-      storage.squirrels[1] = record
-      storage.squirrels[2] = new_record(2)
+  it("releases belts that an old save tried to stop, and ends their rides", function()
+    belt_entity.disabled_by_script = true
+    local record = sit(1, rider, belt_entity)
+    belt.clear_belt_ride(record)
+    record.belt_ride = ({
+      belt = target_ops.serialize_target(belt_entity, "belt", nil, 1), line_index = 1, half_offset = 0, progress = 0.2, last_tick = 100
+    } --[[@as any]]) --[[@as BeltRide]]
+    local gone = sit(2, create_rider(), belt_entity)
+    belt.clear_belt_ride(gone)
+    local gone_belt = place_eastward("transport-belt", {x = BELT_POS.x, y = BELT_POS.y + 2})
+    gone.belt_ride = ({belt = target_ops.serialize_target(gone_belt, "belt", nil, 1)}) --[[@as BeltRide]]
+    gone_belt.destroy()
+    storage.squirrel_active_belt_riders = {[1] = true, [2] = true}
 
-      belt.convert_old_rides()
-      -- A second run changes nothing.
-      belt.convert_old_rides()
+    belt.end_old_rides()
 
-      assert.is_true(math.abs(record.belt_ride.remaining - 0.3) < 0.001)
-      record.belt_ride.remaining = nil
-      assert.same({belt = record.belt_ride.belt, line_index = case.line_after, last_tick = 100}, record.belt_ride)
-      assert.is_nil(storage.squirrels[2].belt_ride)
-    end)
-  end
+    assert.is_false(belt_entity.disabled_by_script)
+    assert.is_nil(record.belt_ride)
+    assert.is_nil(gone.belt_ride)
+    assert.same({}, storage.squirrel_active_belt_riders)
+    assert.equal("blocking", record.mode)
+  end)
 
   it("prunes active-rider entries that no longer have a record", function()
     storage.squirrel_active_belt_riders[999] = true
@@ -490,6 +275,61 @@ describe("squirrels.belt submodule", function()
 
     assert.is_nil(storage.squirrel_active_belt_riders[999])
   end)
+
+  -- Runs real game ticks until the squirrel frees its place at the end of the belts.
+  ---@param record SquirrelRecord
+  ---@param on_finished fun()
+  local function ride_to_end(record, on_finished)
+    -- Only this test moves the squirrel, not the game loop.
+    storage.squirrels = {}
+    storage.squirrel_active_belt_riders = {}
+    async(400)
+    on_tick(function()
+      belt.advance_belt_ride(record, record.entity, game.tick)
+      if not record.belt_ride.placeholder_id then
+        on_finished()
+        done()
+      end
+    end)
+  end
+
+  it("keeps the item, the count, and the line of the target on the next belt", function()
+    local next_belt = place_eastward("transport-belt", {x = BELT_POS.x + 1, y = BELT_POS.y})
+    local record = sit(1, rider, belt_entity, 2)
+    record.target = target_ops.serialize_target(belt_entity, "belt", "iron-plate", 3)
+    record.target.line_index = 2
+
+    ride_to_end(record, function()
+      assert.equal(next_belt, record.target.entity)
+      assert.equal("iron-plate", record.target.item_name)
+      assert.equal(3, record.target.count)
+      assert.equal(2, record.target.line_index)
+    end)
+  end)
+
+  for name, place_next in pairs({
+    ["leads nowhere"] = function() end,
+    ["leads into a loader"] = function()
+      place_eastward("loader", {x = BELT_POS.x + 1.5, y = BELT_POS.y}, "input")
+    end,
+    ["leads into a tunnel"] = function()
+      place_eastward("underground-belt", {x = BELT_POS.x + 1, y = BELT_POS.y}, "input")
+      place_eastward("underground-belt", {x = BELT_POS.x + 4, y = BELT_POS.y}, "output")
+    end
+  } --[[@as table<string, fun()>]]) do
+    it("frees its place and ends its visit at the end of a belt that " .. name, function()
+      place_next()
+      local record = sit(1, rider, belt_entity)
+      record.action_due_tick = game.tick + 1000
+
+      ride_to_end(record, function()
+        assert.equal(game.tick, record.action_due_tick)
+        assert.equal(belt_entity, record.belt_ride.belt.entity)
+        assert.equal(0, placeholder_count(belt_entity))
+        assert.is_true(record.belt_ride.remaining < constants.squirrel_belt_ride_edge_distance)
+      end)
+    end)
+  end
 end)
 
 -- The squirrel rides in the real game loop, and the tests look at it in every tick.
@@ -544,26 +384,24 @@ describe("squirrels.belt ride in the game loop", function()
     return record, belts
   end
 
-  -- Calls check in every tick with the way that the squirrel moved, until it rests on the last belt.
+  -- Calls check in every tick with the way that the squirrel moved, until it hops off.
   ---@param record SquirrelRecord
-  ---@param last_belt LuaEntity
+  ---@param last_belt LuaEntity? nil when a splitter decides where the ride ends
   ---@param check fun(moved: number, belt: LuaEntity)
-  ---@param on_finished fun()?
-  local function watch_ride(record, last_belt, check, on_finished)
+  local function watch_ride(record, last_belt, check)
     async(constants.squirrel_belt_inspect_duration)
     local before = record.entity.position
+    local belt_under_squirrel ---@type LuaEntity
     on_tick(function()
-      local position = record.entity.position
-      local moved = math2d.position.distance(before, position)
-      local belt_under_squirrel = record.belt_ride.belt.entity
-      check(moved, belt_under_squirrel)
-      before = position
-      if belt_under_squirrel == last_belt and moved == 0 then
-        if on_finished then
-          on_finished()
-        end
+      if not record.belt_ride then
+        assert.equal(last_belt or belt_under_squirrel, belt_under_squirrel)
         done()
+        return
       end
+      local position = record.entity.position
+      belt_under_squirrel = record.belt_ride.belt.entity
+      check(math2d.position.distance(before, position), belt_under_squirrel)
+      before = position
     end)
   end
 
@@ -596,62 +434,44 @@ describe("squirrels.belt ride in the game loop", function()
     }
   } --[[@as table<string, CourseBelt[]>]]) do
     for line_index, lane in ipairs({"left", "right"}) do
-      it("moves smoothly beside an item over " .. name .. " on the " .. lane .. " lane", function()
+      it("moves smoothly over " .. name .. " on the " .. lane .. " lane", function()
         local record, belts = start_ride(course, line_index)
-        local line = belts[1].get_transport_line(line_index --[[@as defines.transport_line]])
-        assert.is_true(line.insert_at(1 - constants.squirrel_belt_ride_edge_distance, {name = "iron-plate", count = 1}))
-
-        ---@return MapPosition?
-        local function item_position()
-          for _, part in ipairs(belts) do
-            for index = 1, part.get_max_transport_line_index() do
-              local part_line = part.get_transport_line(index --[[@as defines.transport_line]])
-              if #part_line > 0 then
-                local _, position = part_line.get_item_position(1)
-                return position
-              end
-            end
-          end
-        end
 
         watch_ride(record, belts[#belts], function(moved, belt_under_squirrel)
           local speed = belt_under_squirrel.prototype.belt_speed --[[@as number]]
           assert.is_true(moved <= speed + ROUNDING, "moved " .. moved .. " tiles in one tick")
-          local distance = math2d.position.distance(record.entity.position, item_position() --[[@as MapPosition]])
-          local is_at_end = belt_under_squirrel == belts[#belts] and record.belt_ride.remaining < 0.2
-          -- At the end, only the item goes on to the edge.
-          assert.is_true(distance < (is_at_end and 0.2 or 0.11), distance .. " tiles away from the item")
+          assert.equal(belt_under_squirrel.direction / 16, record.entity.orientation)
+          local distance = math2d.position.distance(record.entity.position, record.belt_ride.position)
+          assert.is_true(distance < 0.11, distance .. " tiles away from its place")
         end)
       end)
     end
   end
 
   for name, case in pairs({
-    ["through a splitter on its half"] = {
-      line_index = 1, line_after = 1,
+    ["through a splitter"] = {
+      has_two_ends = true,
+      line_index = 1,
       {0, 0, direction = EAST}, {1, 0.5, direction = EAST, name = "splitter"},
       {2, 1, direction = EAST}, {2, 0, direction = EAST}
     },
     ["through a splitter to the only half that leads on"] = {
-      line_index = 1, line_after = 1,
+      line_index = 1,
       {0, 0, direction = EAST}, {1, 0.5, direction = EAST, name = "splitter"}, {2, 1, direction = EAST}
     },
     ["into the side of another belt"] = {
-      line_index = 2, line_after = 2,
+      line_index = 2,
       {0, 0, direction = EAST}, {1, -1, direction = SOUTH}, {1, 0, direction = SOUTH}, {1, 1, direction = SOUTH}
     }
   }) do
     it("moves without a jump " .. name, function()
       local record, belts = start_ride(case, case.line_index)
-      local last_belt = belts[#belts]
+      local last_belt = not case.has_two_ends and belts[#belts] or nil
 
       watch_ride(record, last_belt, function(moved, belt_under_squirrel)
         -- Between two steps of the ride, the game also carries the squirrel along with the belt.
         local limit = belt_under_squirrel.prototype.belt_speed * (constants.squirrel_belt_ride_catch_up + 1) + ROUNDING
         assert.is_true(moved <= limit, "moved " .. moved .. " tiles in one tick")
-      end, function()
-        local place = last_belt.get_line_item_position(case.line_after --[[@as defines.transport_line]], constants.squirrel_belt_ride_edge_distance)
-        assert.is_true(math2d.position.distance(place, record.entity.position) < ROUNDING)
       end)
     end)
   end
@@ -710,7 +530,7 @@ describe("squirrels.belt ride in the game loop", function()
     async(200)
     after_ticks(60, function()
       local place = squirrel_position()
-      assert.equal(stopped_belt, record.belt_ride.belt.entity)
+      assert.equal(belts[1], record.belt_ride.belt.entity)
 
       after_ticks(30, function()
         assert.same(place, squirrel_position())
