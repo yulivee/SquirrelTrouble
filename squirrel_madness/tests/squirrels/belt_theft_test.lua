@@ -190,10 +190,12 @@ describe("squirrels.belt_theft", function()
 
   it("crouches, reaches, and secures loot while staying on the same ride", function()
     local belt = place_plates({{count = 3}})
+    belt.direction = defines.direction.west
     local record = spawn_thief(belt)
     local ride = record.belt_ride
     local crouching = record.entity
     assert.equal(constants.names.squirrel_belt_crouching, crouching.name)
+    assert.equal(0.75, crouching.orientation)
     assert.is_true(squirrels.snapshot(record.squirrel_id).belt_pose_render)
 
     local next_update = FIELD_TICK + constants.squirrel_update_interval
@@ -204,6 +206,7 @@ describe("squirrels.belt_theft", function()
     local reaching = record.entity
     assert.is_false(crouching.valid)
     assert.equal(constants.names.squirrel_belt_reaching, reaching.name)
+    assert.equal(0.75, reaching.orientation)
     assert.equal(defines.command.stop, reaching.commandable.command.type)
     assert.equal(3, plate_count(belt))
     assert.equal(ride, record.belt_ride)
@@ -214,6 +217,7 @@ describe("squirrels.belt_theft", function()
     local holding = record.entity
     assert.is_false(reaching.valid)
     assert.equal(constants.names.squirrel_belt_holding, holding.name)
+    assert.equal(0.75, holding.orientation)
     assert.equal(ride, record.belt_ride)
     assert.equal(3, record.carrying.count)
     assert.is_true(squirrels.snapshot(record.squirrel_id).render_sprite)
@@ -222,6 +226,7 @@ describe("squirrels.belt_theft", function()
 
     squirrels.on_tick(record.action_due_tick)
     assert.equal(constants.names.squirrel_belt_crouching, record.entity.name)
+    assert.equal(0.75, record.entity.orientation)
     assert.equal(ride, record.belt_ride)
     assert.equal(1, table_size(storage.squirrel_belt_block_counts))
 

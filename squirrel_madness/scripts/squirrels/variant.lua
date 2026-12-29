@@ -9,9 +9,13 @@ local target_ops = require("scripts.squirrels.target")
 ---@param orientation number
 ---@return LuaEntity?
 local function create_variant_entity(entity, name, orientation)
+  -- Set the initial facing before rendering. Writing orientation after creation
+  -- eases the sprite toward it from north at the unit's normal turning speed.
+  local direction = (math.floor(orientation * 16 + 0.5) % 16) --[[@as defines.direction]]
   local replacement = entity.surface.create_entity({
     name = name,
     position = entity.position,
+    direction = direction,
     force = entity.force,
     quality = entity.quality,
     create_build_effect_smoke = false,
