@@ -124,6 +124,26 @@ describe("belt sitting", function()
     end)
   end)
 
+  it("lets a circuit network count the squirrels on a belt", function()
+    local belts = place_belts(6)
+    local wired_belt = belts[1] --[[@as LuaEntity]]
+    local combinator = field.place("constant-combinator", at(1, 3))
+    local red = defines.wire_connector_id.circuit_red
+    local belt_connector = wired_belt.get_wire_connector(red, true) --[[@as LuaWireConnector]]
+    assert.is_true(belt_connector.connect_to(combinator.get_wire_connector(red, true) --[[@as LuaWireConnector]]))
+    local behavior = wired_belt.get_or_create_control_behavior() --[[@as LuaTransportBeltControlBehavior]]
+    behavior.read_contents = true
+    behavior.read_contents_mode = defines.control_behavior.transport_belt.content_read_mode.entire_belt_hold
+    sit_down(belts[1], "inspect", nil, 1)
+    sit_down(belts[1], "inspect", nil, 2)
+
+    async(60)
+    after_ticks(10, function()
+      assert.equal(2, combinator.get_signal({type = "item", name = constants.names.belt_placeholder}, red))
+      done()
+    end)
+  end)
+
   it("does not stop the items on the belt", function()
     local belts = place_belts(6)
     assert.is_true(belts[1].get_transport_line(1 --[[@as defines.transport_line]]).insert_at_back({name = "iron-plate", count = 1}))
