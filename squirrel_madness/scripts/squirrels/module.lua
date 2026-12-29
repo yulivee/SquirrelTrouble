@@ -32,7 +32,7 @@ end
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
-squirrels.remove_placeholder_from_mined = placeholder_ops.remove_from_mined
+squirrels.remove_placeholder_from_mined = placeholder_ops.remove_from_inventory
 
 squirrels.forget_expired_targets = cooldowns.forget_expired_targets
 

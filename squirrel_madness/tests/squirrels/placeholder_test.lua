@@ -2,12 +2,10 @@
 -- from the belt, and nobody keeps it.
 
 local belt_ops = require("scripts.squirrels.belt")
-local belt_theft = require("scripts.squirrels.belt_theft")
 local constants = require("scripts.constants")
 local field = require("tests.squirrels.field")
 local placeholder = require("scripts.squirrels.placeholder")
 local squirrels = require("scripts.squirrels.module")
-local target_ops = require("scripts.squirrels.target")
 
 local at = field.at
 local surface = field.surface
@@ -46,16 +44,6 @@ describe("squirrels.placeholder", function()
   ---@return integer
   local function placeholder_count(belt)
     return squirrels.debug_blocked_place_count(surface().index, belt.position)
-  end
-
-  ---@param belt LuaEntity
-  ---@return SquirrelRecord
-  local function sit_down(belt)
-    local record = field.spawn_squirrel(at(0, 3), at(-6, 0))
-    record.target = target_ops.serialize_target(belt, "belt", nil, 1)
-    record.intent = "inspect"
-    belt_theft.start_belt_block(record, record.entity, belt, game.tick)
-    return record
   end
 
   it("returns the new placeholder, not of one that lies there already", function()
@@ -119,7 +107,7 @@ describe("squirrels.placeholder", function()
 
   it("goes back from the inventory of a player to the belt under the squirrel", function()
     local line = place_line()
-    local record = sit_down(line.owner)
+    local record = field.sit_down(line.owner, "inspect")
     line.clear()
     local player = game.players[1]
     player.insert({name = constants.names.belt_placeholder, count = 1})
@@ -134,23 +122,16 @@ describe("squirrels.placeholder", function()
 
   for name, stopped in pairs({["a moving belt"] = false, ["a backed-up belt"] = true}) do
     it("does not leave " .. name .. " when an inserter grabs it", function()
-      local belts = {} ---@type LuaEntity[]
-      for index = 1, 6 do
-        belts[index] = surface().create_entity({
-          name = "transport-belt", position = at(index - 1, 0), direction = defines.direction.east, force = "player"
-        }) --[[@as LuaEntity]]
-        for line_index = 1, stopped and 2 or 0 do
-          for place = 0, 3 do
-            belts[index].get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(place * 0.25, {name = "iron-plate", count = 1})
-          end
-        end
+      local belts = field.place_belts(6)
+      if stopped then
+        field.pack_belts(belts, "iron-plate", "iron-plate")
       end
       local inserter = surface().create_entity({
         name = "burner-inserter", position = at(2, 1), direction = defines.direction.north, force = "player"
       }) --[[@as LuaEntity]]
       inserter.get_fuel_inventory().insert({name = "coal", count = 5})
       local chest = field.place("wooden-chest", at(2, 2))
-      local record = sit_down(belts[stopped and 3 or 1] --[[@as LuaEntity]])
+      local record = field.sit_down(belts[stopped and 3 or 1], "inspect")
 
       local grabs = 0
       ---@param search_surface LuaSurface
@@ -182,7 +163,7 @@ describe("squirrels.placeholder", function()
     local line = place_line()
     line.insert_at(0.3, {name = "iron-plate", count = 1})
     local belt = line.owner
-    sit_down(belt)
+    field.sit_down(belt, "inspect")
     local player = game.players[1]
     player.teleport(at(-3, 0), surface())
 
@@ -206,7 +187,7 @@ describe("squirrels.placeholder", function()
       }) --[[@as LuaEntity]]
       splitter.splitter_filter = {name = constants.names.belt_placeholder}
       splitter.splitter_output_priority = half
-      local record = sit_down(belts.start --[[@as LuaEntity]])
+      local record = field.sit_down(belts.start, "inspect")
 
       async(200)
       on_tick(function()
@@ -235,7 +216,7 @@ describe("squirrels.placeholder", function()
       inserter.use_filters = true
       inserter.inserter_filter_mode = mode
       inserter.set_filter(1, {name = constants.names.belt_placeholder})
-      local record = sit_down(belt)
+      local record = field.sit_down(belt, "inspect")
       record.blocking_until_tick = game.tick + 10000
       record.action_due_tick = game.tick + 10000
       local first_id = record.belt_ride.placeholder_id
@@ -258,13 +239,8 @@ describe("squirrels.placeholder", function()
 
   it("does not go to the robots that mine the belts", function()
     -- The belts form a ring, so only the robots end the ride.
-    local belts = {} ---@type LuaEntity[]
-    for index, part in ipairs({{0, 0, "east"}, {1, 0, "south"}, {1, 1, "west"}, {0, 1, "north"}}) do
-      belts[index] = surface().create_entity({
-        name = "transport-belt", position = at(part[1], part[2]), direction = defines.direction[part[3]], force = "player"
-      }) --[[@as LuaEntity]]
-    end
-    local record = sit_down(belts[1] --[[@as LuaEntity]])
+    local belts = field.place_belt_ring()
+    local record = field.sit_down(belts[1], "inspect")
     record.blocking_until_tick = game.tick + 10000
     record.action_due_tick = game.tick + 10000
     field.place("electric-energy-interface", at(8, 8))

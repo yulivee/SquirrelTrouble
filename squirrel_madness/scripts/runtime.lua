@@ -105,6 +105,8 @@ end
 
 ---@param event EntityRemovedEvent
 local function on_entity_removed(event)
+  -- A mined belt gives its items to the player or the robot, but the placeholder must not go with them. This comes
+  -- first, because the code below returns early and does not handle belts.
   squirrels.remove_placeholder_from_mined(event.buffer)
 
   local entity = event.entity

@@ -9,9 +9,8 @@ local flee = require("scripts.squirrels.flee")
 local item_choice = require("scripts.squirrels.item_choice")
 local lifecycle = require("scripts.squirrels.lifecycle")
 local math2d = require("math2d")
-local target_ops = require("scripts.squirrels.target")
 
-local at = field.at
+local at, pack, place_belts, sit_down = field.at, field.pack_belts, field.place_belts, field.sit_down
 local surface = field.surface
 local EAST = defines.direction.east
 
@@ -29,32 +28,6 @@ describe("belt sitting", function()
     field.tear_down()
     game.players[1].teleport(player_position, surface())
   end)
-
-  ---@param length integer
-  ---@return LuaEntity[]
-  local function place_belts(length)
-    local belts = {} ---@type LuaEntity[]
-    for index = 1, length do
-      belts[index] = surface().create_entity({
-        name = "transport-belt", position = at(index - 1, 0), direction = EAST, force = "player"
-      }) --[[@as LuaEntity]]
-    end
-    return belts
-  end
-
-  -- Fills every place. The items at the end of the last belt cannot move, so the whole belt stands still.
-  ---@param belts LuaEntity[]
-  ---@param left string
-  ---@param right string
-  local function pack(belts, left, right)
-    for _, belt in ipairs(belts) do
-      for line_index, name in ipairs({left, right}) do
-        for place = 0, 3 do
-          assert.is_true(belt.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(place * 0.25, {name = name, count = 1}))
-        end
-      end
-    end
-  end
 
   ---@param belts LuaEntity[]
   ---@param name string
@@ -94,22 +67,6 @@ describe("belt sitting", function()
       end
     end
     return nil
-  end
-
-  ---@param belt LuaEntity?
-  ---@param intent SquirrelIntent
-  ---@param item_name string?
-  ---@param line_index integer?
-  ---@return SquirrelRecord
-  local function sit_down(belt, intent, item_name, line_index)
-    ---@cast belt -?
-    local record = field.spawn_squirrel(at(0, 3), at(-6, 0))
-    record.intent = intent
-    record.last_action_tick = -100000
-    record.target = target_ops.serialize_target(belt, "belt", item_name, 1)
-    record.target.line_index = line_index or 1
-    belt_theft.start_belt_block(record, record.entity, belt, game.tick)
-    return record
   end
 
   ---@param record SquirrelRecord
@@ -163,12 +120,7 @@ describe("belt sitting", function()
   it("lets no inserter put an item where the squirrel sits", function()
     -- The belts form a ring, so the place of the squirrel passes the inserter again and again. It is the only place
     -- without an item.
-    local ring = {} ---@type LuaEntity[]
-    for index, part in ipairs({{0, 0, "east"}, {1, 0, "south"}, {1, 1, "west"}, {0, 1, "north"}}) do
-      ring[index] = surface().create_entity({
-        name = "transport-belt", position = at(part[1], part[2]), direction = defines.direction[part[3]], force = "player"
-      }) --[[@as LuaEntity]]
-    end
+    local ring = field.place_belt_ring()
     for _, belt in ipairs(ring) do
       for line_index = 1, 2 do
         local line = belt.get_transport_line(line_index --[[@as defines.transport_line]])

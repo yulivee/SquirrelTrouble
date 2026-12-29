@@ -10,15 +10,31 @@ local SEARCH_RADIUS = 1.5
 -- Farther than a long-handed inserter reaches.
 local INSERTER_SEARCH_RADIUS = 4
 
+-- Finds the first item on the line that is accepted.
+---@param line LuaTransportLine
+---@param accept fun(item: DetailedItemOnLine): boolean
+---@return DetailedItemOnLine?
+local function find_item_on_line(line, accept)
+  for _, item in ipairs(line.get_detailed_contents()) do
+    if accept(item) then
+      return item
+    end
+  end
+end
+
+---@param id integer
+---@return fun(item: DetailedItemOnLine): boolean
+local function has_id(id)
+  return function(item)
+    return item.unique_id == id
+  end
+end
+
 ---@param line LuaTransportLine
 ---@param id integer
 ---@return DetailedItemOnLine?
 local function find_on_line(line, id)
-  for _, item in ipairs(line.get_detailed_contents()) do
-    if item.unique_id == id then
-      return item
-    end
-  end
+  return find_item_on_line(line, has_id(id))
 end
 
 -- Finds the first item near the position that is accepted.
@@ -34,10 +50,9 @@ local function find_item_near(surface, position, accept)
   })) do
     for line_index = 1, belt.get_max_transport_line_index() --[[@as integer]] do
       local line = belt.get_transport_line(line_index --[[@as defines.transport_line]])
-      for _, item in ipairs(line.get_detailed_contents()) do
-        if accept(item) then
-          return line, item
-        end
+      local item = find_item_on_line(line, accept)
+      if item then
+        return line, item
       end
     end
   end
@@ -50,9 +65,7 @@ end
 ---@return LuaTransportLine?
 ---@return DetailedItemOnLine?
 local function find_near(surface, position, id)
-  return find_item_near(surface, position, function(item)
-    return item.unique_id == id
-  end)
+  return find_item_near(surface, position, has_id(id))
 end
 
 -- Puts a placeholder at this distance to the end of the line, also when other items have moved up in the meantime.
@@ -79,6 +92,14 @@ local function put(line, remaining)
   end)
 end
 
+---@param inventory LuaInventory? can also have no slots, for example after a ghost was mined
+local function remove_from_inventory(inventory)
+  local count = inventory and inventory.get_item_count(constants.names.belt_placeholder) or 0
+  if inventory and count > 0 then
+    inventory.remove({name = constants.names.belt_placeholder, count = count})
+  end
+end
+
 -- An inserter or a player can pick up the placeholder like any other item. They must not keep it.
 ---@param surface LuaSurface
 ---@param position MapPosition
@@ -95,19 +116,7 @@ local function take_back(surface, position)
   end
 
   for _, player in pairs(game.connected_players) do
-    local inventory = player.get_main_inventory()
-    local count = inventory and inventory.get_item_count(constants.names.belt_placeholder) or 0
-    if inventory and count > 0 then
-      inventory.remove({name = constants.names.belt_placeholder, count = count})
-    end
-  end
-end
-
--- A mined belt gives its items to the player or the robot, but the placeholder must not go with them.
----@param buffer LuaInventory? the items from a mined entity; empty for a ghost
-local function remove_from_mined(buffer)
-  if buffer and #buffer > 0 then
-    buffer.remove({name = constants.names.belt_placeholder, count = #buffer})
+    remove_from_inventory(player.get_main_inventory())
   end
 end
 
@@ -137,5 +146,5 @@ return {
   put = put,
   take_back = take_back,
   remove = remove,
-  remove_from_mined = remove_from_mined
+  remove_from_inventory = remove_from_inventory
 }

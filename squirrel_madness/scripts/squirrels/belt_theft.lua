@@ -54,23 +54,14 @@ local function can_be_given_back(stack)
   return stack.item == nil or (stack.is_ammo or stack.is_tool) and not stack.grid
 end
 
--- A thief sits down on the item that it wants, unless it may not steal now. Every other squirrel prefers a free
--- place, and sits down on an item only when the belt has none.
+-- The place of the item that a thief wants, or a free place when the belt has none or the thief may not steal now.
 ---@param record SquirrelRecord
 ---@param belt_entity LuaEntity
+---@param line_index integer
 ---@param tick integer
 ---@return BeltPlace?
-local function choose_place(record, belt_entity, tick)
-  local target = record.target --[[@as SquirrelTarget]]
-  local line_index = target.line_index or 1
-
-  if record.intent ~= "steal" then
-    return belt_ops.free_place(belt_entity, line_index)
-      or not record.carrying and belt_ops.item_place(belt_entity, line_index, can_be_given_back)
-      or nil
-  end
-
-  local item_name = target.item_name
+local function place_for_thief(record, belt_entity, line_index, tick)
+  local item_name = record.target.item_name
   local capacity = item_name and carrying_ops.carrying_remaining_capacity(record, item_name) or 0
   local quality = loot_quality(record)
   local wanted = may_steal(record, belt_entity, tick) and belt_ops.item_place(belt_entity, line_index, function(stack)
@@ -79,23 +70,39 @@ local function choose_place(record, belt_entity, tick)
   return wanted or belt_ops.free_place(belt_entity, line_index)
 end
 
--- The squirrel takes the items in its place. Only for a thief they are loot. Every other squirrel puts them back when
--- it leaves.
+-- A free place, or the place of an item only when the belt has none.
+---@param record SquirrelRecord
+---@param belt_entity LuaEntity
+---@param line_index integer
+---@return BeltPlace?
+local function place_for_visitor(record, belt_entity, line_index)
+  return belt_ops.free_place(belt_entity, line_index)
+    or not record.carrying and belt_ops.item_place(belt_entity, line_index, can_be_given_back)
+    or nil
+end
+
+-- The squirrel takes the item in its place. Only for a thief it is loot. Every other squirrel puts it back when it
+-- leaves.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
 ---@param tick integer
 local function sit_down(record, entity, belt_entity, tick)
-  local place = choose_place(record, belt_entity, tick)
-  local stack = place and place.stack
+  local line_index = record.target.line_index or 1
+  local place ---@type BeltPlace?
   local item_from_place ---@type CarriedItems?
-  if stack and record.intent == "steal" then
-    take_loot(record, entity, stack.name, stack.count, stack.quality.name, tick)
-  elseif stack then
-    item_from_place = carrying_ops.copy_items(stack)
+  if record.intent == "steal" then
+    place = place_for_thief(record, belt_entity, line_index, tick)
+    if place and place.stack then
+      take_loot(record, entity, place.stack.name, place.stack.count, place.stack.quality.name, tick)
+    end
+  else
+    place = place_for_visitor(record, belt_entity, line_index)
+    item_from_place = place and place.stack and carrying_ops.copy_items(place.stack) or nil
   end
-  if stack then
-    stack.clear()
+
+  if place and place.stack then
+    place.stack.clear()
   end
   belt_ops.begin_belt_ride(record, entity, belt_entity, place, item_from_place)
 end
