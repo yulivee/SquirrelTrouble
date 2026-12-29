@@ -940,22 +940,10 @@ describe("runtime squirrel damage", function()
     assert.same({["rough-handling"] = 1}, incidents_by_kind())
   end)
 
-  it("reports rough handling of a sitting squirrel", function()
-    local sitting = spawn(constants.names.squirrel_sitting, at(5, 0))
-
-    sitting.damage(1, player().force, "physical", nil, player().character)
-
-    assert.same({["rough-handling"] = 1}, incidents_by_kind())
-  end)
-
-  for _, name in ipairs({
-    constants.names.squirrel_belt_crouching,
-    constants.names.squirrel_belt_reaching,
-    constants.names.squirrel_belt_holding
-  }) do
+  for _, name in ipairs(constants.squirrel_entity_name_list) do
     it("reports rough handling of " .. name, function()
-      local thief = spawn(name, at(5, 0))
-      thief.damage(1, player().force, "physical", nil, player().character)
+      local squirrel = spawn(name, at(5, 0))
+      squirrel.damage(1, player().force, "physical", nil, player().character)
       assert.same({["rough-handling"] = 1}, incidents_by_kind())
     end)
   end

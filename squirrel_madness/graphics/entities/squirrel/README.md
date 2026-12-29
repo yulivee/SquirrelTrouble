@@ -11,13 +11,13 @@ matching icon from `graphics/icons/squirrel.png`.
 
 The combined sheets use eight columns. The first ten rows contain five run frames
 for each of the 16 directions. The next two rows start at y = 780 and contain one
-belt-sitting frame per direction. Both animations start north and proceed
+sitting frame per direction. Both animations start north and proceed
 clockwise. `sq_sit.png` holds the eight main sitting directions as a separate
 preview.
 
 The belt theft sheets use the same frame size. Each row is one pose in the
 order crouch, reach, and hold. The four columns face north, east, south, and
-west to match the belt. Belt inspections still use the sitting pose.
+west to match the belt. Idle squirrels and belt inspections use the sitting pose.
 
 The historical Paint.NET source `squirrel.pdn` and the export directories are
 from the earlier squirrel artwork:

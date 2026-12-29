@@ -13,6 +13,10 @@ local REGION_X, REGION_Y = 18, 18
 local WALKING = constants.names.squirrel
 local SITTING = constants.names.squirrel_sitting
 
+local function player()
+  return game.players[1]
+end
+
 ---@param name string
 ---@return LuaEntity
 local function spawn(name)
@@ -51,6 +55,35 @@ describe("squirrels.variant swap", function()
     local walking = variant.ensure_entity_variant(record, WALKING)
     assert.equal(WALKING, walking.name)
     assert.equal(4, walking.health)
+  end)
+
+  it("keeps the quality of the squirrel", function()
+    local entity = scene.surface().create_entity({
+      name = WALKING, position = ORIGIN, force = "neutral", quality = "quality-unknown"
+    })
+    local record = record_ops.create_record(entity, ORIGIN, REGION_X, REGION_Y, game.tick)
+
+    assert.equal("quality-unknown", variant.ensure_entity_variant(record, SITTING).quality.name)
+  end)
+
+  it("keeps the squirrel selected", function()
+    local record, squirrel = spawn_tracked(WALKING)
+    player().selected = squirrel
+    assert.equal(squirrel, player().selected)
+
+    local sitting = variant.ensure_entity_variant(record, SITTING)
+
+    assert.equal(sitting, player().selected)
+    player().selected = nil
+  end)
+
+  it("does not select a squirrel that the player did not select", function()
+    local record = spawn_tracked(WALKING)
+    player().selected = nil
+
+    variant.ensure_entity_variant(record, SITTING)
+
+    assert.is_nil(player().selected)
   end)
 
   -- The game always reports direction 0 for a unit, so these tests read the orientation.

@@ -16,6 +16,23 @@ local stash_ops = require("scripts.squirrels.stash")
 local target_ops = require("scripts.squirrels.target")
 local variant_ops = require("scripts.squirrels.variant")
 
+-- The variant for a mode, and the direction that the squirrel must face. Without one, it keeps its own.
+---@param mode SquirrelMode
+---@param intent SquirrelIntent?
+---@param target SquirrelTarget?
+---@return string
+---@return defines.direction?
+local function variant_for(mode, intent, target)
+  if mode == "idle" then
+    return constants.names.squirrel_sitting
+  end
+  if mode == "blocking" and target and target.target_type == "belt" then
+    local name = intent == "inspect" and constants.names.squirrel_sitting or constants.names.squirrel_belt_crouching
+    return name, target.entity.direction
+  end
+  return constants.names.squirrel
+end
+
 -- Ends what the squirrel did before and gives it the variant for what comes next.
 -- The caller sets the times, and the destination of a walk. Returns the current entity.
 ---@param record SquirrelRecord
@@ -35,14 +52,8 @@ local function begin(record, entity, mode, intent, target)
   record.intent = intent
   record.target = target
 
-  if mode == "idle" then
-    return variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting) or entity
-  end
-  if mode == "blocking" and target and target.target_type == "belt" then
-    local name = intent == "inspect" and constants.names.squirrel_sitting or constants.names.squirrel_belt_crouching
-    return variant_ops.ensure_entity_variant(record, name, target.entity.direction) or entity
-  end
-  return variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
+  local variant_name, direction = variant_for(mode, intent, target)
+  return variant_ops.ensure_entity_variant(record, variant_name, direction) or entity
 end
 
 -- The squirrel has the time to run straight to the destination, and the usual time for detours.

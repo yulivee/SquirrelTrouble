@@ -189,14 +189,10 @@ constants.squirrel_entity_name_list = {
   constants.names.squirrel_belt_holding
 }
 
-constants.squirrel_entity_names = {
-  [constants.names.squirrel] = true,
-  [constants.names.squirrel_panicked] = true,
-  [constants.names.squirrel_sitting] = true,
-  [constants.names.squirrel_belt_crouching] = true,
-  [constants.names.squirrel_belt_reaching] = true,
-  [constants.names.squirrel_belt_holding] = true
-}
+constants.squirrel_entity_names = {} ---@type table<string, true>
+for _, name in ipairs(constants.squirrel_entity_name_list) do
+  constants.squirrel_entity_names[name] = true
+end
 
 constants.feeder_entity_names = {
   constants.names.feeder,

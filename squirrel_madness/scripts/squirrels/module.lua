@@ -89,7 +89,8 @@ end
 -- for the update interval, and a squirrel whose fear has just ended can be updated again in the same tick.
 ---@param tick integer
 function squirrels.on_tick(tick)
-  belt_ops.advance_active_belt_riders(tick, belt_theft.update_theft_pose)
+  belt_ops.advance_active_belt_riders(tick)
+  belt_theft.update_theft_poses(tick)
   remove_vanished_squirrels(tick)
   update_each_squirrel(decisions.update_fleeing_squirrel, tick)
 

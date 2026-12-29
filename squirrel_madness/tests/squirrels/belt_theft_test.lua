@@ -188,6 +188,19 @@ describe("squirrels.belt_theft", function()
     end)
   end
 
+  -- EmmyLua thinks that these fields still have the value that the test read before.
+  ---@param record SquirrelRecord
+  ---@return LuaEntity
+  local function entity_of(record)
+    return record.entity
+  end
+
+  ---@param record SquirrelRecord
+  ---@return BeltRide?
+  local function ride_of(record)
+    return record.belt_ride
+  end
+
   it("crouches, reaches, and secures loot while staying on the same ride", function()
     local belt = place_plates({{count = 3}})
     belt.direction = defines.direction.west
@@ -200,7 +213,7 @@ describe("squirrels.belt_theft", function()
 
     local next_update = FIELD_TICK + constants.squirrel_update_interval
     squirrels.on_tick(next_update - 6)
-    assert.equal(crouching, record.entity)
+    assert.equal(crouching, entity_of(record))
     squirrels.on_tick(next_update - 1)
 
     local reaching = record.entity
@@ -209,7 +222,7 @@ describe("squirrels.belt_theft", function()
     assert.equal(0.75, reaching.orientation)
     assert.equal(defines.command.stop, reaching.commandable.command.type)
     assert.equal(3, plate_count(belt))
-    assert.equal(ride, record.belt_ride)
+    assert.equal(ride, ride_of(record))
     assert.equal(record.squirrel_id, squirrels.squirrel_id_for_entity(reaching))
 
     belt_theft.perform_belt_theft(record, reaching, next_update)
@@ -218,21 +231,21 @@ describe("squirrels.belt_theft", function()
     assert.is_false(reaching.valid)
     assert.equal(constants.names.squirrel_belt_holding, holding.name)
     assert.equal(0.75, holding.orientation)
-    assert.equal(ride, record.belt_ride)
+    assert.equal(ride, ride_of(record))
     assert.equal(3, record.carrying.count)
     assert.is_true(squirrels.snapshot(record.squirrel_id).render_sprite)
     squirrels.on_tick(next_update + 1)
-    assert.equal(holding, record.entity)
+    assert.equal(holding, entity_of(record))
 
     squirrels.on_tick(record.action_due_tick)
-    assert.equal(constants.names.squirrel_belt_crouching, record.entity.name)
-    assert.equal(0.75, record.entity.orientation)
-    assert.equal(ride, record.belt_ride)
+    assert.equal(constants.names.squirrel_belt_crouching, entity_of(record).name)
+    assert.equal(0.75, entity_of(record).orientation)
+    assert.equal(ride, ride_of(record))
     assert.equal(1, table_size(storage.squirrel_belt_block_counts))
 
     record.intent = nil -- Older belt rides can represent theft without an intent.
     squirrels.on_tick(next_update + constants.squirrel_update_interval - 1)
-    assert.equal(constants.names.squirrel_belt_reaching, record.entity.name)
+    assert.equal(constants.names.squirrel_belt_reaching, entity_of(record).name)
   end)
 
   -- How far the squirrel sits beside the line of the item, across the direction of the belt.

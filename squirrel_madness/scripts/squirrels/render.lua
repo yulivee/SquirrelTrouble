@@ -15,6 +15,13 @@ function M.direction_to_orientation(direction)
   return 0
 end
 
+-- The nearest of the 16 directions.
+---@param orientation number
+---@return defines.direction
+function M.orientation_to_direction(orientation)
+  return (math.floor(orientation * 16 + 0.5) % 16) --[[@as defines.direction]]
+end
+
 ---@param record SquirrelRecord
 function M.destroy_render(record)
   if record.render_id then
