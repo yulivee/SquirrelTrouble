@@ -111,16 +111,24 @@ local function remove_from_mined(buffer)
   end
 end
 
+-- Takes the placeholder off the belt. The given items then lie exactly in its place, also on a full belt.
 ---@param surface LuaSurface
 ---@param position MapPosition where it was one tick ago
 ---@param id integer
-local function remove(surface, position, id)
-  local _, item = find_near(surface, position, id)
-  if item then
-    item.stack.clear()
-  else
+---@param items CarriedItems?
+---@return boolean has_put_items
+local function remove(surface, position, id, items)
+  local _, placeholder = find_near(surface, position, id)
+  if not placeholder then
     take_back(surface, position)
+    return false
   end
+
+  if items then
+    return placeholder.stack.set_stack(items)
+  end
+  placeholder.stack.clear()
+  return false
 end
 
 return {

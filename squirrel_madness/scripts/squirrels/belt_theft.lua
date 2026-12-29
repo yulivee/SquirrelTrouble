@@ -79,21 +79,8 @@ local function choose_place(record, belt_entity, tick)
   return wanted or belt_ops.free_place(belt_entity, line_index)
 end
 
--- The squirrel takes the items in its place. Only for a thief they are loot. Every other squirrel drops them beside
--- the belt when it leaves.
----@param record SquirrelRecord
----@param entity LuaEntity
----@param stack LuaItemStack
----@param tick integer
-local function clear_place(record, entity, stack, tick)
-  if record.intent == "steal" then
-    take_loot(record, entity, stack.name, stack.count, stack.quality.name, tick)
-  else
-    carrying_ops.hold(record, entity, stack)
-  end
-  stack.clear()
-end
-
+-- The squirrel takes the items in its place. Only for a thief they are loot. Every other squirrel puts them back when
+-- it leaves.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
@@ -101,10 +88,16 @@ end
 local function sit_down(record, entity, belt_entity, tick)
   local place = choose_place(record, belt_entity, tick)
   local stack = place and place.stack
-  if stack then
-    clear_place(record, entity, stack, tick)
+  local item_from_place ---@type CarriedItems?
+  if stack and record.intent == "steal" then
+    take_loot(record, entity, stack.name, stack.count, stack.quality.name, tick)
+  elseif stack then
+    item_from_place = carrying_ops.copy_items(stack)
   end
-  belt_ops.begin_belt_ride(record, entity, belt_entity, place, stack ~= nil and record.intent ~= "steal")
+  if stack then
+    stack.clear()
+  end
+  belt_ops.begin_belt_ride(record, entity, belt_entity, place, item_from_place)
 end
 
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set
@@ -265,8 +258,8 @@ local function perform_belt_theft(record, entity, tick)
     return
   end
 
-  local is_at_end = record.belt_ride and not record.belt_ride.placeholder_id
-  if is_at_end or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then
+  local has_hopped_off = record.belt_ride and record.belt_ride.has_hopped_off
+  if has_hopped_off or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then
     finish_theft(record, entity, belt_entity, tick)
     return
   end

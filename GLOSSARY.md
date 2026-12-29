@@ -37,7 +37,7 @@ A squirrel takes an item from a belt or a chest. Eating from a feeder is not the
 _Avoid_: raid, scavenge
 
 **Belt sitting**:
-A squirrel sits on a belt and rides along. It blocks its place, so no item can lie there, and the belt keeps moving. A thief sits down on the item that it wants and steals. Every other squirrel prefers a free place. On a full belt, it picks up the one item in its place and drops it beside the belt when it leaves, which is not theft.
+A squirrel sits on a belt and rides along. It blocks its place, so no item can lie there, and the belt keeps moving. A thief sits down on the item that it wants and steals. Every other squirrel prefers a free place. On a full belt, it picks up the one item in its place and puts it back when it leaves, which is not theft.
 _Avoid_: inspecting a belt, belt blocking, stopping a belt
 
 **Place on a belt**:

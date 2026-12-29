@@ -137,7 +137,8 @@ end
 ---@field remaining number the distance to the end of this line
 ---@field position MapPosition.struct the place of the squirrel on this line
 ---@field placeholder_id integer? the item that blocks this place; nil when the squirrel blocks nothing
----@field drops_item true? the squirrel only carries the item that lay in its place, and drops it when it leaves
+---@field item CarriedItems? the item that lay in this place; the squirrel puts it back when it leaves
+---@field has_hopped_off true? the ride is over, and the visit ends at the next update
 
 ---@param record SquirrelRecord
 ---@param active boolean
@@ -145,15 +146,25 @@ local function set_record_belt_rider(record, active)
   storage_ops.get_active_belt_riders()[record.squirrel_id] = active or nil
 end
 
--- Unblocks the place. The squirrel stays there.
+-- Unblocks the place, and puts the item back that lay there. When the place is gone, the item drops beside it.
+-- The squirrel stays where it is.
 ---@param record SquirrelRecord
 ---@param ride BeltRide
 local function unblock_place(record, ride)
   local surface = game.surfaces[record.surface_index]
-  if surface and ride.placeholder_id then
-    placeholder_ops.remove(surface, ride.position, ride.placeholder_id)
+  local item = ride.item
+  local is_back = surface
+    and ride.placeholder_id
+    and placeholder_ops.remove(surface, ride.position, ride.placeholder_id, item)
+  if surface and item and not is_back then
+    carrying_ops.drop_items(surface, ride.position, item)
   end
+
   ride.placeholder_id = nil
+  ride.item = nil
+  if item then
+    render_ops.sync_render(record, target_ops.resolve_entity_reference(record.entity))
+  end
 end
 
 ---@param record SquirrelRecord?
@@ -166,11 +177,6 @@ local function clear_belt_ride(record)
   unblock_place(record, ride)
   record.belt_ride = nil
   set_record_belt_rider(record, false)
-
-  local surface = game.surfaces[record.surface_index]
-  if ride.drops_item and surface then
-    carrying_ops.spill(record, surface, ride.position)
-  end
 end
 
 ---@param record SquirrelRecord
@@ -214,15 +220,16 @@ end
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
 ---@param place BeltPlace?
----@param drops_item boolean? the squirrel only holds the item that lay there
-local function begin_belt_ride(record, entity, belt_entity, place, drops_item)
+---@param item_from_place CarriedItems? the item that the squirrel puts back when it leaves
+local function begin_belt_ride(record, entity, belt_entity, place, item_from_place)
   clear_belt_ride(record)
 
   local line_index = record.target and record.target.line_index or 1
   local line = place and place.line or lines_to_sit_on(belt_entity, line_index)[1] --[[@as LuaTransportLine]]
   local remaining = place and place.remaining or line.line_length - constants.squirrel_belt_ride_edge_distance
   local item ---@type DetailedItemOnLine?
-  if place and not must_hop_off(line, remaining) then
+  local has_hopped_off = place ~= nil and must_hop_off(line, remaining)
+  if place and not has_hopped_off then
     local line_of_item
     line_of_item, item = placeholder_ops.put(line, remaining)
     line = line_of_item or line
@@ -232,7 +239,8 @@ local function begin_belt_ride(record, entity, belt_entity, place, drops_item)
   local ride = ({
     belt = target_ops.serialize_target(line.owner, "belt", nil, 1),
     placeholder_id = item and item.unique_id,
-    drops_item = drops_item or nil
+    item = item_from_place,
+    has_hopped_off = has_hopped_off or nil
   }) --[[@as BeltRide]]
   set_ride_place(ride, line, remaining)
   record.belt_ride = ride
@@ -334,6 +342,7 @@ local function advance_belt_ride(record, entity, tick)
   if must_hop_off(line, remaining) then
     -- The visit ends at the next update. A thief grabs once more.
     unblock_place(record, ride)
+    ride.has_hopped_off = true
     record.action_due_tick = tick
   end
 end

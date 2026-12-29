@@ -462,7 +462,7 @@ Squirrels:
 
 - squirrels can move onto belt tiles and visibly ride them
 - a squirrel blocks its place on the belt, which is the space of one item on one lane; the place moves with the belt, and the belt keeps moving
-- calm squirrels prefer a free place; on a full belt, they pick up the one item in their place and drop it beside the belt when they leave
+- calm squirrels prefer a free place; on a full belt, they pick up the one item in their place and put it back into this place when they leave
 - at the end of the belt, and when robots are about to mine it, a squirrel hops off
 - a belt that sends its contents to the circuit network counts each squirrel on it as one item with the name "Squirrel"; this is intended, and a tip tells the player about it after the research of the circuit network
 - the player can choose "Squirrel" as a signal and as a filter: a splitter then sorts squirrels to one side, and an inserter leaves them alone or keeps grabbing at them, but nobody ever gets the item

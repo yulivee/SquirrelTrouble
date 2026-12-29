@@ -8,6 +8,7 @@ local field = require("tests.squirrels.field")
 local flee = require("scripts.squirrels.flee")
 local item_choice = require("scripts.squirrels.item_choice")
 local lifecycle = require("scripts.squirrels.lifecycle")
+local math2d = require("math2d")
 local target_ops = require("scripts.squirrels.target")
 
 local at = field.at
@@ -81,6 +82,21 @@ describe("belt sitting", function()
   end
 
   ---@param belt LuaEntity?
+  ---@param line_index integer
+  ---@param place MapPosition
+  ---@return string? item_name
+  local function item_at(belt, line_index, place)
+    ---@cast belt -?
+    local line = belt.get_transport_line(line_index --[[@as defines.transport_line]])
+    for _, item in ipairs(line.get_detailed_contents()) do
+      if math2d.position.distance(line.get_line_item_position(item.position), place) < 0.05 then
+        return item.stack.name
+      end
+    end
+    return nil
+  end
+
+  ---@param belt LuaEntity?
   ---@param intent SquirrelIntent
   ---@param item_name string?
   ---@param line_index integer?
@@ -144,6 +160,52 @@ describe("belt sitting", function()
     end)
   end)
 
+  it("lets no inserter put an item where the squirrel sits", function()
+    -- The belts form a ring, so the place of the squirrel passes the inserter again and again. It is the only place
+    -- without an item.
+    local ring = {} ---@type LuaEntity[]
+    for index, part in ipairs({{0, 0, "east"}, {1, 0, "south"}, {1, 1, "west"}, {0, 1, "north"}}) do
+      ring[index] = surface().create_entity({
+        name = "transport-belt", position = at(part[1], part[2]), direction = defines.direction[part[3]], force = "player"
+      }) --[[@as LuaEntity]]
+    end
+    for _, belt in ipairs(ring) do
+      for line_index = 1, 2 do
+        local line = belt.get_transport_line(line_index --[[@as defines.transport_line]])
+        for step = 0, math.floor(line.line_length / 0.01) do
+          line.insert_at(step * 0.01, {name = "iron-plate", count = 1})
+        end
+      end
+    end
+    local chest = field.place("wooden-chest", at(0, -2))
+    chest.insert({name = "coal", count = 50})
+    local inserter = surface().create_entity({
+      name = "burner-inserter", position = at(0, -1), direction = defines.direction.north, force = "player"
+    }) --[[@as LuaEntity]]
+    inserter.get_fuel_inventory().insert({name = "coal", count = 5})
+    local records = {sit_down(ring[1], "inspect", nil, 1), sit_down(ring[1], "inspect", nil, 2)}
+    for _, record in ipairs(records) do
+      assert.is_table(record.belt_ride.item)
+      record.blocking_until_tick = game.tick + 10000
+      record.action_due_tick = game.tick + 10000
+    end
+
+    async(700)
+    after_ticks(300, function()
+      assert.is_true(inserter.held_stack.valid_for_read, "the inserter holds nothing")
+      assert.equal(0, count_on(ring, "coal"))
+      -- Without the squirrels and their items, the inserter finds the places.
+      for _, record in ipairs(records) do
+        record.belt_ride.item = nil
+        lifecycle.discard(record)
+      end
+      after_ticks(200, function()
+        assert.is_true(count_on(ring, "coal") > 0)
+        done()
+      end)
+    end)
+  end)
+
   it("does not stop the items on the belt", function()
     local belts = place_belts(6)
     assert.is_true(belts[1].get_transport_line(1 --[[@as defines.transport_line]]).insert_at_back({name = "iron-plate", count = 1}))
@@ -168,13 +230,14 @@ describe("belt sitting", function()
     assert.is_false(can_put_item_under(record))
   end)
 
-  it("lets a calm squirrel take only the item in its place from a packed belt, and drop it beside the belt", function()
+  it("lets a calm squirrel take only the item in its place from a packed belt, and put it back", function()
     local belts = place_belts(3)
     pack(belts, "iron-plate", "copper-plate")
     local record = sit_down(belts[2], "inspect", "copper-plate", 2)
     local place = position_of(record)
 
-    assert.same({name = "copper-plate", count = 1, quality = "normal"}, record.carrying)
+    assert.same({name = "copper-plate", count = 1, quality = "normal"}, record.belt_ride.item)
+    assert.is_nil(record.carrying)
     assert.equal(11, count_on(belts, "copper-plate"))
     assert.equal(12, count_on(belts, "iron-plate"))
     assert.is_true(cooldowns.theft_is_available(record, game.tick))
@@ -192,7 +255,9 @@ describe("belt sitting", function()
       end
       assert.equal("roam", record.mode)
       assert.is_nil(record.carrying)
-      assert.equal(1, count_on_ground("copper-plate"))
+      assert.equal(12, count_on(belts, "copper-plate"))
+      assert.equal("copper-plate", item_at(belts[2], 2, place))
+      assert.equal(0, count_on_ground("copper-plate"))
       assert.equal(0, table_size(surface().find_entities_filtered({name = "forest-stash", position = field.CENTER, radius = 60})))
       done()
     end)
@@ -209,41 +274,87 @@ describe("belt sitting", function()
     ["is killed"] = function(record)
       lifecycle.remove_killed(record, record.entity)
     end,
+    ["is removed by a debug command"] = function(record)
+      lifecycle.discard(record)
+    end,
     ["vanishes"] = function(record)
       record.home_position = at(-40, 0)
       record.entity.destroy()
       lifecycle.remove_vanished(record)
     end
   } --[[@as table<string, fun(record: SquirrelRecord)>]]) do
-    it("drops the item from its place beside the belt when a calm squirrel " .. name, function()
+    it("puts the item back into its place when a calm squirrel " .. name, function()
       local belts = place_belts(3)
       pack(belts, "iron-plate", "copper-plate")
       local record = sit_down(belts[2], "inspect", "copper-plate", 2)
-      assert.is_table(record.carrying)
+      local place = record.belt_ride.position
+      assert.equal(constants.names.belt_placeholder, item_at(belts[2], 2, place))
 
       leave(record)
 
       assert.is_nil(record.carrying)
-      assert.equal(1, count_on_ground("copper-plate"))
+      assert.equal("copper-plate", item_at(belts[2], 2, place))
+      assert.equal(12, count_on(belts, "copper-plate"))
+      assert.equal(0, count_on_ground("copper-plate"))
       assert.equal(0, count_on(belts, constants.names.belt_placeholder))
     end)
   end
 
-  it("drops a used item as it was", function()
+  it("puts the item back at the end of the belts, when the belts move again", function()
+    local belts = place_belts(3)
+    pack(belts, "iron-plate", "copper-plate")
+    local record = sit_down(belts[2], "inspect", "copper-plate", 2)
+    assert.is_table(record.belt_ride.item)
+    belts[3].get_transport_line(2 --[[@as defines.transport_line]]).clear()
+
+    async(200)
+    -- The test takes the plates away at the end of the belts, so that the squirrel gets there.
+    on_tick(function()
+      if record.belt_ride and record.belt_ride.item then
+        local first = belts[3].get_transport_line(2 --[[@as defines.transport_line]]).get_detailed_contents()[1]
+        if first and first.position < 0.01 and first.stack.name == "copper-plate" then
+          first.stack.clear()
+        end
+        return
+      end
+      assert.equal("copper-plate", belts[3].get_transport_line(2 --[[@as defines.transport_line]]).get_detailed_contents()[1].stack.name)
+      assert.equal(0, count_on_ground("copper-plate"))
+      assert.equal(0, count_on(belts, constants.names.belt_placeholder))
+      done()
+    end)
+  end)
+
+  it("drops the item beside the belt when its place is gone", function()
+    local belts = place_belts(3)
+    pack(belts, "iron-plate", "copper-plate")
+    local record = sit_down(belts[2], "inspect", "copper-plate", 2)
+    for _, belt in ipairs(belts) do
+      belt.destroy()
+    end
+
+    lifecycle.put_away(record, record.entity)
+
+    assert.equal(1, count_on_ground("copper-plate"))
+  end)
+
+  it("puts a used item back as it was", function()
     local belts = place_belts(3)
     pack(belts, "firearm-magazine", "firearm-magazine")
-    for _, item in ipairs(belts[2].get_transport_line(1 --[[@as defines.transport_line]]).get_detailed_contents()) do
+    local line = belts[2].get_transport_line(1 --[[@as defines.transport_line]])
+    for _, item in ipairs(line.get_detailed_contents()) do
       item.stack.ammo = 3
       item.stack.health = 0.5
     end
     local record = sit_down(belts[2], "inspect", "firearm-magazine", 1)
+    assert.equal(3, line.get_item_count("firearm-magazine"))
 
     lifecycle.remove_killed(record, record.entity)
 
-    local dropped = surface().find_entities_filtered({type = "item-entity", position = field.CENTER, radius = 20})
-    assert.equal(1, #dropped)
-    assert.equal(3, dropped[1].stack.ammo)
-    assert.is_true(math.abs(dropped[1].stack.health - 0.5) < 0.01)
+    assert.equal(4, line.get_item_count("firearm-magazine"))
+    for _, item in ipairs(line.get_detailed_contents()) do
+      assert.equal(3, item.stack.ammo)
+      assert.is_true(math.abs(item.stack.health - 0.5) < 0.01)
+    end
   end)
 
   it("leaves an item with extra data on the belt, and then blocks nothing", function()
@@ -257,7 +368,7 @@ describe("belt sitting", function()
 
     local record = sit_down(belts[2], "inspect", "modular-armor", 1)
 
-    assert.is_nil(record.carrying)
+    assert.is_nil(record.belt_ride.item)
     assert.is_nil(record.belt_ride.placeholder_id)
     assert.equal(24, count_on(belts, "modular-armor"))
   end)
@@ -304,6 +415,24 @@ describe("belt sitting", function()
     assert.same(item_place, record.entity.position)
     assert.is_false(can_put_item_under(record))
     assert.is_false(cooldowns.theft_is_available(record, game.tick))
+  end)
+
+  it("lets a thief without a place stay for the next grab when its item comes by", function()
+    local belts = place_belts(3)
+    pack(belts, "iron-plate", "iron-plate")
+    local record = sit_down(belts[2], "steal", "copper-plate", 1)
+    assert.is_nil(record.belt_ride.placeholder_id)
+    for _, item in ipairs(belts[2].get_transport_line(1 --[[@as defines.transport_line]]).get_detailed_contents()) do
+      item.stack.set_stack({name = "copper-plate", count = 1})
+    end
+    belts[2].get_transport_line(2 --[[@as defines.transport_line]]).get_detailed_contents()[1].stack.set_stack({name = "copper-plate", count = 1})
+
+    belt_theft.perform_belt_theft(record, record.entity, game.tick)
+
+    assert.equal("copper-plate", record.carrying.name)
+    assert.is_true(count_on(belts, "copper-plate") > 0)
+    assert.equal("blocking", record.mode)
+    assert.is_true(record.action_due_tick > game.tick)
   end)
 
   it("hops off at the end of the belt at once", function()

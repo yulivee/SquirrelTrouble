@@ -29,16 +29,24 @@ function M.destroy_render(record)
   record.render_count_id = nil
 end
 
+-- The items that the player sees above the squirrel: its loot, or the item from its place on a belt.
+---@param record SquirrelRecord
+---@return CarriedItems?
+function M.visible_items(record)
+  return record.carrying or record.belt_ride and record.belt_ride.item or nil
+end
+
 ---@param record SquirrelRecord
 ---@param entity LuaEntity?
 function M.sync_render(record, entity)
   M.destroy_render(record)
 
-  if not (record.carrying and record.carrying.name and entity and entity.valid) then
+  local items = M.visible_items(record)
+  if not (items and items.name and entity and entity.valid) then
     return
   end
 
-  local sprite = "item/" .. record.carrying.name
+  local sprite = "item/" .. items.name
   local render_id = rendering.draw_sprite({
     sprite = sprite,
     target = {
@@ -68,7 +76,7 @@ function M.sync_render(record, entity)
   end
 
   record.render_count_id = rendering.draw_text({
-    text = tostring(record.carrying.count or 0),
+    text = tostring(items.count or 0),
     target = {
       entity = entity,
       offset = {0.45, -0.95}
