@@ -39,14 +39,14 @@ end
 
 ---@param belts LuaEntity[]
 ---@return number
-local function total_debug_belt_block_count(belts)
+local function total_debug_blocked_place_count(belts)
   local total = 0 ---@type number
 
   for _, belt in ipairs(belts) do
     if belt.valid then
       total = total + remote.call(
         constants.mod_name,
-        "debug_get_belt_block_count",
+        "debug_get_blocked_place_count",
         surface().index,
         belt.position.x,
         belt.position.y
@@ -813,7 +813,7 @@ describe("squirrels.belt_theft in the game loop", function()
     assert.equal("inspect", initial.intent)
     assert.is_true(initial.belt_riding)
     assert.is_true(initial.belt_pose_render)
-    assert.equal(1, total_debug_belt_block_count(belts))
+    assert.equal(1, total_debug_blocked_place_count(belts))
 
     async(constants.squirrel_belt_inspect_duration + 60)
     after_ticks(60 * 2, function()
@@ -824,7 +824,7 @@ describe("squirrels.belt_theft in the game loop", function()
       assert.is_true(during.belt_riding)
       assert.is_true(during.belt_pose_render)
       assert.is_true(during.position.x > (initial.position.x + 0.5))
-      assert.equal(1, total_debug_belt_block_count(belts))
+      assert.equal(1, total_debug_blocked_place_count(belts))
     end)
     on_tick(function()
       local after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
@@ -834,7 +834,7 @@ describe("squirrels.belt_theft in the game loop", function()
       assert.equal(constants.names.squirrel, after.entity_name)
       assert.is_false(after.belt_pose_render)
       assert.is_true(after.mode == "roam" or after.mode == "idle")
-      assert.equal(0, total_debug_belt_block_count(belts))
+      assert.equal(0, total_debug_blocked_place_count(belts))
       done()
     end)
   end)

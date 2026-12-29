@@ -186,6 +186,6 @@ squirrels.debug_target_for_squirrel = debug_ops.debug_target_for_squirrel
 squirrels.debug_report = debug_ops.debug_report
 squirrels.debug_state_for_position = debug_ops.debug_state_for_position
 squirrels.debug_item_desirability = debug_ops.debug_item_desirability
-squirrels.debug_belt_block_count = debug_ops.debug_belt_block_count
+squirrels.debug_blocked_place_count = debug_ops.debug_blocked_place_count
 
 return squirrels

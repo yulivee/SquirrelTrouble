@@ -41,15 +41,15 @@ describe("belt sitting", function()
     return belts
   end
 
-  -- Fills every slot. The items at the end of the last belt cannot move, so the whole belt stands still.
+  -- Fills every place. The items at the end of the last belt cannot move, so the whole belt stands still.
   ---@param belts LuaEntity[]
   ---@param left string
   ---@param right string
   local function pack(belts, left, right)
     for _, belt in ipairs(belts) do
       for line_index, name in ipairs({left, right}) do
-        for slot = 0, 3 do
-          assert.is_true(belt.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(slot * 0.25, {name = name, count = 1}))
+        for place = 0, 3 do
+          assert.is_true(belt.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(place * 0.25, {name = name, count = 1}))
         end
       end
     end

@@ -45,7 +45,7 @@ describe("squirrels.placeholder", function()
   ---@param belt LuaEntity
   ---@return integer
   local function placeholder_count(belt)
-    return squirrels.debug_belt_block_count(surface().index, belt.position)
+    return squirrels.debug_blocked_place_count(surface().index, belt.position)
   end
 
   ---@param belt LuaEntity
@@ -92,8 +92,8 @@ describe("squirrels.placeholder", function()
 
   it("fits between items that moved up in the meantime", function()
     local line = place_line()
-    for slot = 0, 3 do
-      assert.is_true(line.insert_at(slot * 0.25, {name = "iron-plate", count = 1}))
+    for place = 0, 3 do
+      assert.is_true(line.insert_at(place * 0.25, {name = "iron-plate", count = 1}))
     end
 
     placeholder.put(line, 0.25)
@@ -140,8 +140,8 @@ describe("squirrels.placeholder", function()
           name = "transport-belt", position = at(index - 1, 0), direction = defines.direction.east, force = "player"
         }) --[[@as LuaEntity]]
         for line_index = 1, stopped and 2 or 0 do
-          for slot = 0, 3 do
-            belts[index].get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(slot * 0.25, {name = "iron-plate", count = 1})
+          for place = 0, 3 do
+            belts[index].get_transport_line(line_index --[[@as defines.transport_line]]).insert_at(place * 0.25, {name = "iron-plate", count = 1})
           end
         end
       end

@@ -1535,7 +1535,7 @@ describe("runtime load of a save without squirrel indexes", function()
 
   it("drops the loot of a killed old squirrel where it died", function()
     local record = add_old_squirrel(at(12, 0))
-    record.carrying = {name = "iron-plate", count = 3} --[[@as SquirrelLoot]]
+    record.carrying = {name = "iron-plate", count = 3} --[[@as CarriedItems]]
     record.entity.teleport(at(-12, 0))
     load_save()
 
@@ -1548,7 +1548,7 @@ describe("runtime load of a save without squirrel indexes", function()
 
   it("drops the loot of an old squirrel whose entity is gone", function()
     local record = add_old_squirrel(at(5, 0))
-    record.carrying = {name = "iron-plate", count = 3} --[[@as SquirrelLoot]]
+    record.carrying = {name = "iron-plate", count = 3} --[[@as CarriedItems]]
     record.entity.destroy()
 
     load_save()

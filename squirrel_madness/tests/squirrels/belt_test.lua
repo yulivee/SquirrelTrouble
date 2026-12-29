@@ -60,7 +60,7 @@ describe("squirrels.belt submodule", function()
   ---@param belt_with_items LuaEntity
   ---@return integer
   local function placeholder_count(belt_with_items)
-    return squirrels.debug_belt_block_count(surface().index, belt_with_items.position)
+    return squirrels.debug_blocked_place_count(surface().index, belt_with_items.position)
   end
 
   it("begins a belt ride: blocks a place, registers the rider, records the ride", function()

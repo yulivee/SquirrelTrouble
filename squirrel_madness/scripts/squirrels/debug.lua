@@ -274,7 +274,7 @@ end
 ---@param surface_index integer
 ---@param position MapPosition
 ---@return integer
-function M.debug_belt_block_count(surface_index, position)
+function M.debug_blocked_place_count(surface_index, position)
   local belt = find_belt_at(surface_index, position)
   if not belt then
     return 0

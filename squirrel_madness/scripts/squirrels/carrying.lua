@@ -3,7 +3,7 @@ local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 
 -- The items that a squirrel carries: its loot, or the item that lay in its place on a belt.
----@class SquirrelLoot : ItemStackDefinition
+---@class CarriedItems : ItemStackDefinition
 ---@field name string
 ---@field count integer
 ---@field quality string? nil in a save of an older version, where the items are normal

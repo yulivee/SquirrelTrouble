@@ -131,7 +131,7 @@ local function unregister_stash(surface_index, stash_id)
 end
 
 ---@param entity LuaEntity
----@param item_stack SquirrelLoot?
+---@param item_stack CarriedItems?
 ---@return boolean?
 local function stash_can_accept(entity, item_stack)
   local inventory = entity.get_inventory(defines.inventory.chest)
@@ -247,7 +247,7 @@ local function create_stash(surface, record, origin)
 end
 
 ---@param record SquirrelRecord
----@param item_stack SquirrelLoot?
+---@param item_stack CarriedItems?
 ---@param origin_position MapPosition?
 ---@return LuaEntity?
 local function ensure_stash(record, item_stack, origin_position)
