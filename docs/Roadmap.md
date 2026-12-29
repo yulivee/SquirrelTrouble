@@ -464,7 +464,7 @@ Squirrels:
 - a squirrel blocks its place on the belt, which is the space of one item on one lane; the place moves with the belt, and the belt keeps moving
 - calm squirrels prefer a free place; on a full belt, they pick up the one item in their place and drop it beside the belt when they leave
 - at the end of the belt, and when robots are about to mine it, a squirrel hops off
-- a belt that sends its contents to the circuit network counts each squirrel on it as one item with the name "Squirrel"; this is intended
+- a belt that sends its contents to the circuit network counts each squirrel on it as one item with the name "Squirrel"; this is intended, and a tip tells the player about it after the research of the circuit network
 - a dark tunnel scares squirrels: they never sit on an underground belt, and hop off before they reach one
 - a thief on the belt in front can still take items from an underground belt
 - belt sitting without theft should remain readable for several seconds
