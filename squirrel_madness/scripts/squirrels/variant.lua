@@ -13,6 +13,7 @@ local function create_variant_entity(entity, name, orientation)
     name = name,
     position = entity.position,
     force = entity.force,
+    quality = entity.quality,
     create_build_effect_smoke = false,
     spawn_decorations = false
   })
@@ -52,6 +53,11 @@ local function ensure_entity_variant(record, desired_name, direction)
   end
 
   record_ops.replace_record_entity(record, replacement)
+  for _, player in ipairs(game.connected_players) do
+    if player.selected == entity then
+      player.selected = replacement
+    end
+  end
   entity.destroy()
   render_ops.sync_render(record, replacement)
   return replacement

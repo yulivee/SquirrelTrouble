@@ -16,7 +16,7 @@ local stash_ops = require("scripts.squirrels.stash")
 local target_ops = require("scripts.squirrels.target")
 local variant_ops = require("scripts.squirrels.variant")
 
--- Ends what the squirrel did before and gives it the variant for what comes next: it sits only on a belt.
+-- Ends what the squirrel did before and gives it the variant for what comes next.
 -- The caller sets the times, and the destination of a walk. Returns the current entity.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
@@ -35,6 +35,9 @@ local function begin(record, entity, mode, intent, target)
   record.intent = intent
   record.target = target
 
+  if mode == "idle" then
+    return variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting) or entity
+  end
   if mode == "blocking" and target and target.target_type == "belt" then
     return variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, target.entity.direction) or entity
   end

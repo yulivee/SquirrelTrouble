@@ -692,7 +692,7 @@ describe("squirrels.population relocation", function()
     assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, game.tick))
 
     assert.equal("idle", record.mode)
-    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(constants.names.squirrel_sitting, record.entity.name)
     assert.equal(squirrel_id, squirrels.squirrel_id_for_entity(record.entity))
     assert.is_nil(record.target)
     assert.is_nil(record.belt_ride)

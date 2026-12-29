@@ -106,7 +106,7 @@ describe("squirrels.modes", function()
   before_each(field.set_up)
   after_each(field.tear_down)
 
-  it("lets a squirrel stop where it is to idle", function()
+  it("lets a squirrel sit where it is after leaving a belt ride to idle", function()
     local record = spawn_busy_squirrel()
 
     modes.enter_idle(record, record.entity, TICK)
@@ -119,10 +119,49 @@ describe("squirrels.modes", function()
     assert.equal(TICK + roam_ops.idle_pause_duration(record), record.action_due_tick)
     assert.equal(record.action_due_tick, record.next_decision_tick)
     assert.equal(defines.command.stop, record.entity.commandable.command.type)
-    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(constants.names.squirrel_sitting, record.entity.name)
     assert.equal(STASH_ID, record.stash_id)
     assert_left_the_belt(record)
     assert_no_focus(record)
+  end)
+
+  it("sits after running and gets up to run again", function()
+    local record = spawn_squirrel(at(0, 0), at(-6, 0))
+    start_roam(record)
+    local running = record.entity
+    running.orientation = 0.75
+    running.health = 12
+    local start = running.position
+    local force = running.force
+    local squirrel_id = record.squirrel_id
+    local running_unit = running.unit_number
+
+    modes.enter_idle(record, running, TICK)
+
+    local sitting = record.entity
+    local sitting_unit = sitting.unit_number
+    assert.is_false(running.valid)
+    assert.equal(constants.names.squirrel_sitting, sitting.name)
+    assert.equal(defines.command.stop, sitting.commandable.command.type)
+    assert_position(start, sitting.position)
+    assert.equal(force, sitting.force)
+    assert.equal(0.75, sitting.orientation)
+    assert.equal(12, sitting.health)
+    assert.is_nil(storage.squirrel_entity_index[running_unit])
+    assert.equal(squirrel_id, storage.squirrel_entity_index[sitting_unit])
+
+    modes.send_home(record, sitting, TICK)
+
+    local leaving = record.entity
+    assert.is_false(sitting.valid)
+    assert.equal(constants.names.squirrel, leaving.name)
+    assert_walks_to(record, at(-6, 0), 0.8)
+    assert_position(start, leaving.position)
+    assert.equal(force, leaving.force)
+    assert.equal(0.75, leaving.orientation)
+    assert.equal(12, leaving.health)
+    assert.is_nil(storage.squirrel_entity_index[sitting_unit])
+    assert.equal(squirrel_id, storage.squirrel_entity_index[leaving.unit_number])
   end)
 
   it("sends a squirrel home and gives up its stash", function()
