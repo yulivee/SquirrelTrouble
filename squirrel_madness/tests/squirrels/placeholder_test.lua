@@ -193,6 +193,69 @@ describe("squirrels.placeholder", function()
     player.remove_item({name = "transport-belt", count = 1})
   end)
 
+  for _, half in ipairs({"left", "right"}) do
+    it("rides to the " .. half .. " half of a splitter that sorts squirrels to it", function()
+      local belts = {} ---@type table<string, LuaEntity>
+      for name, part in pairs({start = {0, 0}, left = {2, 0}, right = {2, 1}}) do
+        belts[name] = surface().create_entity({
+          name = "transport-belt", position = at(part[1], part[2]), direction = defines.direction.east, force = "player"
+        }) --[[@as LuaEntity]]
+      end
+      local splitter = surface().create_entity({
+        name = "splitter", position = at(1, 0.5), direction = defines.direction.east, force = "player"
+      }) --[[@as LuaEntity]]
+      splitter.splitter_filter = {name = constants.names.belt_placeholder}
+      splitter.splitter_output_priority = half
+      local record = sit_down(belts.start --[[@as LuaEntity]])
+
+      async(200)
+      on_tick(function()
+        local belt = record.belt_ride.belt.entity
+        if belt == belts.start or belt == splitter then
+          return
+        end
+        assert.equal(belts[half], belt)
+        done()
+      end)
+    end)
+  end
+
+  for mode, grabs_squirrel in pairs({whitelist = true, blacklist = false}) do
+    it("never reaches the chest of an inserter with a " .. mode .. " of squirrels", function()
+      local belt = place_line().owner
+      -- The belt is full, so the squirrel stays in front of the inserter.
+      for slot = 0, 3 do
+        belt.get_transport_line(1 --[[@as defines.transport_line]]).insert_at(slot * 0.25, {name = "coal", count = 1})
+      end
+      local chest = field.place("steel-chest", at(0, 2))
+      local inserter = surface().create_entity({
+        name = "burner-inserter", position = at(0, 1), direction = defines.direction.north, force = "player"
+      }) --[[@as LuaEntity]]
+      inserter.get_fuel_inventory().insert({name = "coal", count = 5})
+      inserter.use_filters = true
+      inserter.inserter_filter_mode = mode
+      inserter.set_filter(1, {name = constants.names.belt_placeholder})
+      local record = sit_down(belt)
+      record.blocking_until_tick = game.tick + 10000
+      record.action_due_tick = game.tick + 10000
+      local first_id = record.belt_ride.placeholder_id
+      local was_grabbed = false
+
+      async(400)
+      on_tick(function()
+        -- After each grab, the squirrel gets a new placeholder. It has none at the end of the belt.
+        local ride = record.belt_ride
+        was_grabbed = was_grabbed or ride ~= nil and ride.placeholder_id ~= nil and ride.placeholder_id ~= first_id
+      end)
+      after_ticks(300, function()
+        assert.equal(grabs_squirrel, was_grabbed)
+        assert.equal(not grabs_squirrel, chest.get_item_count("coal") > 0)
+        assert.equal(0, chest.get_item_count(constants.names.belt_placeholder))
+        done()
+      end)
+    end)
+  end
+
   it("does not go to the robots that mine the belts", function()
     -- The belts form a ring, so only the robots end the ride.
     local belts = {} ---@type LuaEntity[]

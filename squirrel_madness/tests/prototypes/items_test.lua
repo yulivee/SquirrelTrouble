@@ -13,7 +13,9 @@ describe("item prototypes", function()
     assert.is_true(nut.weight < wood.weight)
   end)
 
-  it("hides the placeholder that lies under a squirrel on a belt", function()
-    assert.is_true(prototypes.item[constants.names.belt_placeholder].hidden)
+  it("lets the player choose squirrels on belts as a signal and a filter, but does not explain them as an item", function()
+    local placeholder = prototypes.item[constants.names.belt_placeholder]
+    assert.is_false(placeholder.hidden)
+    assert.is_true(placeholder.hidden_in_factoriopedia)
   end)
 end)

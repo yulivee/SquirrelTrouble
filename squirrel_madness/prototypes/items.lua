@@ -57,7 +57,8 @@ data:extend({
     icon = "__squirrel_madness__/graphics/icons/squirrel.png",
     icon_size = 64,
     pictures = {filename = "__core__/graphics/empty.png", size = 1},
-    hidden = true,
+    -- It is not hidden, so that the player can choose it as a signal and as a filter.
+    hidden_in_factoriopedia = true,
     auto_recycle = false,
     stack_size = 1
   }
