@@ -470,6 +470,7 @@ Squirrels:
 ### Belt Theft
 
 - squirrels can steal from belts during visible nuisance bursts
+- a thief takes items only from the belt where it sits, and from an underground belt that touches it; when the item is gone, it walks to another belt nearby and continues there
 - carried item and carried count should be visible
 - squirrels should retreat with loot toward forest stashes
 

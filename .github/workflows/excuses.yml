@@ -1,0 +1,32 @@
+name: Excuses
+
+# A pull request can excuse weak tests in tools/mutation-baseline.json. A person must approve this with a label.
+# This is not part of checks.yml, because a new label would then start all tests again.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# One run after the other, because each one reads the comment and the label that the last one left.
+concurrency:
+  group: excuses-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  excuses:
+    # The protection rule of `main` can require this name. Give the job no `if`: GitHub counts a skipped job as passed.
+    name: Excuses for weak tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A pull request is checked out as a merge commit, and its first parent is `main`.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - run: node scripts/check-excuses.js HEAD^1 "$NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}

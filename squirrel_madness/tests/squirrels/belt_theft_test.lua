@@ -447,19 +447,71 @@ describe("squirrels.belt_theft", function()
     assert.is_true(is_on_cooldown(belt))
   end)
 
-  it("continues at a near belt when the item is gone", function()
+  it("walks to a near belt when the item is gone, and takes nothing from there on the way", function()
     local belt = place_plates({})
     local record = spawn_thief(belt)
     local near_belt = place_plates({{}}, at(0, 5))
 
     grab(record)
 
+    assert.equal("approach", record.mode)
+    assert.equal("steal", record.intent)
     assert.equal(near_belt, record.target.entity)
     assert.equal("iron-plate", record.target.item_name)
+    assert.same(near_belt.position, record.destination)
+    assert.equal(defines.command.go_to_location, record.entity.commandable.command.type)
+    assert.is_nil(record.belt_ride)
+    assert.is_nil(record.carrying)
     assert.equal(1, plate_count(near_belt))
+  end)
+
+  it("reaches into a tunnel beside its belt when the item is gone, and stays where it sits", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    local tunnel = surface().create_entity({name = "underground-belt", type = "input", position = at(1, 0), force = "player"})
+    ---@cast tunnel -?
+    assert.is_true(tunnel.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
+
+    grab(record)
+
+    assert.equal(tunnel, record.target.entity)
     assert_waits_for_next_grab(record)
-    -- The squirrel stays where it sits.
     assert.equal(belt, record.belt_ride.belt.entity)
+
+    grab(record)
+
+    assert.equal(1, record.carrying.count)
+    assert.equal(0, plate_count(tunnel))
+  end)
+
+  it("reaches once more into a tunnel beside its belt when the time is over", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    record.carrying = {name = "iron-plate", count = 1, quality = "normal"}
+    record.blocking_until_tick = FIELD_TICK
+    local tunnel = surface().create_entity({name = "underground-belt", type = "input", position = at(1, 0), force = "player"})
+    ---@cast tunnel -?
+    assert.is_true(tunnel.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
+
+    grab(record)
+    assert_waits_for_next_grab(record)
+    grab(record)
+
+    assert.equal(2, record.carrying.count)
+    assert.equal("retreat", record.mode)
+  end)
+
+  it("brings its loot home instead of walking to a near belt when the time is over", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    record.carrying = {name = "iron-plate", count = 1, quality = "normal"}
+    record.blocking_until_tick = FIELD_TICK
+    place_plates({{}}, at(0, 5))
+
+    grab(record)
+
+    assert.equal("retreat", record.mode)
+    assert.is_true(is_on_cooldown(belt))
   end)
 
   it("ends when a near belt has only another quality than the loot", function()
@@ -804,6 +856,27 @@ describe("squirrels.belt_theft in the game loop", function()
     record.action_due_tick = game.tick
     return record, belt
   end
+
+  it("empties one belt, walks to the next one, and takes the item there only when it sits on it", function()
+    async(60 * 12)
+    local record, belt = steal_far_from_home()
+    local next_belt = place("transport-belt", {x = belt.position.x, y = belt.position.y + 5} --[[@as MapPosition]])
+    assert.is_true(next_belt.get_transport_line(1 --[[@as defines.transport_line]]).insert_at(0.5, {name = "iron-plate", count = 1}))
+
+    local walked = false
+    on_tick(function()
+      if belt_count(belt) == 0 and record.mode == "approach" then
+        walked = true
+        assert.equal(1, record.carrying.count)
+        assert.equal(1, belt_count(next_belt))
+      elseif belt_count(next_belt) == 0 then
+        assert.is_true(walked)
+        assert.equal(2, record.carrying.count)
+        assert.equal(next_belt, record.belt_ride.belt.entity)
+        done()
+      end
+    end)
+  end)
 
   it("runs home with its loot and puts it into the stash there", function()
     async(60 * 12)

@@ -176,7 +176,7 @@ describe("squirrels.targeting search among several targets", function()
   end)
 
   for _, end_type in ipairs({"input", "output"}) do
-    it("sits on no underground belt, but takes items from it when it sits near: " .. end_type, function()
+    it("sits on no underground belt, but takes items from it when it sits beside it: " .. end_type, function()
       local underground = surface().create_entity({name = "underground-belt", type = end_type, position = at(3, 0), force = "player"})
       ---@cast underground -?
       assert.is_true(underground.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
@@ -185,8 +185,14 @@ describe("squirrels.targeting search among several targets", function()
       assert.is_nil(local_target(resident(), "agitated", HIGH))
       assert.is_nil(targeting.find_excursion_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0)))
 
-      local next_target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
-      assert.equal(underground, next_target.entity)
+      ---@param dx number
+      ---@return SquirrelTarget?
+      local function next_target_from(dx)
+        return targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(dx, 0), "iron-plate", "normal")
+      end
+      -- The far end of the belt beside it, and the near end of the belt after that.
+      assert.equal(underground, next_target_from(1.52).entity)
+      assert.is_nil(next_target_from(1.48))
     end)
   end
 
@@ -314,6 +320,15 @@ describe("squirrels.targeting search among several targets", function()
     assert.equal(far, next_belt())
     cooldowns.note_target_cooldown(far, TICK)
     assert.is_nil(next_belt())
+  end)
+
+  it("moves on to a splitter", function()
+    local splitter = place("splitter", at(3, 0))
+    assert.is_true(splitter.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
+
+    local target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
+
+    assert.equal(splitter, target.entity)
   end)
 
   it("remembers on which line of the next belt the item lies", function()

@@ -25,11 +25,15 @@ function summarize(report, code, file, commit) {
   return { file, commit, score, mutants: mutants.length, noticed, timedOut, survivors, mutantLines };
 }
 
-module.exports = { summarize };
+const scoreLine = (results) =>
+  `Mutation score: ${results.score} % (${results.noticed} of ${results.mutants} changes noticed, ${results.timedOut} by a timeout)`;
 
-if (require.main === module) {
-  const [report, file, commit, output] = process.argv.slice(2);
+function main([report, file, commit, output], out = console) {
   const results = summarize(JSON.parse(fs.readFileSync(report, "utf8")), fs.readFileSync(file, "utf8"), file, commit);
   fs.writeFileSync(output, `${JSON.stringify(results, null, 2)}\n`);
-  console.log(`Mutation score: ${results.score} % (${results.noticed} of ${results.mutants} changes noticed, ${results.timedOut} by a timeout)`);
+  out.log(scoreLine(results));
 }
+
+module.exports = { main, scoreLine, summarize };
+
+if (require.main === module) main(process.argv.slice(2));

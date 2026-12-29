@@ -66,6 +66,18 @@ local function is_due(record, entity, tick)
   return tick >= record.action_due_tick or modes.has_arrived(record, entity)
 end
 
+-- A thief can have loot from the belt before.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+local function give_up_target(record, entity, tick)
+  if record.carrying then
+    modes.start_retreat(record, entity, tick)
+  else
+    modes.send_home(record, entity, tick)
+  end
+end
+
 -- Also runs when the time for the walk is over. A squirrel that is still away from its target then gives up,
 -- and squirrels leave the target alone for a while, because there may be no way to it.
 ---@param record SquirrelRecord
@@ -77,7 +89,7 @@ local function arrive_at_target(record, entity, tick)
 
   if target_entity and not modes.has_arrived(record, entity) then
     cooldowns.note_target_cooldown(target_entity, tick)
-    modes.send_home(record, entity, tick)
+    give_up_target(record, entity, tick)
     return
   end
 
@@ -92,7 +104,7 @@ local function arrive_at_target(record, entity, tick)
   elseif target_type == "chest" then
     modes.start_inspection(record, entity, tick)
   else
-    modes.send_home(record, entity, tick)
+    give_up_target(record, entity, tick)
   end
 end
 

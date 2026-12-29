@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { listScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
+const { listLuaScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
@@ -24,7 +24,7 @@ function inFolder(t) {
   return {
     baselineFile,
     read: () => JSON.parse(fs.readFileSync(baselineFile, "utf8")),
-    update(list, scripts = [A, B]) {
+    update(list, scripts = [A, B], nodeScripts) {
       const run = path.join(folder, `run-${(runs += 1)}`);
       fs.mkdirSync(run);
       list.forEach((result, index) => {
@@ -32,7 +32,7 @@ function inFolder(t) {
         fs.writeFileSync(path.join(run, `mutation-${index}`, "script.json"), JSON.stringify(result));
         fs.writeFileSync(path.join(run, `mutation-${index}`, "script.html"), "<html>");
       });
-      return updateBaseline(baselineFile, scripts, [run]).join("\n");
+      return updateBaseline(baselineFile, scripts, [run], nodeScripts).join("\n");
     },
   };
 }
@@ -46,6 +46,19 @@ test("the first run creates the baseline with the score, the survivors, and the 
     [B]: { commit: COMMIT, score: 90, mutants: 1000, noticed: 900, timedOut: 0, survivors: [SURVIVOR] },
   });
   assert.deepEqual(Object.keys(read()), [A, B]);
+});
+
+test("a new run keeps why a survivor is harmless, also when its line moved, but not for another change", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  update([results(A, 90)]);
+  const baseline = read();
+  baseline[A].survivors[0].harmless = "It is never nil.";
+  fs.writeFileSync(baselineFile, JSON.stringify(baseline));
+
+  const moved = { ...SURVIVOR, line: 9 };
+  const others = [{ replacement: ">" }, { code: "if b == nil then" }, { column: 20 }, { original: "~=" }].map((change) => ({ ...moved, ...change }));
+  update([results(A, 90, { commit: LATER, survivors: [moved, ...others] })]);
+  assert.deepEqual(read()[A].survivors, [{ ...moved, harmless: "It is never nil." }, ...others]);
 });
 
 test("the results of a single script change only the entry of that script", (t) => {
@@ -103,12 +116,29 @@ test("a script that no longer exists leaves the baseline", (t) => {
   assert.deepEqual(Object.keys(read()), [B]);
 });
 
+test("a Node script gets an entry only from its own results, and a later update of Lua scripts keeps its excuses", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  const nodeScripts = ["scripts/a.js", "scripts/b.js"];
+  assert.equal(update([results(A, 85), results(B, 90)], [A, B], nodeScripts), "Updated 2 of 2 scripts");
+
+  assert.match(update([results("scripts/a.js", 70)], [A, B], nodeScripts), /^Updated 1 of 3 scripts\nBelow 80 % without a reason:\n  70\.0 %  scripts\/a\.js$/);
+  const baseline = read();
+  baseline["scripts/a.js"].reason = "Harmless.";
+  fs.writeFileSync(baselineFile, JSON.stringify(baseline));
+
+  assert.equal(update([results(A, 95)], [A, B], nodeScripts), "Updated 1 of 2 scripts");
+  assert.deepEqual(read()["scripts/a.js"], baseline["scripts/a.js"]);
+  assert.match(update([results(A, 95)], [A, B], ["scripts/b.js"]), /Removed.*scripts\/a\.js/);
+});
+
 test("each survivor has its own line in the file, so that a diff shows which ones came and went", (t) => {
   const { baselineFile, update } = inFolder(t);
   update([results(A, 85, { survivors: [SURVIVOR, { ...SURVIVOR, line: 3 }] })]);
 
-  const lines = fs.readFileSync(baselineFile, "utf8").split("\n").filter((line) => line.includes('"replacement"'));
-  assert.equal(lines.length, 2);
+  assert.equal(fs.readFileSync(baselineFile, "utf8"), [
+    "{", `  "${A}": {`, `    "commit": "${COMMIT}",`, '    "score": 85,', '    "mutants": 1000,', '    "noticed": 850,', '    "timedOut": 0,', '    "survivors": [',
+    `      ${JSON.stringify(SURVIVOR)},`, `      ${JSON.stringify({ ...SURVIVOR, line: 3 })}`, "    ]", "  }", "}", "",
+  ].join("\n"));
 });
 
 test("results that do not fit into the baseline are an error and change nothing", (t) => {
@@ -125,10 +155,29 @@ test("results that do not fit into the baseline are an error and change nothing"
 });
 
 test("every script of the mod is measured, except the constants and the list of the test files", () => {
-  const scripts = listScripts();
+  const scripts = listLuaScripts();
 
+  assert.ok(scripts.every((file) => file.endsWith(".lua")));
+  assert.deepEqual(scripts, [...scripts].sort());
   assert.ok(scripts.includes("squirrel_madness/scripts/runtime.lua"));
   assert.ok(scripts.includes("squirrel_madness/scripts/squirrels/flee.lua"));
   assert.ok(!scripts.includes("squirrel_madness/scripts/constants.lua"));
   assert.ok(!scripts.includes("squirrel_madness/scripts/tests.lua"));
+});
+
+test("the output holds only the number of scripts when nothing else is to do", (t) => {
+  assert.equal(inFolder(t).update([results(A, 90), results(B, 80)]), "Updated 2 of 2 scripts");
+});
+
+test("the weakest script comes first, and so does the one with the largest share of timeouts", (t) => {
+  const C = "squirrel_madness/scripts/c.lua";
+  const list = [results(A, 70, { timedOut: 20 }), results(B, 9, { timedOut: 5, mutants: 100, noticed: 9 }), results(C, 75, { timedOut: 30 })];
+  assert.equal(inFolder(t).update(list, [A, B, C]), [
+    "Updated 3 of 3 scripts",
+    "Below 80 % without a reason:", `   9.0 %  ${B}`, `  70.0 %  ${A}`, `  75.0 %  ${C}`,
+    "Changes that only ran into the time limit, so the real score can be lower:",
+    `  5 of 100 changes, score between 4 % and 9 %  ${B}`,
+    `  30 of 1000 changes, score between 72 % and 75 %  ${C}`,
+    `  20 of 1000 changes, score between 68 % and 70 %  ${A}`,
+  ].join("\n"));
 });

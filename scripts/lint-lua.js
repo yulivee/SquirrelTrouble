@@ -7,8 +7,17 @@ const checks = [
   ["bash", ["scripts/check-lua.sh", "lint"]],
 ];
 
-for (const [command, args] of checks) {
-  const { status, error } = spawnSync(command, args, { cwd: path.join(__dirname, ".."), stdio: "inherit" });
-  if (error) console.error(`Error: cannot run ${command}: ${error.message}`);
-  if (status !== 0) process.exitCode = 1;
+// Returns the exit code.
+function main(spawn = spawnSync) {
+  let exitCode = 0;
+  for (const [command, args] of checks) {
+    const { status, error } = spawn(command, args, { cwd: path.join(__dirname, ".."), stdio: "inherit" });
+    if (error) console.error(`Error: cannot run ${command}: ${error.message}`);
+    if (status !== 0) exitCode = 1;
+  }
+  return exitCode;
 }
+
+module.exports = { main };
+
+if (require.main === module) process.exitCode = main();

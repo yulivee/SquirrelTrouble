@@ -86,6 +86,9 @@ constants.squirrel_mischievous_local_target_radius = 18
 constants.squirrel_agitated_local_target_radius = 22
 constants.squirrel_grieving_local_target_radius = 26
 constants.squirrel_belt_handoff_radius = 8
+-- From anywhere on a belt, this reaches the underground belt that touches it, but none farther away. The
+-- game measures to the collision box, which begins 0.1 tiles inside the tile.
+constants.squirrel_underground_belt_reach = 1.1
 constants.squirrel_excursion_step_min_distance = 3
 constants.squirrel_excursion_step_max_distance = 6
 constants.squirrel_transport_line_scan_limit = 8

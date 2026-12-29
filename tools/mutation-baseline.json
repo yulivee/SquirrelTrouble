@@ -587,20 +587,22 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/belt_theft.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 91.3,
-    "mutants": 92,
-    "noticed": 84,
+    "commit": "6dd57ded0357f1c2bde4e612ac6615a4d6197eec",
+    "score": 90.7,
+    "mutants": 108,
+    "noticed": 98,
     "timedOut": 0,
     "survivors": [
       {"line":29,"column":12,"code":"intent == \"inspect\"","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":33,"column":35,"code":"record.action_due_tick = intent == \"inspect\" and record.blocking_until_tick or tick","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":130,"column":14,"code":"if removed <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":131,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":172,"column":15,"code":"if capacity <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":182,"column":66,"code":"if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":182,"column":79,"code":"if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":">=","replacement":"=="},
-      {"line":184,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""}
+      {"line":111,"column":46,"code":"if replacement and replacement.entity.type == \"underground-belt\" then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":114,"column":56,"code":"elseif replacement and not (record.carrying and tick >= (record.blocking_until_tick or tick)) then","operator":"relational_operator","original":">=","replacement":"=="},
+      {"line":134,"column":14,"code":"if removed <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
+      {"line":135,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
+      {"line":176,"column":15,"code":"if capacity <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
+      {"line":186,"column":66,"code":"if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":"<=","replacement":"=="},
+      {"line":186,"column":79,"code":"if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":">=","replacement":"=="},
+      {"line":188,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""}
     ]
   },
   "squirrel_madness/scripts/squirrels/carrying.lua": {
@@ -663,17 +665,17 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/decisions.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 95.9,
-    "mutants": 124,
-    "noticed": 119,
+    "commit": "6dd57ded0357f1c2bde4e612ac6615a4d6197eec",
+    "score": 96,
+    "mutants": 127,
+    "noticed": 122,
     "timedOut": 0,
     "survivors": [
-      {"line":56,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":92,"column":51,"code":"elseif target_type == \"chest\" and record.intent == \"steal\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":173,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":176,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":176,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":">="}
+      {"line":54,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
+      {"line":102,"column":51,"code":"elseif target_type == \"chest\" and record.intent == \"steal\" then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":183,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":186,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":186,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":">="}
     ]
   },
   "squirrel_madness/scripts/squirrels/excursion.lua": {
@@ -785,14 +787,12 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/lifecycle.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 92.8,
+    "commit": "168780c0801357e58074c326263d86cb2f0bbe58",
+    "score": 100,
     "mutants": 14,
-    "noticed": 13,
+    "noticed": 14,
     "timedOut": 0,
-    "survivors": [
-      {"line":50,"column":14,"code":"if surface and surface.valid then","operator":"logical_operator","original":"and","replacement":"or"}
-    ]
+    "survivors": []
   },
   "squirrel_madness/scripts/squirrels/modes.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
@@ -1024,41 +1024,37 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/targeting.lua": {
-    "commit": "e1d76a7d093dd37d50265c7785a1306ad19a094c",
-    "score": 85.4,
-    "mutants": 199,
-    "noticed": 170,
+    "commit": "6dd57ded0357f1c2bde4e612ac6615a4d6197eec",
+    "score": 86.4,
+    "mutants": 184,
+    "noticed": 159,
     "timedOut": 0,
     "survivors": [
-      {"line":24,"column":3,"code":"return {","operator":"control_flow","original":"return {\n    left_top = {x = origin.x - radius, y = origin.y - radius},\n    right_bottom = {x = origin.x + radius, y = origin.y + radius}\n  }","replacement":""},
-      {"line":24,"column":10,"code":"return {","operator":"control_flow","original":"{\n    left_top = {x = origin.x - radius, y = origin.y - radius},\n    right_bottom = {x = origin.x + radius, y = origin.y + radius}\n  }","replacement":"nil"},
-      {"line":25,"column":53,"code":"left_top = {x = origin.x - radius, y = origin.y - radius},","operator":"arithmetic_operator","original":"-","replacement":"/"},
-      {"line":26,"column":57,"code":"right_bottom = {x = origin.x + radius, y = origin.y + radius}","operator":"arithmetic_operator","original":"+","replacement":"*"},
-      {"line":37,"column":20,"code":"or target_type == \"belt\" and feeders.find_protecting_feeder(entity.surface.index, entity.position) ~= nil","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":67,"column":60,"code":"if max_distance_from_origin and current_distance_squared > (max_distance_from_origin * max_distance_from_origin) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":72,"column":49,"code":"local target_radius = opportunity.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":77,"column":78,"code":"if math2d.position.distance_squared(record.home_position, entity.position) > (target_radius * target_radius) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":89,"column":28,"code":"if candidate.target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":91,"column":32,"code":"elseif candidate.target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":91,"column":32,"code":"elseif candidate.target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":106,"column":5,"code":"return 4","operator":"control_flow","original":"return 4","replacement":""},
-      {"line":110,"column":18,"code":"if target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":112,"column":66,"code":"desirability = desirability + 18 + math.min(habitat_pressure / 8, 10)","operator":"arithmetic_operator","original":"/","replacement":"*"},
-      {"line":129,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":132,"column":98,"code":"local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == \"inspect\")","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":132,"column":98,"code":"local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == \"inspect\")","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":134,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":139,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":156,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
-      {"line":156,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":168,"column":53,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":192,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
-      {"line":192,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":241,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":250,"column":48,"code":"if opportunity and opportunity.item_name == item_name then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":252,"column":22,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":252,"column":55,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":252,"column":55,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":"~="}
+      {"line":28,"column":20,"code":"or target_type == \"belt\" and feeders.find_protecting_feeder(entity.surface.index, entity.position) ~= nil","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":58,"column":60,"code":"if max_distance_from_origin and current_distance_squared > (max_distance_from_origin * max_distance_from_origin) then","operator":"relational_operator","original":">","replacement":">="},
+      {"line":63,"column":49,"code":"local target_radius = opportunity.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":68,"column":78,"code":"if math2d.position.distance_squared(record.home_position, entity.position) > (target_radius * target_radius) then","operator":"relational_operator","original":">","replacement":">="},
+      {"line":80,"column":28,"code":"if candidate.target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":82,"column":32,"code":"elseif candidate.target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":82,"column":32,"code":"elseif candidate.target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":97,"column":5,"code":"return 4","operator":"control_flow","original":"return 4","replacement":""},
+      {"line":101,"column":18,"code":"if target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":103,"column":66,"code":"desirability = desirability + 18 + math.min(habitat_pressure / 8, 10)","operator":"arithmetic_operator","original":"/","replacement":"*"},
+      {"line":120,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
+      {"line":123,"column":98,"code":"local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == \"inspect\")","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":123,"column":98,"code":"local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == \"inspect\")","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":125,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
+      {"line":130,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
+      {"line":147,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
+      {"line":147,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
+      {"line":159,"column":53,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":">="},
+      {"line":183,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
+      {"line":183,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
+      {"line":233,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
+      {"line":243,"column":48,"code":"if opportunity and opportunity.item_name == item_name then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":245,"column":22,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":245,"column":55,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":"~="},
+      {"line":245,"column":55,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":">="}
     ]
   },
   "squirrel_madness/scripts/squirrels/variant.lua": {

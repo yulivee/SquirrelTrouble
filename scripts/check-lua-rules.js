@@ -145,51 +145,49 @@ function checkFile(file, ast, storageKeys) {
     else if (atLoad && /^(game|rendering|storage)$/.test(name)) report(node, MESSAGES[inTests ? "testLoad" : "load"](name));
   }
 
-  function checkCall(node, scope, inFunction) {
+  // These calls are wrong only because of where they stand, and only at runtime.
+  function checkPlaceOfCall(node, inFunction) {
+    if (stage !== "runtime") return;
     const name = dottedName(node.base);
+    if (name === "require" && inFunction) report(node, MESSAGES.require);
+    if (/^script\.on_(event|nth_tick)$/.test(name) && file !== EVENTS_FILE) report(node, MESSAGES.event);
+    if (name === "game.get_entity_by_unit_number") report(node, MESSAGES.lookup);
+  }
+
+  // These calls are wrong because of what they get, in every stage.
+  function checkArguments(node, scope) {
     const [first] = argumentsOf(node);
-    if (name === "require" && inFunction && stage === "runtime") report(node, MESSAGES.require);
-    if (/^script\.on_(event|nth_tick)$/.test(name) && stage === "runtime" && file !== EVENTS_FILE) report(node, MESSAGES.event);
-    if (name === "game.get_entity_by_unit_number" && stage === "runtime") report(node, MESSAGES.lookup);
-    if (name === "pairs" && (isGetContents(first) || scope[first?.name]?.kind === "contents")) report(node, MESSAGES.contents);
+    if (dottedName(node.base) === "pairs" && (isGetContents(first) || scope[first?.name]?.kind === "contents")) report(node, MESSAGES.contents);
     if (node.base.identifier?.name === "spill_item_stack" && first?.type === "TableConstructorExpression"
       && !first.fields.some((field) => field.key?.name === "allow_belts")) report(node, MESSAGES.spill);
   }
 
-  // atLoad is true for runtime code that runs while the file loads.
-  function walk(node, scope, inFunction, atLoad) {
-    const visit = (nodes, inner = scope) => nodes.forEach((next) => walk(next, inner, inFunction, atLoad));
+  function declareLocals(node, scope) {
+    node.variables.forEach((variable, i) => {
+      const binding = declare(scope, variable.name, kindOf(node.init[i]));
+      if (node.init[i]) assign(binding, scope, node, node.init[i]);
+    });
+  }
 
-    if (isCall(node)) {
-      checkCall(node, scope, inFunction);
-      if (rootOf(node).name === "describe") {
-        visit([node.base]);
-        for (const argument of argumentsOf(node)) {
-          if (argument.type === "FunctionDeclaration") walkFunction(argument, scope, atLoad);
-          else visit([argument]);
-        }
-        return;
-      }
+  function checkAssignment(node, scope) {
+    node.variables.forEach((variable, i) => {
+      if (variable.type === "Identifier" && scope[variable.name]) assign(scope[variable.name], scope, node, node.init[i]);
+      if (variable.type === "MemberExpression" && variable.identifier.name === "active") report(variable, MESSAGES.active);
+    });
+  }
+
+  // The body of describe() runs while the file loads, unlike the functions of the hooks in it.
+  function walkDescribe(node, scope, visit, atLoad) {
+    visit([node.base]);
+    for (const argument of argumentsOf(node)) {
+      if (argument.type === "FunctionDeclaration") walkFunction(argument, scope, atLoad);
+      else visit([argument]);
     }
+  }
 
+  // Walks a loop, a branch or `do`, whose body has a scope of its own. Returns false for any other node.
+  function walkBlockStatement(node, scope, visit) {
     switch (node.type) {
-      case "LocalStatement":
-        visit(node.init);
-        node.variables.forEach((variable, i) => {
-          const binding = declare(scope, variable.name, kindOf(node.init[i]));
-          if (node.init[i]) assign(binding, scope, node, node.init[i]);
-        });
-        return;
-      case "AssignmentStatement":
-        node.variables.forEach((variable, i) => {
-          if (variable.type === "Identifier" && scope[variable.name]) assign(scope[variable.name], scope, node, node.init[i]);
-          if (variable.type === "MemberExpression" && variable.identifier.name === "active") report(variable, MESSAGES.active);
-        });
-        break;
-      case "FunctionDeclaration":
-        if (node.isLocal) declare(scope, node.identifier.name);
-        walkFunction(node, scope, false);
-        return;
       case "ForNumericStatement":
       case "ForGenericStatement": {
         const { variable, variables = [variable], iterators = [node.start, node.end, node.step].filter(Boolean), body } = node;
@@ -197,26 +195,53 @@ function checkFile(file, ast, storageKeys) {
         const inner = child(scope, node);
         variables.forEach(({ name }) => declare(inner, name));
         visit(body, inner);
-        return;
+        return true;
       }
       case "IfStatement":
         for (const clause of node.clauses) {
           if (clause.condition) visit([clause.condition]);
           visit(clause.body, child(scope, clause));
         }
-        return;
+        return true;
       case "RepeatStatement": {
         const inner = child(scope);
         visit(node.body, inner);
         visit([node.condition], inner);
-        return;
+        return true;
       }
       case "WhileStatement":
         visit([node.condition]);
         visit(node.body, child(scope, node));
-        return;
+        return true;
       case "DoStatement":
         visit(node.body, child(scope));
+        return true;
+    }
+    return false;
+  }
+
+  // atLoad is true for runtime code that runs while the file loads.
+  function walk(node, scope, inFunction, atLoad) {
+    const visit = (nodes, inner = scope) => nodes.forEach((next) => walk(next, inner, inFunction, atLoad));
+
+    if (isCall(node)) {
+      checkPlaceOfCall(node, inFunction);
+      checkArguments(node, scope);
+      if (rootOf(node).name === "describe") return walkDescribe(node, scope, visit, atLoad);
+    }
+    if (walkBlockStatement(node, scope, visit)) return;
+
+    switch (node.type) {
+      case "LocalStatement":
+        visit(node.init);
+        declareLocals(node, scope);
+        return;
+      case "AssignmentStatement":
+        checkAssignment(node, scope);
+        break;
+      case "FunctionDeclaration":
+        if (node.isLocal) declare(scope, node.identifier.name);
+        walkFunction(node, scope, false);
         return;
       case "TableKeyString":
         visit([node.value]);
@@ -279,27 +304,28 @@ function checkRules(sources) {
 // The findings that stop a test run before the game starts: a require that would crash the game later.
 const findLateRequires = (sources) => checkRules(sources).filter(({ message }) => message === MESSAGES.require);
 
-function readMod() {
-  const root = path.join(__dirname, "..", MOD);
+function readMod(root = path.join(__dirname, "..", MOD)) {
   const files = fs.readdirSync(root, { recursive: true }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".lua")).sort();
   return Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]));
 }
 
-function printFindings(findings) {
+function printFindings(findings, { out = console, env = process.env } = {}) {
   for (const { file, line, column, message } of findings) {
-    console.log(process.env.GITHUB_ACTIONS
+    out.log(env.GITHUB_ACTIONS
       ? `::error file=${MOD}/${file},line=${line},col=${column}::${message}`
       : `${MOD}/${file}:${line}:${column}: ${message}`);
   }
 }
 
-module.exports = { checkRules, findLateRequires, printFindings, readMod };
-
-if (require.main === module) {
-  const sources = readMod();
+// Returns the exit code.
+function main({ sources = readMod(), out = console } = {}) {
   const findings = checkRules(sources);
   const count = Object.keys(sources).length;
-  printFindings(findings);
-  console.log(`lua rules: ${findings.length} finding(s) in ${count} files`);
-  process.exitCode = findings.length === 0 && count > 0 ? 0 : 1;
+  printFindings(findings, { out });
+  out.log(`lua rules: ${findings.length} finding(s) in ${count} files`);
+  return findings.length === 0 ? 0 : 1;
 }
+
+module.exports = { checkRules, findLateRequires, main, printFindings, readMod };
+
+if (require.main === module) process.exitCode = main();

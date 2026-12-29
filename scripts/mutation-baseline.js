@@ -1,10 +1,12 @@
 // Writes the results of mutation tests into tools/mutation-baseline.json: `mutation-baseline.js <JSON file or folder>...`.
 //
 // It replaces the entry of each script that has new results, and keeps all others. It also keeps the reason that somebody
-// wrote into an entry, until the script reaches the target.
-// `--list` prints every script that belongs into the baseline, as a JSON list.
+// wrote into an entry, until the script reaches the target, and the text in `harmless` of a survivor.
+// Every Lua script belongs into the baseline. A Node script needs an entry only when it holds an excuse for a survivor.
+// `--list` prints every Lua script that belongs into the baseline, as a JSON list.
 const fs = require("node:fs");
 const path = require("node:path");
+const { listNodeScripts } = require("./test-mutation.js");
 
 const TARGET = 80;
 const ROOT = path.join(__dirname, "..");
@@ -13,7 +15,7 @@ const BASELINE = path.join(ROOT, "tools", "mutation-baseline.json");
 // The tests calculate with the constants, so they pass with other values too.
 const LEFT_OUT = ["constants.lua", "tests.lua"];
 
-function listScripts() {
+function listLuaScripts() {
   return fs
     .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
     .map((name) => name.replaceAll("\\", "/"))
@@ -45,6 +47,12 @@ function readResults(inputs, scripts) {
   return results;
 }
 
+// Returns why a survivor is harmless, or undefined. It compares the code and not the line number, because other changes move the line.
+function findHarmless(entry, survivor) {
+  const isSame = (known) => ["code", "column", "original", "replacement"].every((key) => known[key] === survivor[key]);
+  return entry?.survivors?.find((known) => known.harmless && isSame(known))?.harmless;
+}
+
 // Each survivor gets one line, so that a diff shows which ones came and went.
 function format(baseline) {
   const entries = Object.keys(baseline).sort().map((file) => {
@@ -57,24 +65,31 @@ function format(baseline) {
   return `{\n${entries.join(",\n")}\n}\n`;
 }
 
-// Returns the lines to print.
-function updateBaseline(baselineFile, scripts, inputs) {
-  const results = readResults(inputs, scripts);
+// Returns the lines to print. The baseline must hold all `scripts`, and can hold `nodeScripts`.
+function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
+  const known = [...scripts, ...nodeScripts];
+  const results = readResults(inputs, known);
   const baseline = fs.existsSync(baselineFile) ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {};
   const output = [];
 
-  for (const file of Object.keys(baseline).filter((name) => !scripts.includes(name))) {
+  for (const file of Object.keys(baseline).filter((name) => !known.includes(name))) {
     delete baseline[file];
     output.push(`Removed, because the script no longer exists: ${file}`);
   }
   for (const [file, { commit, score, mutants, noticed, timedOut, survivors }] of results) {
-    const reason = baseline[file]?.reason;
-    baseline[file] = { commit, score, mutants, noticed, timedOut, survivors };
+    const { reason } = baseline[file] ?? {};
+    const explained = survivors.map((survivor) => {
+      const harmless = findHarmless(baseline[file], survivor);
+      return harmless ? { ...survivor, harmless } : survivor;
+    });
+    baseline[file] = { commit, score, mutants, noticed, timedOut, survivors: explained };
     if (reason && score < TARGET) baseline[file].reason = reason;
     else if (reason) output.push(`Removed the reason of ${file}, because it reached ${TARGET} %: ${reason}`);
   }
   fs.writeFileSync(baselineFile, format(baseline));
-  output.push(`Updated ${results.size} of ${scripts.length} scripts`);
+  // A Node script normally has no entry, so it counts only when it has new results.
+  const expected = known.filter((file) => scripts.includes(file) || results.has(file));
+  output.push(`Updated ${results.size} of ${expected.length} scripts`);
 
   const missing = scripts.filter((file) => !baseline[file]);
   if (missing.length > 0) output.push("Not in the baseline yet:", ...missing.map((file) => `  ${file}`));
@@ -97,7 +112,7 @@ function updateBaseline(baselineFile, scripts, inputs) {
   return output;
 }
 
-module.exports = { BASELINE, TARGET, listScripts, readResults, updateBaseline };
+module.exports = { BASELINE, TARGET, findHarmless, listLuaScripts, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -105,8 +120,8 @@ if (require.main === module) {
     console.error("Usage: mutation-baseline.js <JSON file or folder>... | --list");
     process.exitCode = 1;
   } else if (args[0] === "--list") {
-    console.log(JSON.stringify(listScripts()));
+    console.log(JSON.stringify(listLuaScripts()));
   } else {
-    console.log(updateBaseline(BASELINE, listScripts(), args).join("\n"));
+    console.log(updateBaseline(BASELINE, listLuaScripts(), args, listNodeScripts()).join("\n"));
   }
 }

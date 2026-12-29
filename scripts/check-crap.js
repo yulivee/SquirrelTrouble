@@ -81,8 +81,9 @@ function scoreFunctions(functions, coverage) {
       (other) => other !== fn && other.file === fn.file && other.start >= fn.start && other.end <= fn.end
     );
     // The first line of a function runs in the code around it.
+    const firstOwn = fn.start === fn.end ? fn.start : fn.start + 1;
     const isOwn = (line) =>
-      (line > fn.start || fn.start === fn.end) && line <= fn.end &&
+      line >= firstOwn && line <= fn.end &&
       !inner.some((other) => line > other.start && line <= other.end);
     let lines = 0;
     let hit = 0;
@@ -114,56 +115,58 @@ function compareWithBaseline(functions, baseline) {
 }
 
 // Returns the scores of all functions of the mod, the highest first.
-function scoreMod() {
-  const coverage = parseLcov(fs.readFileSync(LCOV, "utf8"));
-  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${LCOV}`);
+function scoreMod(root = ROOT, lcov = LCOV) {
+  const coverage = parseLcov(fs.readFileSync(lcov, "utf8"));
+  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcov}`);
 
   const files = fs
-    .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
+    .readdirSync(path.join(root, SCRIPTS), { recursive: true })
     .map((name) => name.replaceAll("\\", "/"))
     .filter((name) => name.endsWith(".lua") && name !== "tests.lua")
     .map((name) => `${SCRIPTS}/${name}`);
-  const measured = files.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(ROOT, file), "utf8")));
+  const measured = files.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(root, file), "utf8")));
   const functions = scoreFunctions(measured, coverage).sort((a, b) => b.crap - a.crap);
   if (functions.length === 0) throw new Error("Found no functions");
   return functions;
 }
 
-function main(args) {
-  const update = args.includes("--update-baseline");
-  const functions = scoreMod();
-
-  console.log("  CRAP   CC   Cov  Function");
+// Compares the scores with the baseline, and returns whether the check passed and the lines to print.
+// `update` lowers the baseline. The Node scripts have none, so their `baselineFile` is null.
+function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
+  const lines = ["  CRAP   CC   Cov  Function"];
   for (const fn of functions.slice(0, 15)) {
     const percent = `${Math.round(fn.coverage * 100)}%`;
-    console.log(
+    lines.push(
       `${fn.crap.toFixed(1).padStart(6)} ${String(fn.complexity).padStart(4)} ${percent.padStart(5)}  ${fn.name} (${fn.file}:${fn.start})`
     );
   }
 
-  const { regressions, lowered } = compareWithBaseline(functions, JSON.parse(fs.readFileSync(BASELINE, "utf8")));
+  const { regressions, lowered } = compareWithBaseline(functions, baselineFile ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {});
   for (const fn of regressions) {
     const message = `CRAP score of ${fn.name} is ${fn.crap}, limit ${LIMIT}. Add tests or make the function simpler.`;
-    console.log(
-      process.env.GITHUB_ACTIONS
-        ? `::error file=${fn.file},line=${fn.start}::${message}`
-        : `${fn.file}:${fn.start}: ${message}`
-    );
+    lines.push(onGitHub ? `::error file=${fn.file},line=${fn.start}::${message}` : `${fn.file}:${fn.start}: ${message}`);
   }
-  console.log(`CRAP check: ${functions.length} functions, ${regressions.length} new or worse above ${LIMIT}`);
+  lines.push(`CRAP check: ${functions.length} functions, ${regressions.length} new or worse above ${LIMIT}`);
   if (regressions.length > 0) {
-    console.log("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
-    if (update) console.log("The baseline was not changed.");
-    process.exitCode = 1;
-    return;
+    if (baselineFile) lines.push("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
+    if (update) lines.push("The baseline was not changed.");
+    return { passed: false, lines };
   }
 
   if (update) {
-    fs.writeFileSync(BASELINE, JSON.stringify(lowered, null, 2) + "\n");
-    console.log(`Wrote ${Object.keys(lowered).length} function(s) to ${path.relative(ROOT, BASELINE)}`);
+    fs.writeFileSync(baselineFile, JSON.stringify(lowered, null, 2) + "\n");
+    lines.push(`Wrote ${Object.keys(lowered).length} function(s) to ${path.relative(ROOT, baselineFile)}`);
   }
+  return { passed: true, lines };
 }
 
-module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod };
+// Returns the exit code.
+function main(args, { root, lcov, baselineFile, onGitHub = process.env.GITHUB_ACTIONS, out = console } = {}) {
+  const { passed, lines } = check(scoreMod(root, lcov), { update: args.includes("--update-baseline"), onGitHub, baselineFile });
+  out.log(lines.join("\n"));
+  return passed ? 0 : 1;
+}
 
-if (require.main === module) main(process.argv.slice(2));
+module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check, main };
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));

@@ -1,6 +1,6 @@
 // Prints the results of the mutation tests of all scripts as one line of JSON, for the dashboard:
 // `collect-mutation-metrics.js <folder with the results>`.
-const { listScripts, readResults } = require("./mutation-baseline.js");
+const { listLuaScripts, readResults } = require("./mutation-baseline.js");
 const { readCommit } = require("./read-commit.js");
 
 function summarize(results, scripts) {
@@ -28,7 +28,7 @@ function summarize(results, scripts) {
 module.exports = { summarize };
 
 if (require.main === module) {
-  const scripts = listScripts();
+  const scripts = listLuaScripts();
   const metrics = summarize(readResults([process.argv[2]], scripts), scripts);
   console.log(JSON.stringify({ ...metrics, ...readCommit(metrics.sha) }));
 }

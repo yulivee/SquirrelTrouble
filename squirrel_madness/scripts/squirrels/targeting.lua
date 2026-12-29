@@ -218,6 +218,7 @@ local function find_excursion_target(record, state, report, tick, origin_positio
   })
 end
 
+-- The next belt for a thief: one where it can sit, or an underground belt beside it.
 ---@param record SquirrelRecord
 ---@param state SquirrelState
 ---@param report RegionReport?
@@ -235,9 +236,10 @@ local function find_nearby_belt_target(record, state, report, tick, origin_posit
   local home_limit = intent_ops.state_wander_distance(state, report) + constants.squirrel_belt_handoff_radius
   local best
 
-  for _, entity in ipairs(surface.find_entities_filtered({area = position_util.square_around(origin_position, constants.squirrel_belt_handoff_radius), type = target_ops.BELT_TYPE_LIST})) do
-    if entity.valid and not is_left_alone(entity, "belt", tick) then
-      local opportunity = item_choice.choose_belt_item(entity, item_name, false, quality)
+  ---@param entities LuaEntity[]
+  local function consider_all(entities)
+    for _, entity in ipairs(entities) do
+      local opportunity = not is_left_alone(entity, "belt", tick) and item_choice.choose_belt_item(entity, item_name, false, quality)
       if opportunity and opportunity.item_name == item_name then
         local candidate = build_squirrel_target(record, opportunity, origin_position, constants.squirrel_belt_handoff_radius, home_limit)
         if candidate and (not best or candidate.score > best.score) then
@@ -246,6 +248,12 @@ local function find_nearby_belt_target(record, state, report, tick, origin_posit
       end
     end
   end
+
+  local walk_area = position_util.square_around(origin_position, constants.squirrel_belt_handoff_radius)
+  consider_all(surface.find_entities_filtered({area = walk_area, type = {"transport-belt", "splitter"}}))
+  -- A squirrel does not sit on an underground belt, so it must reach the items from where it sits.
+  local reach_area = position_util.square_around(origin_position, constants.squirrel_underground_belt_reach)
+  consider_all(surface.find_entities_filtered({area = reach_area, type = "underground-belt"}))
 
   return best
 end

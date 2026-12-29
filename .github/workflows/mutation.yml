@@ -1,6 +1,6 @@
 name: Mutation tests
 
-# Every night, it tests all scripts on main and publishes the results on the dashboard.
+# Every night, it tests all scripts on main and publishes the results of the Lua scripts on the dashboard.
 # The score includes changes that no test can notice, so a low score fails nothing.
 on:
   schedule:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       file:
-        description: Lua file to change, or "all" for every script
+        description: Lua file to change, "node" for the Node scripts, or "all" for every script
         required: true
         default: squirrel_madness/scripts/regions/math.lua
 
@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       files: ${{ steps.find.outputs.files }}
+      node-scripts: ${{ steps.find.outputs.node-scripts }}
     steps:
       - uses: actions/checkout@v7
       - id: find
@@ -30,19 +31,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FILE: ${{ inputs.file }}
         run: |
-          if [[ -n "$FILE" && "$FILE" != all ]]; then
-            files="$(jq -cn '[env.FILE]')"
-          else
-            files="$(node scripts/mutation-baseline.js --list)"
-          fi
+          nodeScripts=true
+          case "$FILE" in
+            "" | all) files="$(node scripts/mutation-baseline.js --list)" ;;
+            node) files="[]" ;;
+            *) files="$(jq -cn '[env.FILE]')"; nodeScripts=false ;;
+          esac
           # A night without a new commit would only measure the same again.
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             last="$(gh run list --workflow mutation.yml --event schedule --status success --limit 1 \
               --json headSha --jq '.[0].headSha // ""')"
-            if [[ "$last" == "$GITHUB_SHA" ]]; then files="[]"; fi
+            if [[ "$last" == "$GITHUB_SHA" ]]; then files="[]"; nodeScripts=false; fi
           fi
           echo "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "node-scripts=$nodeScripts" | tee -a "$GITHUB_OUTPUT"
 
   mutation:
     name: ${{ matrix.file }}
@@ -77,6 +80,34 @@ jobs:
         with:
           name: ${{ env.REPORT }}
           path: mutation-reports/
+
+  # One job for all Node scripts, because they need only minutes. The dashboard must not collect these results, so the
+  # name of the artifact does not start with "mutation-".
+  node-scripts:
+    name: Node scripts
+    needs: files
+    if: ${{ needs.files.outputs.node-scripts == 'true' }}
+    # A failed run does not count as the last successful one, so the next night would repeat all Lua scripts.
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run the mutation tests
+        run: npm run test:mutation -- scripts
+      - name: Show the scores
+        run: |
+          jq -r '"- `\(.file)`: \(.score) % (\(.noticed) of \(.mutants) changes noticed, \(.timedOut) by a timeout)"' \
+            mutation-reports-node/*.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: node-mutation
+          path: mutation-reports-node/
 
   dashboard:
     name: Publish the dashboard

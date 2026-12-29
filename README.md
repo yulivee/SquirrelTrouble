@@ -9,7 +9,7 @@ This repo uses a split workflow:
 - do coding, scripting, and test runs from **WSL**, from **Windows** without WSL, or from **Linux**
 - do in-game debugging from **VS Code on the system where the game runs**: Windows for Windows and WSL, Linux for Linux
 
-The tests run on all three systems, while the `factoriomod-debug` VS Code extension needs to launch the full game. On Windows without WSL, the Lua checks and the mutation tests run only on GitHub: see [docs/quality-gates.md](docs/quality-gates.md#setup).
+The tests run on all three systems, while the `factoriomod-debug` VS Code extension needs to launch the full game. On Windows without WSL, the Lua checks and the mutation tests of the Lua scripts run only on GitHub: see [docs/quality-gates.md](docs/quality-gates.md#setup).
 
 ### Prerequisites
 

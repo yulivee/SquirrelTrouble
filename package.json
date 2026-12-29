@@ -9,14 +9,18 @@
     "check:types": "bash scripts/check-lua.sh types",
     "test:coverage": "node scripts/test-coverage.js",
     "test:branches": "node scripts/test-branches.js",
-    "test:mutation": "bash scripts/test-mutation.sh",
+    "test:mutation": "node scripts/test-mutation.js",
     "check:mutation": "node scripts/check-mutation.js",
-    "check:crap": "npm run test:coverage && node scripts/check-crap.js"
+    "check:crap:node": "node scripts/check-crap-node.js",
+    "check:crap": "npm run check:crap:node && npm run test:coverage && node scripts/check-crap.js"
   },
   "dependencies": {
     "factoriomod-debug": "^2.1.9"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/tap-runner": "^10.3.0",
+    "acorn": "^8.19.2",
     "factorio-test-cli": "^3.9.0",
     "luaparse": "^0.3.1"
   }

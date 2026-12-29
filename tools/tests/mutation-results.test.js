@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize } = require("../../scripts/mutation-results.js");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { main, summarize } = require("../../scripts/mutation-results.js");
 
 const FILE = "squirrel_madness/scripts/a.lua";
 const CODE = "local function f(a)\n  if a == nil then return nil end\n  return a + 1\nend\n";
@@ -54,7 +57,30 @@ test("the results hold the line of each change that counts", () => {
   assert.deepEqual(mutantLines, [2, 3]);
 });
 
+test("the command writes the results to a file and prints the score", (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-results-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const [report, file, results] = ["report.json", "a.lua", "results.json"].map((name) => path.join(folder, name));
+  const mutants = [mutant("killed", 3, 12, "+", "-"), mutant("survived", 2, 8, "==", "<=")];
+  fs.writeFileSync(report, JSON.stringify({ results: mutants }));
+  fs.writeFileSync(file, CODE);
+  const output = [];
+  main([report, file, "abc", results], { log: (text) => output.push(text) });
+
+  assert.deepEqual(output, ["Mutation score: 50 % (1 of 2 changes noticed, 0 by a timeout)"]);
+  assert.equal(fs.readFileSync(results, "utf8"), `${JSON.stringify(summarize({ results: mutants }, CODE, file, "abc"), null, 2)}\n`);
+});
+
 test("the results name the file and the commit", () => {
   const { file, commit } = run(mutant("killed", 3, 12, "+", "-"));
   assert.deepEqual([file, commit], [FILE, "abc"]);
+});
+
+test("survivors in the same line are sorted by their column, and then by their id", () => {
+  const survivors = [[12, "c"], [8, "b"], [12, "a"], [12, "b"]].map(([column, id]) => ({ ...mutant("survived", 3, column, "+", id), id }));
+  assert.deepEqual(run(...survivors).survivors.map(({ column, replacement }) => [column, replacement]), [[8, "b"], [12, "a"], [12, "b"], [12, "c"]]);
+});
+
+test("a script without anything to change has the full score", () => {
+  assert.equal(run().score, 100);
 });

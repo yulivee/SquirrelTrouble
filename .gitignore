@@ -21,6 +21,8 @@ debug/
 .factorio-test/
 .lua-mutation-test/
 mutation-reports/
+mutation-reports-node/
+.stryker-tmp/
 
 # Common OS and language caches
 .DS_Store

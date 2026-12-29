@@ -5,10 +5,13 @@ const DOCS = /^(docs|planning|manual testing)\/|\.md$/;
 
 const needsTests = (files) => files.some((file) => !DOCS.test(file));
 
-module.exports = { needsTests };
-
-if (require.main === module) {
+// Tests replace `start`, which runs Git.
+function listChangedFiles(base, start = execFileSync) {
   // Without rename detection, a file that moves into docs/ still counts as removed code.
-  const output = execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", process.argv[2], "HEAD"], { encoding: "utf8" });
-  console.log(needsTests(output.split("\0").filter(Boolean)));
+  const output = start("git", ["diff", "--name-only", "--no-renames", "-z", base, "HEAD"], { encoding: "utf8" });
+  return output.split("\0").filter(Boolean);
 }
+
+module.exports = { listChangedFiles, needsTests };
+
+if (require.main === module) console.log(needsTests(listChangedFiles(process.argv[2])));

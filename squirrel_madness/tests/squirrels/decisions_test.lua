@@ -203,6 +203,25 @@ describe("squirrels.decisions of a squirrel that waits or walks", function()
     assert.is_true(cooldowns.target_is_on_cooldown(chest, TICK + 100))
   end)
 
+  it("lets a squirrel with loot retreat when it does not reach the next belt, or when that belt is gone", function()
+    for _, is_gone in ipairs({false, true}) do
+      local belt = place_belt(at(3, 0))
+      local record = approach("belt", belt, "steal")
+      record.carrying = {name = "iron-plate", count = 1, quality = "normal"}
+      if is_gone then
+        belt.destroy()
+      end
+
+      update(record, TICK + 100)
+
+      assert.equal("retreat", record.mode)
+      assert.equal(1, record.carrying.count)
+      if belt.valid then
+        belt.destroy()
+      end
+    end
+  end)
+
   it("lets a squirrel act at the edge of a large target", function()
     local record = approach("chest", field.place("storage-tank", at(5, 0)), "inspect")
     record.arrival_distance = 1.6
