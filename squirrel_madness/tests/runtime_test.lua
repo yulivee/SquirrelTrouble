@@ -910,6 +910,38 @@ describe("runtime teleported entities", function()
   end)
 end)
 
+describe("runtime event filters", function()
+  ---@param event defines.events
+  ---@return table<string, true>
+  local function names_in_filter(event)
+    local names = {}
+    for _, filter in ipairs(script.get_event_filter(event) or {}) do
+      names[filter.name] = true
+    end
+    return names
+  end
+
+  -- Without a filter, the game calls the handler for every entity in the world.
+  it("lets only the damage of squirrels through", function()
+    assert.same(constants.squirrel_entity_names, names_in_filter(defines.events.on_entity_damaged))
+  end)
+
+  it("lets only the clones of entities with data in storage through", function()
+    local expected = {
+      [constants.names.nut_sapling] = true,
+      [constants.names.nut_tree_harvested] = true,
+      [constants.names.feeder] = true,
+      [constants.names.steel_feeder] = true,
+      [constants.names.stash] = true
+    }
+    for name in pairs(constants.squirrel_entity_names) do
+      expected[name] = true
+    end
+
+    assert.same(expected, names_in_filter(defines.events.on_entity_cloned))
+  end)
+end)
+
 describe("runtime squirrel damage", function()
   before_each(prepare)
   after_each(restore)
