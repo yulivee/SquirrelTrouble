@@ -119,12 +119,15 @@ local squirrel_corpse_name = "squirrel-corpse"
 ---@param filename string
 ---@param animation_speed number
 ---@param draw_as_shadow boolean
+---@param frame_count number
+---@param stripe_height number
+---@param stripe_y number
 ---@return data.RotatedAnimation
-local function squirrel_animation_layer(filename, animation_speed, draw_as_shadow)
+local function squirrel_animation_layer(filename, animation_speed, draw_as_shadow, frame_count, stripe_height, stripe_y)
   local layer = {
     width = 132,
     height = 78,
-    frame_count = 5,
+    frame_count = frame_count,
     direction_count = 16,
     animation_speed = animation_speed,
     shift = util.by_pixel_hr(squirrel_shift_x, squirrel_shift_y),
@@ -133,7 +136,8 @@ local function squirrel_animation_layer(filename, animation_speed, draw_as_shado
       {
         filename = filename,
         width_in_frames = 8,
-        height_in_frames = 10
+        height_in_frames = stripe_height,
+        y = stripe_y
       }
     }
   }
@@ -147,24 +151,29 @@ local function squirrel_animation_layer(filename, animation_speed, draw_as_shado
 end
 
 ---@param animation_speed number
+---@param frame_count number
+---@param stripe_height number
+---@param stripe_y number
 ---@return data.RotatedAnimation
-local function squirrel_animation(animation_speed)
+local function squirrel_animation(animation_speed, frame_count, stripe_height, stripe_y)
   return {
     layers = {
-      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq.png", animation_speed, false),
-      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq_shadow.png", animation_speed, true)
+      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq.png",
+        animation_speed, false, frame_count, stripe_height, stripe_y),
+      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq_shadow.png",
+        animation_speed, true, frame_count, stripe_height, stripe_y)
     }
   }
 end
 
 ---@return data.RotatedAnimation
 local function squirrel_run_animation()
-  return squirrel_animation(0.3)
+  return squirrel_animation(0.3, 5, 10, 0)
 end
 
 ---@return data.RotatedAnimation
 local function squirrel_sitting_animation()
-  return squirrel_animation(0.01)
+  return squirrel_animation(0.01, 1, 2, 10 * 78)
 end
 
 ---@return data.RotatedAnimation
