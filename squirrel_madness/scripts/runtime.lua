@@ -310,6 +310,17 @@ local function register_events(events, handler)
   end
 end
 
+-- An event filter that lets through only entities with these names.
+---@param names string[]
+---@return {filter: "name", name: string}[]
+local function name_filters(names)
+  local filters = {}
+  for _, name in ipairs(names) do
+    filters[#filters + 1] = {filter = "name", name = name}
+  end
+  return filters
+end
+
 function runtime.register()
   debug.install()
 
@@ -323,32 +334,27 @@ function runtime.register()
     defines.events.on_entity_died,
     defines.events.script_raised_destroy
   }, on_entity_removed)
-  script.on_event(defines.events.on_entity_damaged, on_squirrel_damaged, {
-    {filter = "name", name = constants.names.squirrel},
-    {filter = "name", name = constants.names.squirrel_sitting}
-  })
+  script.on_event(defines.events.on_entity_damaged, on_squirrel_damaged, name_filters(constants.squirrel_entity_name_list))
   register_events({
     defines.events.on_built_entity,
     defines.events.on_robot_built_entity,
     defines.events.script_raised_built,
     defines.events.script_raised_revive
   }, on_entity_created)
-  script.on_event(defines.events.on_entity_cloned, on_entity_cloned, {
-    {filter = "name", name = constants.names.nut_sapling},
-    {filter = "name", name = constants.names.nut_tree_harvested},
-    {filter = "name", name = constants.names.feeder},
-    {filter = "name", name = constants.names.steel_feeder},
-    {filter = "name", name = constants.names.stash},
-    {filter = "name", name = constants.names.squirrel},
-    {filter = "name", name = constants.names.squirrel_panicked},
-    {filter = "name", name = constants.names.squirrel_sitting}
-  })
-  script.on_event(defines.events.script_raised_teleported, on_entity_teleported, {
-    {filter = "name", name = constants.names.nut_sapling},
-    {filter = "name", name = constants.names.nut_tree_harvested},
-    {filter = "name", name = constants.names.feeder},
-    {filter = "name", name = constants.names.steel_feeder}
-  })
+  script.on_event(defines.events.on_entity_cloned, on_entity_cloned, name_filters({
+    constants.names.nut_sapling,
+    constants.names.nut_tree_harvested,
+    constants.names.feeder,
+    constants.names.steel_feeder,
+    constants.names.stash,
+    table.unpack(constants.squirrel_entity_name_list)
+  }))
+  script.on_event(defines.events.script_raised_teleported, on_entity_teleported, name_filters({
+    constants.names.nut_sapling,
+    constants.names.nut_tree_harvested,
+    constants.names.feeder,
+    constants.names.steel_feeder
+  }))
   script.on_event(defines.events.on_chunk_generated, on_chunk_generated)
   script.on_event({defines.events.on_surface_deleted, defines.events.on_surface_cleared}, on_surface_emptied)
   script.on_event(defines.events.on_player_changed_position, on_player_changed_position)

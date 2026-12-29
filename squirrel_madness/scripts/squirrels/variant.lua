@@ -9,10 +9,14 @@ local target_ops = require("scripts.squirrels.target")
 ---@param orientation number
 ---@return LuaEntity?
 local function create_variant_entity(entity, name, orientation)
+  -- Set the initial facing before rendering. Writing orientation after creation
+  -- eases the sprite toward it from north at the unit's normal turning speed.
   local replacement = entity.surface.create_entity({
     name = name,
     position = entity.position,
+    direction = render_ops.orientation_to_direction(orientation),
     force = entity.force,
+    quality = entity.quality,
     create_build_effect_smoke = false,
     spawn_decorations = false
   })
@@ -23,6 +27,17 @@ local function create_variant_entity(entity, name, orientation)
   replacement.health = math.min(entity.health or replacement.health --[[@as number]], replacement.max_health or replacement.health)
   replacement.orientation = orientation
   return replacement
+end
+
+-- A player who has selected the old entity gets the new one.
+---@param entity LuaEntity
+---@param replacement LuaEntity
+local function move_selection(entity, replacement)
+  for _, player in ipairs(game.connected_players) do
+    if player.selected == entity then
+      player.selected = replacement
+    end
+  end
 end
 
 ---@param record SquirrelRecord?
@@ -52,6 +67,7 @@ local function ensure_entity_variant(record, desired_name, direction)
   end
 
   record_ops.replace_record_entity(record, replacement)
+  move_selection(entity, replacement)
   entity.destroy()
   render_ops.sync_render(record, replacement)
   return replacement

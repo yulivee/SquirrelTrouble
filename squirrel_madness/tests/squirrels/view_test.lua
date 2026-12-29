@@ -3,6 +3,7 @@
 -- overlay state of the squirrels package.
 
 local constants = require("scripts.constants")
+local modes = require("scripts.squirrels.modes")
 local regions = require("scripts.regions.module")
 local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
@@ -68,6 +69,16 @@ describe("squirrels.view", function()
     assert.equal(snapshot.region_y, overlay.region_y)
     assert.equal(snapshot.mode, overlay.mode)
     assert.same(snapshot.home_position, overlay.home_position)
+  end)
+
+  it("reports sitting away from a belt without reporting a belt pose", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+    modes.enter_idle(storage.squirrels[squirrel_id], entity, game.tick)
+
+    local snapshot = squirrels.snapshot(squirrel_id)
+    assert.equal(constants.names.squirrel_sitting, snapshot.entity_name)
+    assert.is_false(snapshot.belt_riding)
+    assert.is_false(snapshot.belt_pose_render)
   end)
 
   it("returns no snapshot for a squirrel that is gone but still has a record", function()

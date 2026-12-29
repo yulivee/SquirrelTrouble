@@ -30,6 +30,15 @@ describe("squirrels.render submodule", function()
     assert.equal(0.75, render_ops.direction_to_orientation(defines.direction.west))
   end)
 
+  it("maps an orientation to the nearest of the 16 directions", function()
+    assert.equal(defines.direction.north, render_ops.orientation_to_direction(0))
+    assert.equal(defines.direction.northeast, render_ops.orientation_to_direction(0.125))
+    assert.equal(defines.direction.west, render_ops.orientation_to_direction(0.75))
+    assert.equal(defines.direction.east, render_ops.orientation_to_direction(0.22))
+    assert.equal(defines.direction.east, render_ops.orientation_to_direction(0.28))
+    assert.equal(defines.direction.north, render_ops.orientation_to_direction(0.99))
+  end)
+
   it("draws a carried-item sprite and a count label", function()
     local record = ({carrying = {name = constants.names.nut, count = 6}}) --[[@as SquirrelRecord]]
 

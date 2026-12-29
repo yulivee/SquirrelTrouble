@@ -72,7 +72,7 @@ function M.snapshot(squirrel_id)
     intent = record.intent,
     destination = record.destination and position_ops.clone(record.destination) or nil,
     belt_riding = record.belt_ride ~= nil,
-    belt_pose_render = entity.name == constants.names.squirrel_sitting,
+    belt_pose_render = record.belt_ride ~= nil and entity.name ~= constants.names.squirrel,
     feared_player_index = record.feared_player_index,
     fear_until_tick = record.fear_until_tick,
     fear_position = record.fear_position and position_ops.clone(record.fear_position) or nil,

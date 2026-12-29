@@ -910,6 +910,38 @@ describe("runtime teleported entities", function()
   end)
 end)
 
+describe("runtime event filters", function()
+  ---@param event defines.events
+  ---@return table<string, true>
+  local function names_in_filter(event)
+    local names = {}
+    for _, filter in ipairs(script.get_event_filter(event) or {}) do
+      names[filter.name] = true
+    end
+    return names
+  end
+
+  -- Without a filter, the game calls the handler for every entity in the world.
+  it("lets only the damage of squirrels through", function()
+    assert.same(constants.squirrel_entity_names, names_in_filter(defines.events.on_entity_damaged))
+  end)
+
+  it("lets only the clones of entities with data in storage through", function()
+    local expected = {
+      [constants.names.nut_sapling] = true,
+      [constants.names.nut_tree_harvested] = true,
+      [constants.names.feeder] = true,
+      [constants.names.steel_feeder] = true,
+      [constants.names.stash] = true
+    }
+    for name in pairs(constants.squirrel_entity_names) do
+      expected[name] = true
+    end
+
+    assert.same(expected, names_in_filter(defines.events.on_entity_cloned))
+  end)
+end)
+
 describe("runtime squirrel damage", function()
   before_each(prepare)
   after_each(restore)
@@ -940,13 +972,13 @@ describe("runtime squirrel damage", function()
     assert.same({["rough-handling"] = 1}, incidents_by_kind())
   end)
 
-  it("reports rough handling of a sitting squirrel", function()
-    local sitting = spawn(constants.names.squirrel_sitting, at(5, 0))
-
-    sitting.damage(1, player().force, "physical", nil, player().character)
-
-    assert.same({["rough-handling"] = 1}, incidents_by_kind())
-  end)
+  for _, name in ipairs(constants.squirrel_entity_name_list) do
+    it("reports rough handling of " .. name, function()
+      local squirrel = spawn(name, at(5, 0))
+      squirrel.damage(1, player().force, "physical", nil, player().character)
+      assert.same({["rough-handling"] = 1}, incidents_by_kind())
+    end)
+  end
 
   it("reports a deadly hit as a kill only", function()
     hurt_by(player().character, player().character, 10000)

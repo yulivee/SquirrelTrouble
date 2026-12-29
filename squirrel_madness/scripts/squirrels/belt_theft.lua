@@ -1,4 +1,4 @@
--- A squirrel sits on a belt and rides along: it inspects the belt, or it steals from it.
+-- A squirrel rides a belt to inspect it or to steal from it.
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
@@ -10,11 +10,13 @@ local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local render_ops = require("scripts.squirrels.render")
 local state_ops = require("scripts.squirrels.state")
+local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
+local variant_ops = require("scripts.squirrels.variant")
 
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set
--- them first. Returns the current entity, because the squirrel now has its sitting variant.
+-- them first. Returns the entity in its inspection or theft pose.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
@@ -65,6 +67,41 @@ local function wait_for_next_grab(record, entity, tick)
   record.intent = "steal"
   record.action_due_tick = tick + constants.squirrel_belt_grab_interval
   movement_ops.stop_entity(entity)
+end
+
+-- How long the squirrel reaches out before it grabs.
+local REACH_TICKS = 5
+
+-- The squirrel grabs only in ticks that are multiples of squirrel_update_interval, so the next grab can be
+-- later than action_due_tick.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@return string
+local function theft_pose(record, entity, tick)
+  local due_tick = math.max(record.action_due_tick, tick)
+  local next_grab_tick = math.ceil(due_tick / constants.squirrel_update_interval) * constants.squirrel_update_interval
+  if tick >= next_grab_tick - REACH_TICKS then
+    return constants.names.squirrel_belt_reaching
+  end
+  if entity.name == constants.names.squirrel_belt_holding and tick < record.action_due_tick then
+    return constants.names.squirrel_belt_holding
+  end
+  return constants.names.squirrel_belt_crouching
+end
+
+-- Call it in every tick, after advance_active_belt_riders, which removes the rides that have ended.
+---@param tick integer
+local function update_theft_poses(tick)
+  for squirrel_id in pairs(storage_ops.get_active_belt_riders()) do
+    local record, entity = storage_ops.find_squirrel(squirrel_id)
+    if record and entity and record.intent ~= "inspect" then
+      local pose = theft_pose(record, entity, tick)
+      if entity.name ~= pose then
+        movement_ops.stop_entity(variant_ops.ensure_entity_variant(record, pose))
+      end
+    end
+  end
 end
 
 ---@param record SquirrelRecord
@@ -188,11 +225,15 @@ local function perform_belt_theft(record, entity, tick)
     return
   end
 
+  if record.belt_ride then
+    entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel_belt_holding) or entity
+  end
   wait_for_next_grab(record, entity, tick)
 end
 
 return {
   start_belt_block = start_belt_block,
+  update_theft_poses = update_theft_poses,
   finish_belt_inspection = finish_belt_inspection,
   perform_belt_theft = perform_belt_theft
 }

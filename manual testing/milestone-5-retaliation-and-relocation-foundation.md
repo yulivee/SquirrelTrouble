@@ -38,7 +38,7 @@ Preconditions:
 Setup shortcut:
 
 ```lua
-/c local p=game.player local e=p.selected if e and (e.name=="squirrel" or e.name=="squirrel-sitting") then game.print("Before: "..tostring(e.health)) e.damage(1,p.force,nil,p.character,p.character) game.print("After: "..tostring(e.health)) else game.print("Select a squirrel first.") end
+/c local p=game.player local e=p.selected if e and e.type=="unit" and e.name:find("^squirrel") then game.print("Before: "..tostring(e.health)) e.damage(1,p.force,nil,p.character,p.character) game.print("After: "..tostring(e.health)) else game.print("Select a squirrel first.") end
 ```
 
 Checklist:

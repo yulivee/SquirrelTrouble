@@ -116,55 +116,58 @@ local squirrel_corpse_scale = squirrel_scale * 0.5
 local squirrel_shadow_tint = {r = 0, g = 0, b = 0, a = 1}
 local squirrel_corpse_name = "squirrel-corpse"
 
----@param filename string
----@param animation_speed number
----@param draw_as_shadow boolean
+local squirrel_frame_width = 132
+local squirrel_frame_height = 78
+
+-- Where an animation is in a sheet. The frames fill whole rows, up to eight in each.
+---@class SquirrelSheet
+---@field name string the file without ".png"; the shadow is in the same place of "<name>_shadow.png"
+---@field first_row integer counted from 0
+---@field frame_count integer
+---@field direction_count integer
+---@field animation_speed number
+
+---@param sheet SquirrelSheet
+---@param file_suffix string
 ---@return data.RotatedAnimation
-local function squirrel_animation_layer(filename, animation_speed, draw_as_shadow)
-  local layer = {
-    width = 132,
-    height = 78,
-    frame_count = 5,
-    direction_count = 16,
-    animation_speed = animation_speed,
+local function squirrel_animation_layer(sheet, file_suffix)
+  local columns = math.min(8, sheet.direction_count)
+  return {
+    width = squirrel_frame_width,
+    height = squirrel_frame_height,
+    frame_count = sheet.frame_count,
+    direction_count = sheet.direction_count,
+    animation_speed = sheet.animation_speed,
     shift = util.by_pixel_hr(squirrel_shift_x, squirrel_shift_y),
     scale = squirrel_scale,
     stripes = {
       {
-        filename = filename,
-        width_in_frames = 8,
-        height_in_frames = 10
+        filename = "__squirrel_madness__/graphics/entities/squirrel/" .. sheet.name .. file_suffix .. ".png",
+        width_in_frames = columns,
+        height_in_frames = (sheet.frame_count * sheet.direction_count / columns) --[[@as integer]],
+        y = sheet.first_row * squirrel_frame_height
       }
     }
   }
-
-  if draw_as_shadow then
-    layer.draw_as_shadow = true
-    layer.tint = squirrel_shadow_tint
-  end
-
-  return layer
 end
 
----@param animation_speed number
+---@param sheet SquirrelSheet
 ---@return data.RotatedAnimation
-local function squirrel_animation(animation_speed)
-  return {
-    layers = {
-      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq.png", animation_speed, false),
-      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq_shadow.png", animation_speed, true)
-    }
-  }
+local function squirrel_animation(sheet)
+  local shadow = squirrel_animation_layer(sheet, "_shadow")
+  shadow.draw_as_shadow = true
+  shadow.tint = squirrel_shadow_tint
+  return {layers = {squirrel_animation_layer(sheet, ""), shadow}}
 end
 
 ---@return data.RotatedAnimation
 local function squirrel_run_animation()
-  return squirrel_animation(0.3)
+  return squirrel_animation({name = "sq", first_row = 0, frame_count = 5, direction_count = 16, animation_speed = 0.3})
 end
 
 ---@return data.RotatedAnimation
 local function squirrel_sitting_animation()
-  return squirrel_animation(0.01)
+  return squirrel_animation({name = "sq", first_row = 10, frame_count = 1, direction_count = 16, animation_speed = 0.01})
 end
 
 ---@return data.RotatedAnimation
@@ -500,6 +503,19 @@ sitting_squirrel.localised_name = {"entity-name.squirrel"}
 sitting_squirrel.localised_description = {"entity-description.squirrel"}
 sitting_squirrel.hidden = true
 
+---@param name string
+---@param row integer
+---@return data.UnitPrototype
+local function belt_thief_variant(name, row)
+  local prototype = table.deepcopy(sitting_squirrel)
+  prototype.name = name
+  prototype.run_animation = squirrel_animation({
+    name = "sq_belt_theft", first_row = row, frame_count = 1, direction_count = 4, animation_speed = 0.01
+  })
+  prototype.attack_parameters.animation = table.deepcopy(prototype.run_animation)
+  return prototype
+end
+
 local nut_tree_asset_path = "__squirrel_madness__/graphics/entities/tree/nut-tree/"
 local nut_tree_visual_scale = 1.5
 
@@ -630,6 +646,9 @@ data:extend({
   squirrel,
   panicked_squirrel,
   sitting_squirrel,
+  belt_thief_variant(constants.names.squirrel_belt_crouching, 0),
+  belt_thief_variant(constants.names.squirrel_belt_reaching, 1),
+  belt_thief_variant(constants.names.squirrel_belt_holding, 2),
   nut_tree_stump,
   nut_tree,
   harvested_nut_tree,
