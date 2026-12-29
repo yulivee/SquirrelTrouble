@@ -686,7 +686,7 @@ describe("squirrels.population relocation", function()
     local belt = theft_scene.place("transport-belt", {x = theft_scene.BELT_ORIGIN.x + 2, y = theft_scene.BELT_ORIGIN.y})
     belt_theft.start_belt_block(record, record.entity, belt, game.tick)
     record.feeder_nibbles_remaining = 2
-    assert.equal(constants.names.squirrel_sitting, record.entity.name)
+    assert.equal(constants.names.squirrel_belt_crouching, record.entity.name)
 
     local coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN)
     assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, game.tick))

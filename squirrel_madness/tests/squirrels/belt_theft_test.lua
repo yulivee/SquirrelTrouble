@@ -152,8 +152,9 @@ describe("squirrels.belt_theft", function()
   end
 
   for _, case in ipairs({
-    {name = "steal", duration = constants.squirrel_belt_block_duration, wait = 0},
-    {name = "inspect", intent = "inspect", duration = constants.squirrel_belt_inspect_duration, wait = constants.squirrel_belt_inspect_duration}
+    {name = "steal", pose = constants.names.squirrel_belt_crouching, duration = constants.squirrel_belt_block_duration, wait = 0},
+    {name = "inspect", pose = constants.names.squirrel_sitting, intent = "inspect",
+      duration = constants.squirrel_belt_inspect_duration, wait = constants.squirrel_belt_inspect_duration}
   }) do
     it("puts a squirrel on a belt to " .. case.name, function()
       local belt = place_plates({})
@@ -168,7 +169,7 @@ describe("squirrels.belt_theft", function()
       local entity = belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
 
       assert.equal(entity, record.entity)
-      assert.equal(constants.names.squirrel_sitting, entity.name)
+      assert.equal(case.pose, entity.name)
       assert.equal(defines.command.stop, entity.commandable.command.type)
       assert.equal("blocking", record.mode)
       assert.equal(case.name, record.intent)
@@ -186,6 +187,48 @@ describe("squirrels.belt_theft", function()
       assert.is_nil(record.excursion_intent)
     end)
   end
+
+  it("crouches, reaches, and secures loot while staying on the same ride", function()
+    local belt = place_plates({{count = 3}})
+    local record = spawn_thief(belt)
+    local ride = record.belt_ride
+    local crouching = record.entity
+    assert.equal(constants.names.squirrel_belt_crouching, crouching.name)
+    assert.is_true(squirrels.snapshot(record.squirrel_id).belt_pose_render)
+
+    local next_update = FIELD_TICK + constants.squirrel_update_interval
+    squirrels.on_tick(next_update - 6)
+    assert.equal(crouching, record.entity)
+    squirrels.on_tick(next_update - 1)
+
+    local reaching = record.entity
+    assert.is_false(crouching.valid)
+    assert.equal(constants.names.squirrel_belt_reaching, reaching.name)
+    assert.equal(defines.command.stop, reaching.commandable.command.type)
+    assert.equal(3, plate_count(belt))
+    assert.equal(ride, record.belt_ride)
+    assert.equal(record.squirrel_id, squirrels.squirrel_id_for_entity(reaching))
+
+    belt_theft.perform_belt_theft(record, reaching, next_update)
+
+    local holding = record.entity
+    assert.is_false(reaching.valid)
+    assert.equal(constants.names.squirrel_belt_holding, holding.name)
+    assert.equal(ride, record.belt_ride)
+    assert.equal(3, record.carrying.count)
+    assert.is_true(squirrels.snapshot(record.squirrel_id).render_sprite)
+    squirrels.on_tick(next_update + 1)
+    assert.equal(holding, record.entity)
+
+    squirrels.on_tick(record.action_due_tick)
+    assert.equal(constants.names.squirrel_belt_crouching, record.entity.name)
+    assert.equal(ride, record.belt_ride)
+    assert.equal(1, table_size(storage.squirrel_belt_block_counts))
+
+    record.intent = nil -- Older belt rides can represent theft without an intent.
+    squirrels.on_tick(next_update + constants.squirrel_update_interval - 1)
+    assert.equal(constants.names.squirrel_belt_reaching, record.entity.name)
+  end)
 
   -- How far the squirrel sits beside the line of the item, across the direction of the belt.
   ---@param belt LuaEntity

@@ -98,6 +98,10 @@ comparison. Retain the continuous shading and fur texture between them.
      local `y = 55`. Use the haunches to align it horizontally.
    - For a full-sheet slot `i`, the cell origin is
      `x = 132 × (i mod 8)`, `y = 78 × floor(i / 8)`.
+   - The separate belt theft sheets are 528 × 234, using the same 132 × 78
+     cell size and ground line. Rows are crouch, reach, and hold. Columns
+     are N, E, S, W in each row. Keep the braced feet and body pivot aligned
+     so only the grabbing pose changes while the squirrel rides.
 4. Keep body and shadow separate. For a silhouette change, rebuild the
    corresponding shadow in the same frame slot. Project the silhouette onto
    the ground plane, compress its height, and cast it toward the right.

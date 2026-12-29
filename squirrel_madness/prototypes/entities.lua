@@ -122,20 +122,22 @@ local squirrel_corpse_name = "squirrel-corpse"
 ---@param frame_count number
 ---@param stripe_height number
 ---@param stripe_y number
+---@param direction_count number?
 ---@return data.RotatedAnimation
-local function squirrel_animation_layer(filename, animation_speed, draw_as_shadow, frame_count, stripe_height, stripe_y)
+local function squirrel_animation_layer(filename, animation_speed, draw_as_shadow, frame_count, stripe_height, stripe_y, direction_count)
+  direction_count = direction_count or 16
   local layer = {
     width = 132,
     height = 78,
     frame_count = frame_count,
-    direction_count = 16,
+    direction_count = direction_count,
     animation_speed = animation_speed,
     shift = util.by_pixel_hr(squirrel_shift_x, squirrel_shift_y),
     scale = squirrel_scale,
     stripes = {
       {
         filename = filename,
-        width_in_frames = 8,
+        width_in_frames = math.min(8, direction_count),
         height_in_frames = stripe_height,
         y = stripe_y
       }
@@ -509,6 +511,24 @@ sitting_squirrel.localised_name = {"entity-name.squirrel"}
 sitting_squirrel.localised_description = {"entity-description.squirrel"}
 sitting_squirrel.hidden = true
 
+---@param name string
+---@param row integer
+---@return data.UnitPrototype
+local function belt_thief_variant(name, row)
+  local prototype = table.deepcopy(sitting_squirrel)
+  prototype.name = name
+  prototype.run_animation = {
+    layers = {
+      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq_belt_theft.png",
+        0.01, false, 1, 1, row * 78, 4),
+      squirrel_animation_layer("__squirrel_madness__/graphics/entities/squirrel/sq_belt_theft_shadow.png",
+        0.01, true, 1, 1, row * 78, 4)
+    }
+  }
+  prototype.attack_parameters.animation = table.deepcopy(prototype.run_animation)
+  return prototype
+end
+
 local nut_tree_asset_path = "__squirrel_madness__/graphics/entities/tree/nut-tree/"
 local nut_tree_visual_scale = 1.5
 
@@ -639,6 +659,9 @@ data:extend({
   squirrel,
   panicked_squirrel,
   sitting_squirrel,
+  belt_thief_variant(constants.names.squirrel_belt_crouching, 0),
+  belt_thief_variant(constants.names.squirrel_belt_reaching, 1),
+  belt_thief_variant(constants.names.squirrel_belt_holding, 2),
   nut_tree_stump,
   nut_tree,
   harvested_nut_tree,

@@ -39,7 +39,8 @@ local function begin(record, entity, mode, intent, target)
     return variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting) or entity
   end
   if mode == "blocking" and target and target.target_type == "belt" then
-    return variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, target.entity.direction) or entity
+    local name = intent == "inspect" and constants.names.squirrel_sitting or constants.names.squirrel_belt_crouching
+    return variant_ops.ensure_entity_variant(record, name, target.entity.direction) or entity
   end
   return variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
 end

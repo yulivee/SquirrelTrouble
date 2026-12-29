@@ -6,6 +6,7 @@ local storage_ops = require("scripts.squirrels.storage")
 local lifecycle = require("scripts.squirrels.lifecycle")
 local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
+local belt_theft = require("scripts.squirrels.belt_theft")
 local debug_ops = require("scripts.squirrels.debug")
 local view_ops = require("scripts.squirrels.view")
 local population_ops = require("scripts.squirrels.population")
@@ -88,7 +89,7 @@ end
 -- for the update interval, and a squirrel whose fear has just ended can be updated again in the same tick.
 ---@param tick integer
 function squirrels.on_tick(tick)
-  belt_ops.advance_active_belt_riders(tick)
+  belt_ops.advance_active_belt_riders(tick, belt_theft.update_theft_pose)
   remove_vanished_squirrels(tick)
   update_each_squirrel(decisions.update_fleeing_squirrel, tick)
 

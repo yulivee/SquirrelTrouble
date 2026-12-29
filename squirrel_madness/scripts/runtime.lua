@@ -325,7 +325,10 @@ function runtime.register()
   }, on_entity_removed)
   script.on_event(defines.events.on_entity_damaged, on_squirrel_damaged, {
     {filter = "name", name = constants.names.squirrel},
-    {filter = "name", name = constants.names.squirrel_sitting}
+    {filter = "name", name = constants.names.squirrel_sitting},
+    {filter = "name", name = constants.names.squirrel_belt_crouching},
+    {filter = "name", name = constants.names.squirrel_belt_reaching},
+    {filter = "name", name = constants.names.squirrel_belt_holding}
   })
   register_events({
     defines.events.on_built_entity,
@@ -341,7 +344,10 @@ function runtime.register()
     {filter = "name", name = constants.names.stash},
     {filter = "name", name = constants.names.squirrel},
     {filter = "name", name = constants.names.squirrel_panicked},
-    {filter = "name", name = constants.names.squirrel_sitting}
+    {filter = "name", name = constants.names.squirrel_sitting},
+    {filter = "name", name = constants.names.squirrel_belt_crouching},
+    {filter = "name", name = constants.names.squirrel_belt_reaching},
+    {filter = "name", name = constants.names.squirrel_belt_holding}
   })
   script.on_event(defines.events.script_raised_teleported, on_entity_teleported, {
     {filter = "name", name = constants.names.nut_sapling},

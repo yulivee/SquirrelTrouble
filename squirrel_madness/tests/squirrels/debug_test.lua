@@ -397,7 +397,7 @@ describe("squirrels.debug", function()
 
       local squirrel = squirrels.debug_report(surface().index, TICK).squirrels[1]
 
-      assert.equal(constants.names.squirrel_sitting, squirrel.entity_name)
+      assert.equal(constants.names.squirrel_belt_holding, squirrel.entity_name)
       assert.equal("blocking", squirrel.mode)
       assert.equal("steal", squirrel.intent)
       assert.equal("iron-plate", squirrel.carrying)

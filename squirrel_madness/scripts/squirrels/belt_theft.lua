@@ -1,4 +1,4 @@
--- A squirrel sits on a belt and rides along: it inspects the belt, or it steals from it.
+-- A squirrel rides a belt to inspect it or to steal from it.
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
@@ -12,9 +12,10 @@ local render_ops = require("scripts.squirrels.render")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
+local variant_ops = require("scripts.squirrels.variant")
 
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set
--- them first. Returns the current entity, because the squirrel now has its sitting variant.
+-- them first. Returns the entity in its inspection or theft pose.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
@@ -65,6 +66,29 @@ local function wait_for_next_grab(record, entity, tick)
   record.intent = "steal"
   record.action_due_tick = tick + constants.squirrel_belt_grab_interval
   movement_ops.stop_entity(entity)
+end
+
+-- Match the existing decision cadence so the reach leads into the next attempt.
+local REACH_TICKS = 5
+
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+local function update_theft_pose(record, entity, tick)
+  if record.intent == "inspect" then
+    return
+  end
+  local due = math.max(record.action_due_tick, tick)
+  local next_grab = math.ceil(due / constants.squirrel_update_interval) * constants.squirrel_update_interval
+  local name = constants.names.squirrel_belt_crouching
+  if tick >= next_grab - REACH_TICKS then
+    name = constants.names.squirrel_belt_reaching
+  elseif entity.name == constants.names.squirrel_belt_holding and tick < record.action_due_tick then
+    return
+  end
+  if entity.name ~= name then
+    movement_ops.stop_entity(variant_ops.ensure_entity_variant(record, name))
+  end
 end
 
 ---@param record SquirrelRecord
@@ -184,11 +208,15 @@ local function perform_belt_theft(record, entity, tick)
     return
   end
 
+  if record.belt_ride then
+    entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel_belt_holding) or entity
+  end
   wait_for_next_grab(record, entity, tick)
 end
 
 return {
   start_belt_block = start_belt_block,
+  update_theft_pose = update_theft_pose,
   finish_belt_inspection = finish_belt_inspection,
   perform_belt_theft = perform_belt_theft
 }

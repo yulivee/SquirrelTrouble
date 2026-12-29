@@ -335,7 +335,8 @@ local function remove_belt_item(belt_entity, item_name, count, quality)
 end
 
 ---@param tick integer
-local function advance_active_belt_riders(tick)
+---@param update_pose (fun(record: SquirrelRecord, entity: LuaEntity, tick: integer))?
+local function advance_active_belt_riders(tick, update_pose)
   for squirrel_id in pairs(storage_ops.get_active_belt_riders()) do
     local record, entity = storage_ops.find_squirrel(squirrel_id)
 
@@ -347,7 +348,9 @@ local function advance_active_belt_riders(tick)
       and record.target.target_type == "belt"
       and record.belt_ride
     then
-      advance_belt_ride(record, entity, tick)
+      if advance_belt_ride(record, entity, tick) and update_pose then
+        update_pose(record, entity, tick)
+      end
     elseif record then
       clear_belt_ride(record)
     else
