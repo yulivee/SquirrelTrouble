@@ -38,9 +38,9 @@ local function spawn_busy_squirrel()
   record.feeder_nibbles_remaining = 2
   excursion.set_excursion_focus(record, target_ops.serialize_target(feeder, "feeder", constants.names.nut, 1), "feed")
   stash_ops.set_record_stash(record, STASH_ID)
-  belt_ops.begin_belt_ride(record, record.entity, belt, TICK - 100)
+  belt_ops.begin_belt_ride(record, record.entity, belt, belt_ops.free_place(belt, 1))
   variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt.direction)
-  assert.equal(1, table_size(storage.squirrel_belt_block_counts))
+  assert.is_number(record.belt_ride.placeholder_id)
 
   return record, belt
 end
@@ -84,7 +84,7 @@ end
 ---@param record SquirrelRecord
 local function assert_left_the_belt(record)
   assert.is_nil(record.belt_ride)
-  assert.same({}, storage.squirrel_belt_block_counts)
+  assert.same({}, storage.squirrel_active_belt_riders)
   assert.is_nil(record.feeder_nibbles_remaining)
 end
 

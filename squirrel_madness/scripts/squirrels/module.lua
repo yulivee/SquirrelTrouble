@@ -8,6 +8,7 @@ local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
 local debug_ops = require("scripts.squirrels.debug")
 local view_ops = require("scripts.squirrels.view")
+local placeholder_ops = require("scripts.squirrels.placeholder")
 local population_ops = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
@@ -31,9 +32,9 @@ end
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
-squirrels.forget_expired_targets = cooldowns.forget_expired_targets
+squirrels.remove_placeholder_from_mined = placeholder_ops.remove_from_inventory
 
-squirrels.forget_unused_belt_blocks = belt_ops.forget_unused_belt_blocks
+squirrels.forget_expired_targets = cooldowns.forget_expired_targets
 
 squirrels.normalize_entity_variants = variant_ops.normalize_entity_variants
 
@@ -185,6 +186,6 @@ squirrels.debug_target_for_squirrel = debug_ops.debug_target_for_squirrel
 squirrels.debug_report = debug_ops.debug_report
 squirrels.debug_state_for_position = debug_ops.debug_state_for_position
 squirrels.debug_item_desirability = debug_ops.debug_item_desirability
-squirrels.debug_belt_block_count = debug_ops.debug_belt_block_count
+squirrels.debug_blocked_place_count = debug_ops.debug_blocked_place_count
 
 return squirrels

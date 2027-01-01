@@ -24,7 +24,7 @@ local target_ops = require("scripts.squirrels.target")
 ---@field mode SquirrelMode
 ---@field intent SquirrelIntent? nil in the mode "blocking" means "steal"
 ---@field target SquirrelTarget?
----@field carrying SquirrelLoot?
+---@field carrying CarriedItems?
 ---@field destination MapPosition.struct?
 ---@field arrival_distance number?
 ---@field excursion_target SquirrelTarget?

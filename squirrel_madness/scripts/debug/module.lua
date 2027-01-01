@@ -389,8 +389,8 @@ function module.install()
     ---@param x number
     ---@param y number
     ---@return integer
-    debug_get_belt_block_count = function(surface_index, x, y)
-      return squirrels.debug_belt_block_count(surface_index, {x = x, y = y})
+    debug_get_blocked_place_count = function(surface_index, x, y)
+      return squirrels.debug_blocked_place_count(surface_index, {x = x, y = y})
     end,
     ---@param squirrel_id integer
     ---@return SquirrelSnapshot?

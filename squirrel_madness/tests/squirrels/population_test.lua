@@ -698,7 +698,7 @@ describe("squirrels.population relocation", function()
     assert.is_nil(record.belt_ride)
     assert.is_nil(record.blocking_until_tick)
     assert.is_nil(record.feeder_nibbles_remaining)
-    assert.same({}, storage.squirrel_belt_block_counts)
+    assert.same({}, storage.squirrel_active_belt_riders)
   end)
 
   it("lets a scared squirrel stay calm at its first decision in the new home", function()

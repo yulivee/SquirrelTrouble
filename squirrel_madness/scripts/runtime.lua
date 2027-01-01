@@ -78,7 +78,6 @@ local function on_periodic_refresh()
   incidents.forget_expired_rough_handling(game.tick)
   incidents.forget_expired_incidents(game.tick)
   regions.forget_expired_events(game.tick)
-  squirrels.forget_unused_belt_blocks()
   regions.refresh_active_regions(true)
 end
 
@@ -106,6 +105,10 @@ end
 
 ---@param event EntityRemovedEvent
 local function on_entity_removed(event)
+  -- A mined belt gives its items to the player or the robot, but the placeholder must not go with them. This comes
+  -- first, because the code below returns early and does not handle belts.
+  squirrels.remove_placeholder_from_mined(event.buffer)
+
   local entity = event.entity
   if not (entity and entity.valid) then
     return

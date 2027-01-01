@@ -15,5 +15,17 @@ data:extend({
       type = "research",
       technology = "logistics"
     }
+  },
+  {
+    type = "tips-and-tricks-item",
+    name = "count-squirrels-on-belts",
+    tag = "[entity=squirrel]",
+    category = "squirrel-madness",
+    order = "b",
+    -- This technology unlocks the combinators.
+    trigger = {
+      type = "research",
+      technology = "circuit-network"
+    }
   }
 })

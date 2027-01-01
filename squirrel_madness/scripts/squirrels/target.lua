@@ -10,7 +10,7 @@ for _, belt_type in ipairs(M.BELT_TYPE_LIST) do
   M.BELT_TYPES[belt_type] = true
 end
 
--- The storage key of a target entity, for target cooldowns and belt block counts.
+-- The storage key of a target entity, for target cooldowns.
 ---@param entity LuaEntity
 ---@return string
 function M.target_key(entity)

@@ -13,6 +13,100 @@ local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
 
+-- Without loot, the squirrel can take any quality. Loot from a save of an older version has no
+-- quality and is normal.
+---@param record SquirrelRecord
+---@return string?
+local function loot_quality(record)
+  return record.carrying and (record.carrying.quality or "normal") or nil
+end
+
+-- Another squirrel of the region can have stolen since this one set out, or a feeder now protects the belt.
+---@param record SquirrelRecord
+---@param belt_entity LuaEntity
+---@param tick integer
+---@return boolean
+local function may_steal(record, belt_entity, tick)
+  return (record.carrying ~= nil or cooldowns.theft_is_available(record, tick))
+    and not feeders.find_protecting_feeder(record.surface_index, belt_entity.position)
+end
+
+-- The first loot starts the wait for the next theft.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param item_name string
+---@param count integer
+---@param quality string?
+---@param tick integer
+local function take_loot(record, entity, item_name, count, quality, tick)
+  local is_first = not record.carrying
+  carrying_ops.set_carrying(record, entity, item_name, count, quality)
+  if is_first then
+    cooldowns.note_theft(record, tick)
+  end
+end
+
+-- The squirrel can give back the ammo or durability of an item, but no other extra data, such as the equipment in an
+-- armor.
+---@param stack LuaItemStack
+---@return boolean
+local function can_be_given_back(stack)
+  return stack.item == nil or (stack.is_ammo or stack.is_tool) and not stack.grid
+end
+
+-- The place of the item that a thief wants, or a free place when the belt has none or the thief may not steal now.
+---@param record SquirrelRecord
+---@param belt_entity LuaEntity
+---@param line_index integer
+---@param tick integer
+---@return BeltPlace?
+local function place_for_thief(record, belt_entity, line_index, tick)
+  local item_name = record.target.item_name
+  local capacity = item_name and carrying_ops.carrying_remaining_capacity(record, item_name) or 0
+  local quality = loot_quality(record)
+  local wanted = may_steal(record, belt_entity, tick) and belt_ops.item_place(belt_entity, line_index, function(stack)
+    return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity
+  end)
+  return wanted or belt_ops.free_place(belt_entity, line_index)
+end
+
+-- A free place, or the place of an item only when the belt has none.
+---@param record SquirrelRecord
+---@param belt_entity LuaEntity
+---@param line_index integer
+---@return BeltPlace?
+local function place_for_visitor(record, belt_entity, line_index)
+  return belt_ops.free_place(belt_entity, line_index)
+    or not record.carrying and belt_ops.item_place(belt_entity, line_index, can_be_given_back)
+    or nil
+end
+
+-- The squirrel takes the item in its place. Only for a thief it is loot. Every other squirrel puts it back when it
+-- leaves.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param belt_entity LuaEntity
+---@param tick integer
+local function sit_down(record, entity, belt_entity, tick)
+  local line_index = record.target.line_index or 1
+  local place ---@type BeltPlace?
+  local item_from_place ---@type CarriedItems?
+  if record.intent == "steal" then
+    place = place_for_thief(record, belt_entity, line_index, tick)
+    if place and place.stack then
+      take_loot(record, entity, place.stack.name, place.stack.count, place.stack.quality.name, tick)
+    end
+  else
+    place = place_for_visitor(record, belt_entity, line_index)
+    item_from_place = place and place.stack and carrying_ops.copy_items(place.stack) or nil
+  end
+
+  if place and place.stack then
+    place.stack.clear()
+  end
+  belt_ops.begin_belt_ride(record, entity, belt_entity, place, item_from_place)
+end
+
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set
 -- them first. Returns the current entity, because the squirrel now has its sitting variant.
 ---@param record SquirrelRecord
@@ -32,7 +126,7 @@ local function start_belt_block(record, entity, belt_entity, tick)
   )
   record.action_due_tick = intent == "inspect" and record.blocking_until_tick or tick
   record.next_decision_tick = tick + constants.squirrel_decision_interval
-  belt_ops.begin_belt_ride(record, entity, belt_entity, tick)
+  sit_down(record, entity, belt_entity, tick)
   movement_ops.stop_entity(entity)
   render_ops.sync_render(record, entity)
   return entity
@@ -48,14 +142,6 @@ local function finish_belt_inspection(record, entity, tick)
   end
 
   modes.send_home(record, entity, tick)
-end
-
--- Without loot, the squirrel can take any quality. Loot from a save of an older version has no
--- quality and is normal.
----@param record SquirrelRecord
----@return string?
-local function loot_quality(record)
-  return record.carrying and (record.carrying.quality or "normal") or nil
 end
 
 ---@param record SquirrelRecord
@@ -135,11 +221,7 @@ local function grab_items(record, entity, belt_entity, item_name, capacity, tick
     return false
   end
 
-  local is_first_grab = not record.carrying
-  carrying_ops.set_carrying(record, entity, item_name, removed, quality)
-  if is_first_grab then
-    cooldowns.note_theft(record, tick)
-  end
+  take_loot(record, entity, item_name, removed, quality, tick)
   return true
 end
 
@@ -183,7 +265,8 @@ local function perform_belt_theft(record, entity, tick)
     return
   end
 
-  if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then
+  local has_hopped_off = record.belt_ride and record.belt_ride.has_hopped_off
+  if has_hopped_off or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then
     finish_theft(record, entity, belt_entity, tick)
     return
   end

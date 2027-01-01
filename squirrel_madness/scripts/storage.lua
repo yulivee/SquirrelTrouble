@@ -71,8 +71,7 @@ local TABLES = {
   feeder_selection_overlays = keep,
   squirrel_selection_overlays = keep,
   squirrel_selection_locks = keep,
-  squirrel_active_belt_riders = keep,
-  squirrel_belt_block_counts = keep
+  squirrel_active_belt_riders = keep
 }
 
 local NUMBERS = {
@@ -92,7 +91,8 @@ local REMOVED = {
   "survey_station_panels",
   "squirrel_selection_panels",
   "squirrel_step_feedback",
-  "squirrel_ignored_removals"
+  "squirrel_ignored_removals",
+  "squirrel_belt_block_counts"
 }
 
 function storage_lib.ensure()

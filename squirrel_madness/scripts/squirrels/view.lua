@@ -5,6 +5,7 @@ local constants = require("scripts.constants")
 local intent_ops = require("scripts.squirrels.intent")
 local position_ops = require("scripts.squirrels.position")
 local record_ops = require("scripts.squirrels.record")
+local render_ops = require("scripts.squirrels.render")
 local storage_ops = require("scripts.squirrels.storage")
 local state_ops = require("scripts.squirrels.state")
 
@@ -45,11 +46,8 @@ local M = {}
 ---@param record SquirrelRecord
 ---@return {name: string, count: integer}?
 local function carried_item(record)
-  if not record.carrying then
-    return nil
-  end
-
-  return {name = record.carrying.name, count = record.carrying.count}
+  local items = render_ops.visible_items(record)
+  return items and {name = items.name, count = items.count}
 end
 
 ---@param squirrel_id integer

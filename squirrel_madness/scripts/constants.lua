@@ -107,8 +107,10 @@ constants.squirrel_belt_block_duration = 60 * 6
 constants.squirrel_belt_inspect_duration = 60 * 5
 constants.squirrel_belt_grab_interval = 10
 constants.squirrel_belt_grab_amount = 5
--- How far from the edge of a belt a squirrel sits down, and stops when no belt follows.
+-- How far from the edge of a belt a squirrel sits down, and where it hops off when no belt follows.
 constants.squirrel_belt_ride_edge_distance = 0.15
+-- Half of the length that an item takes on a belt.
+constants.squirrel_belt_place_search_step = 0.125
 -- How many times faster than the belt a squirrel can move to get to its place on the belt.
 constants.squirrel_belt_ride_catch_up = 2
 constants.squirrel_curious_pause_duration = 60
@@ -164,6 +166,7 @@ constants.technologies = {
 
 constants.names = {
   nut = "nut",
+  belt_placeholder = "squirrel-belt-placeholder",
   nut_sapling_item = "nut-sapling",
   nut_sapling = "nut-sapling",
   nut_tree = "nut-tree",

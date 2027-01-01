@@ -198,9 +198,10 @@ describe("squirrels.debug", function()
       assert.equal("inspect", snapshot.intent)
       assert.is_true(snapshot.belt_riding)
       assert.equal(constants.names.squirrel_sitting, snapshot.entity_name)
-      assert_near(BELT_POSITION.x - 0.35, snapshot.position.x)
+      -- The game advances a new item by one tick.
+      assert_near(BELT_POSITION.x - 0.35 + 0.03, snapshot.position.x)
       assert_near(BELT_POSITION.y - 0.234, snapshot.position.y)
-      assert.equal(1, squirrels.debug_belt_block_count(surface().index, BELT_POSITION))
+      assert.equal(1, squirrels.debug_blocked_place_count(surface().index, BELT_POSITION))
       assert.equal(TICK + constants.squirrel_belt_inspect_duration, record.blocking_until_tick)
     end)
 
@@ -240,7 +241,8 @@ describe("squirrels.debug", function()
       assert.equal("blocking", snapshot.mode)
       assert.equal("steal", snapshot.intent)
       assert.is_true(snapshot.belt_riding)
-      assert_near(BELT_POSITION.x - 0.35, snapshot.position.x)
+      -- On the item that lay the farthest from the end of the belt.
+      assert_near(BELT_POSITION.x, snapshot.position.x)
       assert_near(BELT_POSITION.y - 0.234, snapshot.position.y)
       assert.equal(TICK, record.last_action_tick)
       assert.equal(TICK + constants.squirrel_belt_block_duration, record.blocking_until_tick)
@@ -274,7 +276,7 @@ describe("squirrels.debug", function()
 
       assert.is_nil(squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK))
       assert.equal("idle", record.mode)
-      assert.equal(0, squirrels.debug_belt_block_count(surface().index, BELT_POSITION))
+      assert.equal(0, squirrels.debug_blocked_place_count(surface().index, BELT_POSITION))
     end)
   end)
 
@@ -282,7 +284,7 @@ describe("squirrels.debug", function()
     describe(name .. " on any belt", function()
       for _, belt_name in ipairs({"transport-belt", "underground-belt", "splitter"}) do
         it("works on this belt type: " .. belt_name, function()
-          local belt = create_belt(belt_name, {{name = "iron-plate", count = 1}})
+          local belt = create_belt(belt_name, {{name = "iron-plate", count = 2}})
           local squirrel_id, record = spawn_squirrel()
           let_steal(record)
 
@@ -311,15 +313,15 @@ describe("squirrels.debug", function()
     end)
   end
 
-  describe("debug_belt_block_count", function()
+  describe("debug_blocked_place_count", function()
     for _, belt_name in ipairs({"transport-belt", "underground-belt", "splitter"}) do
       it("counts the blocking squirrels on this belt type: " .. belt_name, function()
         local belt = create_belt(belt_name)
-        assert.equal(0, squirrels.debug_belt_block_count(surface().index, belt.position))
+        assert.equal(0, squirrels.debug_blocked_place_count(surface().index, belt.position))
 
         for expected = 1, 2 do
           squirrels.debug_force_belt_sit(surface().index, (spawn_squirrel()), belt.position, TICK)
-          assert.equal(expected, squirrels.debug_belt_block_count(surface().index, belt.position))
+          assert.equal(expected, squirrels.debug_blocked_place_count(surface().index, belt.position))
         end
       end)
     end
@@ -327,8 +329,8 @@ describe("squirrels.debug", function()
     it("is zero without a surface or a belt", function()
       create_entity("wooden-chest", BELT_POSITION)
 
-      assert.equal(0, squirrels.debug_belt_block_count(OTHER_SURFACE_INDEX, BELT_POSITION))
-      assert.equal(0, squirrels.debug_belt_block_count(surface().index, BELT_POSITION))
+      assert.equal(0, squirrels.debug_blocked_place_count(OTHER_SURFACE_INDEX, BELT_POSITION))
+      assert.equal(0, squirrels.debug_blocked_place_count(surface().index, BELT_POSITION))
     end)
   end)
 

@@ -167,14 +167,14 @@ describe("squirrels.lifecycle submodule", function()
       it("ends the block of the belt under the squirrel: " .. name, function()
         local belt = field.place("transport-belt", AWAY)
         local record = spawn()
-        belt_ops.begin_belt_ride(record, record.entity, belt, field.TICK)
-        -- The game shows the change of a belt only in the next tick, so the count stands for the block.
-        assert.same({[tostring(belt.unit_number)] = 1}, storage.squirrel_belt_block_counts)
+        belt_ops.begin_belt_ride(record, record.entity, belt, belt_ops.free_place(belt, 1))
+        local line = belt.get_transport_line(1 --[[@as defines.transport_line]])
+        assert.equal(1, line.get_item_count(constants.names.belt_placeholder))
         assert.same({[record.squirrel_id] = true}, storage.squirrel_active_belt_riders)
 
         leave(record)
 
-        assert.same({}, storage.squirrel_belt_block_counts)
+        assert.equal(0, #line)
         assert.same({}, storage.squirrel_active_belt_riders)
       end)
     end

@@ -2,8 +2,8 @@ local constants = require("scripts.constants")
 local render_ops = require("scripts.squirrels.render")
 local stash_ops = require("scripts.squirrels.stash")
 
--- The stolen items that a squirrel carries.
----@class SquirrelLoot : ItemStackDefinition
+-- The items that a squirrel carries: its loot, or the item from its place on a belt.
+---@class CarriedItems : ItemStackDefinition
 ---@field name string
 ---@field count integer
 ---@field quality string? nil in a save of an older version, where the items are normal
@@ -71,33 +71,38 @@ local function deposit(record, entity)
   return false
 end
 
--- Drops the loot on the ground. Call it when a squirrel leaves the place
--- where it carries the loot, so that stolen items are not lost. They are lost
--- only when the ground there was deleted and no other ground is near.
----@param record SquirrelRecord
+-- Drops the items on the ground. They are lost only when the ground there was deleted and no other ground is near.
 ---@param surface LuaSurface
 ---@param position MapPosition
-local function spill(record, surface, position)
-  if not record.carrying then
-    return
-  end
-
+---@param items CarriedItems
+local function drop_items(surface, position, items)
   -- When the ground at the position was deleted, the game searches all other chunks, and forever if there are none.
-  -- So the loot goes to the nearest ground within one region, or is lost.
+  -- So the items go to the nearest ground within one region, or are lost.
   local has_ground = surface.is_chunk_generated({
     math.floor(position.x / constants.chunk_size),
     math.floor(position.y / constants.chunk_size)
   })
   surface.spill_item_stack({
     position = position,
-    stack = record.carrying,
+    stack = items,
     enable_looted = true,
     force = nil,
     allow_belts = false,
     max_radius = not has_ground and constants.region_tile_span or nil,
     use_start_position_on_failure = has_ground
   })
-  clear_carrying(record, nil)
+end
+
+-- Drops the loot on the ground. Call it when a squirrel leaves the place where it carries the loot, so that stolen
+-- items are not lost.
+---@param record SquirrelRecord
+---@param surface LuaSurface
+---@param position MapPosition
+local function spill(record, surface, position)
+  if record.carrying then
+    drop_items(surface, position, record.carrying)
+    clear_carrying(record, nil)
+  end
 end
 
 ---@param record SquirrelRecord
@@ -106,6 +111,21 @@ local function deposit_or_spill(record, entity)
   if not deposit(record, entity) then
     spill(record, entity.surface, entity.position)
   end
+end
+
+-- Everything that is needed to give the items back as they were.
+---@param stack LuaItemStack
+---@return CarriedItems
+local function copy_items(stack)
+  return {
+    name = stack.name,
+    count = stack.count,
+    quality = stack.quality.name,
+    health = stack.health < 1 and stack.health or nil,
+    ammo = stack.is_ammo and stack.ammo or nil,
+    durability = stack.is_tool and stack.durability or nil,
+    spoil_percent = stack.spoil_percent > 0 and stack.spoil_percent or nil
+  }
 end
 
 -- A squirrel carries one quality at a time, so more of the same item must
@@ -134,5 +154,7 @@ return {
   deposit = deposit,
   spill = spill,
   deposit_or_spill = deposit_or_spill,
+  copy_items = copy_items,
+  drop_items = drop_items,
   set_carrying = set_carrying
 }

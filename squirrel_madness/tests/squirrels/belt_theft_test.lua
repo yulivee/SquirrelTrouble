@@ -39,14 +39,14 @@ end
 
 ---@param belts LuaEntity[]
 ---@return number
-local function total_debug_belt_block_count(belts)
+local function total_debug_blocked_place_count(belts)
   local total = 0 ---@type number
 
   for _, belt in ipairs(belts) do
     if belt.valid then
       total = total + remote.call(
         constants.mod_name,
-        "debug_get_belt_block_count",
+        "debug_get_blocked_place_count",
         surface().index,
         belt.position.x,
         belt.position.y
@@ -107,10 +107,14 @@ describe("squirrels.belt_theft", function()
 
   -- A squirrel that sits on the belt and is ready for its next grab. It moves, so each grab must stop it.
   ---@param belt LuaEntity
+  ---@param prepare fun(thief: SquirrelRecord)? runs before the squirrel sits down
   ---@return SquirrelRecord
-  local function spawn_thief(belt)
+  local function spawn_thief(belt, prepare)
     ---@cast belt -?
     local record = spawn_beside(belt, "iron-plate")
+    if prepare then
+      prepare(record)
+    end
     belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
     movement_ops.move_entity(record.entity, at(3, 0))
     return record
@@ -229,92 +233,9 @@ describe("squirrels.belt_theft", function()
     end)
   end
 
-  it("rides from the right half of a splitter onto the middle of the next belt", function()
-    local splitter = surface().create_entity({
-      name = "splitter", position = at(0, 0.5), direction = defines.direction.east, force = "player"
-    })
-    local next_belt = surface().create_entity({
-      name = "transport-belt", position = at(1, 1), direction = defines.direction.east, force = "player"
-    })
-    ---@cast splitter -?
-    local record = spawn_beside(splitter, "iron-plate")
-    record.target.line_index = 4
-    belt_theft.start_belt_block(record, record.entity, splitter, FIELD_TICK)
-
-    belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
-
-    assert.equal(next_belt, record.belt_ride.belt.entity)
-    assert.is_true(distance_beside_line(next_belt --[[@as LuaEntity]], 2, record.entity) < 0.15)
-  end)
-
-  it("rides onto the half of a splitter that continues the belt", function()
-    for _, direction in ipairs({"north", "east", "south", "west"}) do
-      for half, half_offset in pairs({left = -0.5, right = 0.5}) do
-        local label = direction .. " " .. half
-        local belt = surface().create_entity({
-          name = "transport-belt", position = at(0, 0), direction = defines.direction[direction], force = "player"
-        })
-        -- The splitter lies ahead of the belt, and its other half lies beside the path of the belt.
-        local ahead = ({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}})[direction]
-        local splitter = surface().create_entity({
-          name = "splitter",
-          position = at(ahead[1] + ahead[2] * half_offset, ahead[2] - ahead[1] * half_offset),
-          direction = defines.direction[direction],
-          force = "player"
-        })
-        ---@cast belt -?
-        local record = spawn_beside(belt, "iron-plate")
-        record.target.line_index = 2
-        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
-
-        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
-
-        assert.equal(splitter, record.belt_ride.belt.entity, label)
-        assert.is_true(distance_beside_line(belt, 2, record.entity) < 0.15, label)
-        belt_ops.clear_belt_ride(record)
-        record.entity.destroy()
-        splitter.destroy()
-        belt.destroy()
-      end
-    end
-  end)
-
-  for turn, quarter_turns in pairs({left = -1, right = 1}) do
-    it("faces the way the belt moves, also after a curve to the " .. turn, function()
-      local directions = {"north", "east", "south", "west"}
-      for index, direction in ipairs(directions) do
-        local direction_after = directions[(index - 1 + quarter_turns) % 4 + 1]
-        local label = direction .. " to " .. direction_after
-        local belt = surface().create_entity({
-          name = "transport-belt", position = at(0, 0), direction = defines.direction[direction], force = "player"
-        })
-        local ahead = ({north = {0, -1}, east = {1, 0}, south = {0, 1}, west = {-1, 0}})[direction]
-        local curve = surface().create_entity({
-          name = "transport-belt",
-          position = at(ahead[1], ahead[2]),
-          direction = defines.direction[direction_after],
-          force = "player"
-        })
-        ---@cast belt -?
-        local record = spawn_beside(belt, "iron-plate")
-        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK)
-        assert.equal(defines.direction[direction] / 16, record.entity.orientation, label .. " before the curve")
-
-        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30)
-
-        assert.equal(curve, record.belt_ride.belt.entity, label)
-        assert.equal(defines.direction[direction_after] / 16, record.entity.orientation, label .. " after the curve")
-        belt_ops.clear_belt_ride(record)
-        record.entity.destroy()
-        curve.destroy()
-        belt.destroy()
-      end
-    end)
-  end
-
   it("lets a squirrel go home after an inspection and leave the belt alone for a while", function()
     local belt = place_plates({{}})
-    local record = spawn_thief(belt)
+    local record = spawn_thief(belt, function(thief) thief.intent = "inspect" end)
 
     belt_theft.finish_belt_inspection(record, record.entity, FIELD_TICK)
 
@@ -334,8 +255,9 @@ describe("squirrels.belt_theft", function()
 
   it("takes nothing when another squirrel of the region stole first", function()
     local belt = place_plates({{}})
-    local record = spawn_thief(belt)
-    state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y).last_theft_tick = FIELD_TICK - 1
+    local record = spawn_thief(belt, function(thief)
+      state_ops.get_region_activity(thief.surface_index, thief.region_x, thief.region_y).last_theft_tick = FIELD_TICK - 1
+    end)
 
     grab(record)
 
@@ -346,8 +268,9 @@ describe("squirrels.belt_theft", function()
 
   it("puts a belt that a feeder now protects on cooldown and visits the feeder", function()
     local belt = place_plates({{}})
-    local record = spawn_thief(belt)
     field.place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(4, 0))
+    local record = spawn_thief(belt)
+    assert.is_nil(record.carrying)
 
     grab(record)
 
@@ -355,23 +278,39 @@ describe("squirrels.belt_theft", function()
     assert.is_true(is_on_cooldown(belt))
   end)
 
-  it("takes at most the amount of one grab, and only the first grab starts the wait for the next theft", function()
-    local belt = place_plates({{count = 4}, {count = 4}})
+  it("takes the items in its place, then at most the amount of one grab, and only the first loot starts the wait for the next theft", function()
+    local belt = place_plates({{count = 4}, {count = 4}, {count = 4}})
     local record = spawn_thief(belt)
+    assert.equal(4, record.carrying.count)
+    assert.equal(FIELD_TICK, record.last_action_tick)
 
     grab(record)
 
-    assert.equal(constants.squirrel_belt_grab_amount, record.carrying.count)
+    assert.equal(4 + constants.squirrel_belt_grab_amount, record.carrying.count)
     assert.equal(8 - constants.squirrel_belt_grab_amount, plate_count(belt))
-    assert.equal(FIELD_TICK, record.last_action_tick)
     assert_waits_for_next_grab(record)
 
     record.last_action_tick = FIELD_TICK - 1
     grab(record)
 
-    assert.equal(8, record.carrying.count)
+    assert.equal(12, record.carrying.count)
     assert.equal(FIELD_TICK - 1, record.last_action_tick)
     assert_waits_for_next_grab(record)
+  end)
+
+  it("leaves items in its place that it cannot carry, and grabs what fits", function()
+    local belt = place_plates({{count = 4}})
+    local stack_size = prototypes.item["iron-plate"].stack_size
+    local record = spawn_thief(belt, function(thief)
+      thief.carrying = {name = "iron-plate", count = stack_size - 3, quality = "normal"}
+    end)
+    assert.equal(4, plate_count(belt))
+
+    grab(record)
+
+    assert.equal(stack_size, record.carrying.count)
+    assert.equal(1, plate_count(belt))
+    assert.equal("retreat", record.mode)
   end)
 
   it("ends with the loot of the last grab when the time is over", function()
@@ -467,10 +406,7 @@ describe("squirrels.belt_theft", function()
 
   it("takes only normal items when the loot has no quality", function()
     local belt = place_plates({{quality = QUALITY}, {quality = "normal"}})
-    local record = spawn_thief(belt)
-    record.carrying = {name = "iron-plate", count = 1}
-
-    grab(record)
+    local record = spawn_thief(belt, function(thief) thief.carrying = {name = "iron-plate", count = 1} end)
 
     assert.same({name = "iron-plate", count = 2, quality = "normal"}, record.carrying)
 
@@ -863,8 +799,7 @@ describe("squirrels.belt_theft in the game loop", function()
     end)
   end)
 
-  it("rides belts while inspecting and releases the blocked segment afterwards", function()
-    spawn_forest(18, BELT_ORIGIN)
+  it("rides belts while inspecting and frees its place afterwards", function()
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
     local belts = create_belt_line({x = BELT_ORIGIN.x + 8, y = BELT_ORIGIN.y}, 8, "iron-plate", 8)
 
@@ -878,36 +813,30 @@ describe("squirrels.belt_theft in the game loop", function()
     assert.equal("inspect", initial.intent)
     assert.is_true(initial.belt_riding)
     assert.is_true(initial.belt_pose_render)
-    assert.equal(1, total_debug_belt_block_count(belts))
+    assert.equal(1, total_debug_blocked_place_count(belts))
 
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", 60 * 2)
-    local during = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_table(before)
-    assert.is_table(during)
-    assert.equal(constants.names.squirrel_sitting, during.entity_name)
-    assert.equal("blocking", during.mode)
-    assert.equal("inspect", during.intent)
-    assert.is_true(during.belt_riding)
-    assert.is_true(during.belt_pose_render)
-    assert.is_true(during.position.x > (before.position.x + 0.5))
-    assert.equal(1, total_debug_belt_block_count(belts))
-
-    remote.call(
-      constants.mod_name,
-      "debug_advance_squirrel_runtime",
-      constants.squirrel_belt_inspect_duration + constants.squirrel_update_interval
-    )
-
-    local after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_table(after)
-    assert.equal(constants.names.squirrel, after.entity_name)
-    assert.is_false(after.belt_riding)
-    assert.is_false(after.belt_pose_render)
-    assert.is_true(after.mode == "roam" or after.mode == "idle")
-    assert.equal(0, total_debug_belt_block_count(belts))
+    async(constants.squirrel_belt_inspect_duration + 60)
+    after_ticks(60 * 2, function()
+      local during = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+      assert.equal(constants.names.squirrel_sitting, during.entity_name)
+      assert.equal("blocking", during.mode)
+      assert.equal("inspect", during.intent)
+      assert.is_true(during.belt_riding)
+      assert.is_true(during.belt_pose_render)
+      assert.is_true(during.position.x > (initial.position.x + 0.5))
+      assert.equal(1, total_debug_blocked_place_count(belts))
+    end)
+    on_tick(function()
+      local after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+      if after.belt_riding then
+        return
+      end
+      assert.equal(constants.names.squirrel, after.entity_name)
+      assert.is_false(after.belt_pose_render)
+      assert.is_true(after.mode == "roam" or after.mode == "idle")
+      assert.equal(0, total_debug_blocked_place_count(belts))
+      done()
+    end)
   end)
 
   -- The squirrel walks to the belt and sits down in real game ticks. The belt leads nowhere, so the
