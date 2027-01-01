@@ -443,7 +443,7 @@
     ]
   },
   "squirrel_madness/scripts/runtime.lua": {
-    "commit": "6565a4f63354482cd94777c5991819c26e97a993",
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
     "score": 86.1,
     "mutants": 166,
     "noticed": 143,
@@ -454,24 +454,24 @@
       {"line":86,"column":95,"code":"if storage and storage.pending_entity_replacements and #storage.pending_entity_replacements > 0 then","operator":"relational_operator","original":">","replacement":">="},
       {"line":86,"column":95,"code":"if storage and storage.pending_entity_replacements and #storage.pending_entity_replacements > 0 then","operator":"relational_operator","original":">","replacement":"~="},
       {"line":94,"column":59,"code":"if event.tick % constants.feeder_visual_update_interval == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":117,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":123,"column":19,"code":"if event.name == defines.events.on_entity_died then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":123,"column":19,"code":"if event.name == defines.events.on_entity_died then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":131,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":151,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":156,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":211,"column":21,"code":"elseif clone.name == constants.names.stash then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":224,"column":18,"code":"if not (entity and entity.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":225,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":260,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":270,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":273,"column":25,"code":"if event.final_health <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":283,"column":18,"code":"if not (player and player.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":284,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":295,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":298,"column":23,"code":"if event.input_name == constants.names.survey_input then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":300,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":300,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":"<="}
+      {"line":119,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":125,"column":19,"code":"if event.name == defines.events.on_entity_died then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":125,"column":19,"code":"if event.name == defines.events.on_entity_died then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":133,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":153,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":158,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":213,"column":21,"code":"elseif clone.name == constants.names.stash then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":226,"column":18,"code":"if not (entity and entity.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":227,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":262,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":272,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":275,"column":25,"code":"if event.final_health <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
+      {"line":285,"column":18,"code":"if not (player and player.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":286,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":297,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
+      {"line":300,"column":23,"code":"if event.input_name == constants.names.survey_input then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":302,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":302,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
   "squirrel_madness/scripts/selection/feeder.lua": {
@@ -550,10 +550,10 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/belt.lua": {
-    "commit": "37f9a87fdf269b0c75aa254a141a5af8427c02b1",
-    "score": 85.7,
-    "mutants": 259,
-    "noticed": 222,
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
+    "score": 85.8,
+    "mutants": 261,
+    "noticed": 224,
     "timedOut": 0,
     "survivors": [
       {"line":14,"column":27,"code":"return belt_entity.type == \"splitter\" and 4 or 2","operator":"relational_operator","original":"==","replacement":"<="},
@@ -569,7 +569,7 @@
       {"line":37,"column":23,"code":"if belt_entity.type == \"splitter\" and line.index <= lines_at_back(belt_entity) then","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":48,"column":21,"code":"if distance < nearest_distance then","operator":"relational_operator","original":"<","replacement":"<="},
       {"line":55,"column":47,"code":"return nearest_type ~= nil and nearest_type ~= \"underground-belt\"","operator":"relational_operator","original":"~=","replacement":"<"},
-      {"line":70,"column":20,"code":"return remaining < math.max(constants.squirrel_belt_ride_edge_distance, speed) and not leads_on(line)","operator":"relational_operator","original":"<","replacement":"<="},
+      {"line":76,"column":26,"code":"return place.remaining < math.max(constants.squirrel_belt_ride_edge_distance, speed) and not leads_on(line)","operator":"relational_operator","original":"<","replacement":"<="},
       {"line":84,"column":34,"code":"local count = belt_entity.type == \"splitter\" and 8 or 2","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":86,"column":25,"code":"for offset = 0, count - 1 do","operator":"arithmetic_operator","original":"-","replacement":"+"},
       {"line":86,"column":25,"code":"for offset = 0, count - 1 do","operator":"arithmetic_operator","original":"-","replacement":"*"},
@@ -580,34 +580,32 @@
       {"line":121,"column":25,"code":"item.stack.name ~= constants.names.belt_placeholder","operator":"relational_operator","original":"~=","replacement":"<"},
       {"line":123,"column":41,"code":"and (not place or item.position > place.remaining)","operator":"relational_operator","original":">","replacement":">="},
       {"line":123,"column":41,"code":"and (not place or item.position > place.remaining)","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":153,"column":14,"code":"if surface and ride.placeholder_id then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":202,"column":42,"code":"local belt_entity = record.belt_ride and target_ops.resolve_entity_reference(record.belt_ride.belt.entity)","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":223,"column":67,"code":"local remaining = place and place.remaining or line.line_length - constants.squirrel_belt_ride_edge_distance","operator":"arithmetic_operator","original":"-","replacement":"/"},
-      {"line":223,"column":67,"code":"local remaining = place and place.remaining or line.line_length - constants.squirrel_belt_ride_edge_distance","operator":"arithmetic_operator","original":"-","replacement":"+"},
-      {"line":223,"column":67,"code":"local remaining = place and place.remaining or line.line_length - constants.squirrel_belt_ride_edge_distance","operator":"arithmetic_operator","original":"-","replacement":"*"},
-      {"line":228,"column":25,"code":"line = line_of_item or line","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":252,"column":15,"code":"if distance > reach then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":268,"column":12,"code":"return nil, 0","operator":"control_flow","original":"nil, 0","replacement":"nil"},
-      {"line":275,"column":16,"code":"if not (line and item) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":276,"column":5,"code":"return nil, 0","operator":"control_flow","original":"return nil, 0","replacement":""},
-      {"line":276,"column":12,"code":"return nil, 0","operator":"control_flow","original":"nil, 0","replacement":"nil"},
-      {"line":355,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":377,"column":37,"code":"and record.target.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="}
+      {"line":165,"column":6,"code":"if item then","operator":"control_flow","original":"item","replacement":"not (item)"},
+      {"line":207,"column":42,"code":"local belt_entity = record.belt_ride and target_ops.resolve_entity_reference(record.belt_ride.belt.entity)","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":230,"column":40,"code":"remaining = first_line.line_length - constants.squirrel_belt_ride_edge_distance","operator":"arithmetic_operator","original":"-","replacement":"+"},
+      {"line":230,"column":40,"code":"remaining = first_line.line_length - constants.squirrel_belt_ride_edge_distance","operator":"arithmetic_operator","original":"-","replacement":"/"},
+      {"line":230,"column":40,"code":"remaining = first_line.line_length - constants.squirrel_belt_ride_edge_distance","operator":"arithmetic_operator","original":"-","replacement":"*"},
+      {"line":236,"column":13,"code":"if line and item then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":246,"column":37,"code":"has_hopped_off = has_hopped_off or nil","operator":"logical_operator","original":"or","replacement":"and"},
+      {"line":263,"column":15,"code":"if distance > reach then","operator":"relational_operator","original":">","replacement":">="},
+      {"line":285,"column":16,"code":"if not (line and item) then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":286,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
+      {"line":303,"column":11,"code":"if line and item then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":365,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":387,"column":37,"code":"and record.target.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
   "squirrel_madness/scripts/squirrels/belt_theft.lua": {
-    "commit": "6565a4f63354482cd94777c5991819c26e97a993",
-    "score": 92,
-    "mutants": 188,
-    "noticed": 173,
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
+    "score": 92.6,
+    "mutants": 176,
+    "noticed": 163,
     "timedOut": 0,
     "survivors": [
-      {"line":67,"column":20,"code":"if record.intent ~= \"steal\" then","operator":"relational_operator","original":"~=","replacement":"<"},
-      {"line":77,"column":23,"code":"return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":77,"column":75,"code":"return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":77,"column":103,"code":"return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity","operator":"relational_operator","original":"<=","replacement":"<"},
-      {"line":89,"column":20,"code":"if record.intent == \"steal\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":107,"column":95,"code":"belt_ops.begin_belt_ride(record, entity, belt_entity, place, stack ~= nil and record.intent ~= \"steal\")","operator":"relational_operator","original":"~=","replacement":"<"},
+      {"line":68,"column":23,"code":"return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":68,"column":75,"code":"return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":68,"column":103,"code":"return stack.name == item_name and (not quality or stack.quality.name == quality) and stack.count <= capacity","operator":"relational_operator","original":"<=","replacement":"<"},
+      {"line":94,"column":20,"code":"if record.intent == \"steal\" then","operator":"relational_operator","original":"==","replacement":">="},
       {"line":123,"column":12,"code":"intent == \"inspect\"","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":127,"column":35,"code":"record.action_due_tick = intent == \"inspect\" and record.blocking_until_tick or tick","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":197,"column":46,"code":"if replacement and replacement.entity.type == \"underground-belt\" then","operator":"relational_operator","original":"==","replacement":">="},
@@ -615,15 +613,15 @@
       {"line":220,"column":14,"code":"if removed <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
       {"line":221,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
       {"line":258,"column":15,"code":"if capacity <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":269,"column":79,"code":"if is_at_end or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":269,"column":92,"code":"if is_at_end or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":">=","replacement":"=="}
+      {"line":269,"column":84,"code":"if has_hopped_off or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":"<=","replacement":"=="},
+      {"line":269,"column":97,"code":"if has_hopped_off or carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":">=","replacement":"=="}
     ]
   },
   "squirrel_madness/scripts/squirrels/carrying.lua": {
-    "commit": "6565a4f63354482cd94777c5991819c26e97a993",
-    "score": 81.1,
-    "mutants": 85,
-    "noticed": 69,
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
+    "score": 81.3,
+    "mutants": 86,
+    "noticed": 70,
     "timedOut": 0,
     "survivors": [
       {"line":29,"column":47,"code":"if record.carrying and record.carrying.name == item_name then","operator":"relational_operator","original":"==","replacement":">="},
@@ -631,17 +629,17 @@
       {"line":56,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
       {"line":61,"column":18,"code":"if inventory and inventory.valid then","operator":"logical_operator","original":"and","replacement":"or"},
       {"line":63,"column":32,"code":"if record.carrying.count == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":88,"column":27,"code":"math.floor(position.x / constants.chunk_size),","operator":"arithmetic_operator","original":"/","replacement":"+"},
-      {"line":88,"column":27,"code":"math.floor(position.x / constants.chunk_size),","operator":"arithmetic_operator","original":"/","replacement":"-"},
-      {"line":88,"column":27,"code":"math.floor(position.x / constants.chunk_size),","operator":"arithmetic_operator","original":"/","replacement":"*"},
-      {"line":89,"column":27,"code":"math.floor(position.y / constants.chunk_size)","operator":"arithmetic_operator","original":"/","replacement":"-"},
-      {"line":89,"column":27,"code":"math.floor(position.y / constants.chunk_size)","operator":"arithmetic_operator","original":"/","replacement":"*"},
-      {"line":89,"column":27,"code":"math.floor(position.y / constants.chunk_size)","operator":"arithmetic_operator","original":"/","replacement":"+"},
-      {"line":121,"column":27,"code":"health = stack.health < 1 and stack.health or nil,","operator":"relational_operator","original":"<","replacement":"~="},
-      {"line":124,"column":41,"code":"spoil_percent = stack.spoil_percent > 0 and stack.spoil_percent or nil","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":124,"column":41,"code":"spoil_percent = stack.spoil_percent > 0 and stack.spoil_percent or nil","operator":"relational_operator","original":">","replacement":"<"},
-      {"line":139,"column":47,"code":"if record.carrying and record.carrying.name == item_name then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":139,"column":47,"code":"if record.carrying and record.carrying.name == item_name then","operator":"relational_operator","original":"==","replacement":">="}
+      {"line":82,"column":27,"code":"math.floor(position.x / constants.chunk_size),","operator":"arithmetic_operator","original":"/","replacement":"+"},
+      {"line":82,"column":27,"code":"math.floor(position.x / constants.chunk_size),","operator":"arithmetic_operator","original":"/","replacement":"-"},
+      {"line":82,"column":27,"code":"math.floor(position.x / constants.chunk_size),","operator":"arithmetic_operator","original":"/","replacement":"*"},
+      {"line":83,"column":27,"code":"math.floor(position.y / constants.chunk_size)","operator":"arithmetic_operator","original":"/","replacement":"+"},
+      {"line":83,"column":27,"code":"math.floor(position.y / constants.chunk_size)","operator":"arithmetic_operator","original":"/","replacement":"-"},
+      {"line":83,"column":27,"code":"math.floor(position.y / constants.chunk_size)","operator":"arithmetic_operator","original":"/","replacement":"*"},
+      {"line":124,"column":27,"code":"health = stack.health < 1 and stack.health or nil,","operator":"relational_operator","original":"<","replacement":"~="},
+      {"line":127,"column":41,"code":"spoil_percent = stack.spoil_percent > 0 and stack.spoil_percent or nil","operator":"relational_operator","original":">","replacement":"<"},
+      {"line":127,"column":41,"code":"spoil_percent = stack.spoil_percent > 0 and stack.spoil_percent or nil","operator":"relational_operator","original":">","replacement":"~="},
+      {"line":141,"column":47,"code":"if record.carrying and record.carrying.name == item_name then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":141,"column":47,"code":"if record.carrying and record.carrying.name == item_name then","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
   "squirrel_madness/scripts/squirrels/chest_theft.lua": {
@@ -803,7 +801,7 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/lifecycle.lua": {
-    "commit": "6565a4f63354482cd94777c5991819c26e97a993",
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
     "score": 100,
     "mutants": 14,
     "noticed": 14,
@@ -827,7 +825,7 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/module.lua": {
-    "commit": "6565a4f63354482cd94777c5991819c26e97a993",
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
     "score": 93.8,
     "mutants": 49,
     "noticed": 46,
@@ -847,21 +845,21 @@
     "survivors": []
   },
   "squirrel_madness/scripts/squirrels/placeholder.lua": {
-    "commit": "2139ea33444609128c5f5c369b6521a38ba35ebd",
-    "score": 84.2,
-    "mutants": 57,
-    "noticed": 48,
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
+    "score": 83.3,
+    "mutants": 54,
+    "noticed": 45,
     "timedOut": 0,
     "survivors": [
-      {"line":18,"column":23,"code":"if item.unique_id == id then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":70,"column":5,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
-      {"line":70,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":92,"column":28,"code":"if hand.valid_for_read and hand.name == constants.names.belt_placeholder then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":92,"column":42,"code":"if hand.valid_for_read and hand.name == constants.names.belt_placeholder then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":92,"column":42,"code":"if hand.valid_for_read and hand.name == constants.names.belt_placeholder then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":100,"column":28,"code":"if inventory and count > 0 then","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":109,"column":25,"code":"if buffer and #buffer > 0 then","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":121,"column":3,"code":"else","operator":"control_flow","original":"else\n    take_back(surface, position)","replacement":""}
+      {"line":83,"column":5,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
+      {"line":83,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
+      {"line":98,"column":26,"code":"if inventory and count > 0 then","operator":"relational_operator","original":">","replacement":"~="},
+      {"line":113,"column":28,"code":"if hand.valid_for_read and hand.name == constants.names.belt_placeholder then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":113,"column":42,"code":"if hand.valid_for_read and hand.name == constants.names.belt_placeholder then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":113,"column":42,"code":"if hand.valid_for_read and hand.name == constants.names.belt_placeholder then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":133,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
+      {"line":140,"column":3,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
+      {"line":140,"column":10,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"}
     ]
   },
   "squirrel_madness/scripts/squirrels/population.lua": {
@@ -931,16 +929,17 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/render.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 89.7,
-    "mutants": 39,
-    "noticed": 35,
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
+    "score": 88.6,
+    "mutants": 44,
+    "noticed": 39,
     "timedOut": 0,
     "survivors": [
       {"line":12,"column":16,"code":"if direction == defines.direction.west then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":54,"column":3,"code":"if render_id then","operator":"control_flow","original":"if render_id then\n    record.render_id = render_id\n  else\n    record.render_id = rendering.draw_sprite({\n      sprite = \"utility/questionmark\",\n      target = {\n        entity = entity,\n        offset = {0, -0.9}\n      },\n      surface = entity.surface,\n      x_scale = 0.55,\n      y_scale = 0.55,\n      render_layer = \"higher-object-under\"\n    })\n  end","replacement":"if render_id then\n    record.render_id = rendering.draw_sprite({\n      sprite = \"utility/questionmark\",\n      target = {\n        entity = entity,\n        offset = {0, -0.9}\n      },\n      surface = entity.surface,\n      x_scale = 0.55,\n      y_scale = 0.55,\n      render_layer = \"higher-object-under\"\n    })\n  else\n    record.render_id = render_id\n  end"},
-      {"line":54,"column":6,"code":"if render_id then","operator":"control_flow","original":"render_id","replacement":"not (render_id)"},
-      {"line":56,"column":3,"code":"else","operator":"control_flow","original":"else\n    record.render_id = rendering.draw_sprite({\n      sprite = \"utility/questionmark\",\n      target = {\n        entity = entity,\n        offset = {0, -0.9}\n      },\n      surface = entity.surface,\n      x_scale = 0.55,\n      y_scale = 0.55,\n      render_layer = \"higher-object-under\"\n    })","replacement":""}
+      {"line":36,"column":72,"code":"return record.carrying or record.belt_ride and record.belt_ride.item or nil","operator":"logical_operator","original":"or","replacement":"and"},
+      {"line":62,"column":3,"code":"if render_id then","operator":"control_flow","original":"if render_id then\n    record.render_id = render_id\n  else\n    record.render_id = rendering.draw_sprite({\n      sprite = \"utility/questionmark\",\n      target = {\n        entity = entity,\n        offset = {0, -0.9}\n      },\n      surface = entity.surface,\n      x_scale = 0.55,\n      y_scale = 0.55,\n      render_layer = \"higher-object-under\"\n    })\n  end","replacement":"if render_id then\n    record.render_id = rendering.draw_sprite({\n      sprite = \"utility/questionmark\",\n      target = {\n        entity = entity,\n        offset = {0, -0.9}\n      },\n      surface = entity.surface,\n      x_scale = 0.55,\n      y_scale = 0.55,\n      render_layer = \"higher-object-under\"\n    })\n  else\n    record.render_id = render_id\n  end"},
+      {"line":62,"column":6,"code":"if render_id then","operator":"control_flow","original":"render_id","replacement":"not (render_id)"},
+      {"line":64,"column":3,"code":"else","operator":"control_flow","original":"else\n    record.render_id = rendering.draw_sprite({\n      sprite = \"utility/questionmark\",\n      target = {\n        entity = entity,\n        offset = {0, -0.9}\n      },\n      surface = entity.surface,\n      x_scale = 0.55,\n      y_scale = 0.55,\n      render_layer = \"higher-object-under\"\n    })","replacement":""}
     ]
   },
   "squirrel_madness/scripts/squirrels/roam.lua": {
@@ -1088,17 +1087,18 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/view.lua": {
-    "commit": "fa633e6cd8eaa38243cfaf627190694cdda428f6",
-    "score": 89.1,
-    "mutants": 46,
-    "noticed": 41,
+    "commit": "f5ef8761c86ced2cff4579f12e12a4c15d6e889d",
+    "score": 85,
+    "mutants": 40,
+    "noticed": 34,
     "timedOut": 0,
     "survivors": [
-      {"line":61,"column":18,"code":"if not (record and entity and entity.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":77,"column":36,"code":"belt_pose_render = entity.name == constants.names.squirrel_sitting,","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":97,"column":122,"code":"local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick or game.tick)","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":100,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":103,"column":80,"code":"local belt_interest_radius = intent_ops.state_wander_distance(state, report) + local_radius","operator":"arithmetic_operator","original":"+","replacement":"*"}
+      {"line":71,"column":38,"code":"destination = record.destination and position_ops.clone(record.destination) or nil,","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":73,"column":36,"code":"belt_pose_render = entity.name == constants.names.squirrel_sitting,","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":76,"column":42,"code":"fear_position = record.fear_position and position_ops.clone(record.fear_position) or nil,","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":92,"column":122,"code":"local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick or game.tick)","operator":"logical_operator","original":"or","replacement":"and"},
+      {"line":95,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
+      {"line":98,"column":80,"code":"local belt_interest_radius = intent_ops.state_wander_distance(state, report) + local_radius","operator":"arithmetic_operator","original":"+","replacement":"*"}
     ]
   },
   "squirrel_madness/scripts/storage.lua": {
